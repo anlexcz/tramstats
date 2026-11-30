@@ -614,7 +614,7 @@
     align-items:center;
   }
   .shift-sheet-head strong {
-    font:24px var(--font-display);
+    font:700 var(--font-component)/var(--leading-heading) var(--font-ui);
     letter-spacing:.04em;
   }
   .shift-sheet-close {
