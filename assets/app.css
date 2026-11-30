@@ -158,13 +158,13 @@ body > main{
   margin-inline:auto;
   padding:var(--page-inset) var(--page-gutter);
 }
-.page-shifts #app,.page-vehicles #app,
+.page-vehicles #app,
 :is(#shift-detail,#vehicle-detail){
   width:100%;
   max-width:var(--content-region);
   margin-inline:auto;
 }
-.page-shifts,.page-vehicles{--content-region:var(--content-list)}
+.page-vehicles{--content-region:var(--content-list)}
 .page-shift-detail,.page-vehicle-detail{--content-region:var(--content-detail)}
 .page-head{
   display:flex;
