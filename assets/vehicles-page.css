@@ -1,5 +1,5 @@
-.vehicles-controls{display:grid;gap:12px;margin-bottom:16px}
-.vehicles-families,.vehicles-periods{display:flex;gap:8px;flex-wrap:wrap}
+.vehicles-controls{display:grid;gap:var(--space-3);margin-bottom:var(--space-4)}
+.vehicles-families,.vehicles-periods{display:flex;gap:var(--space-2);flex-wrap:wrap}
 .vehicles-search input{width:min(380px,100%)}
 .vehicles-count{font-size:var(--font-meta);color:#9da3ac;text-transform:uppercase;letter-spacing:.45px}
 .vehicles-head,.vehicles-row{display:grid;grid-template-columns:minmax(150px,1.6fr) minmax(70px,.55fr) minmax(110px,.8fr) minmax(90px,.7fr);align-items:center}
@@ -14,8 +14,8 @@
 .vehicles-metric{justify-content:flex-end;white-space:nowrap}
 .vehicles-metric b{font-size:var(--font-control);font-weight:600}
 @media(max-width:650px){
-  .vehicles-controls{gap:10px;margin-bottom:12px}
-  .vehicles-families,.vehicles-periods{gap:6px}
+  .vehicles-controls{gap:var(--space-3);margin-bottom:var(--space-3)}
+  .vehicles-families,.vehicles-periods{gap:var(--space-2)}
   .vehicles-search input{width:100%;font-size:var(--font-body)}
   .vehicles-count{font-size:var(--font-meta)}
   .vehicles-head,.vehicles-row{grid-template-columns:minmax(112px,1.2fr) 54px 94px 78px}
