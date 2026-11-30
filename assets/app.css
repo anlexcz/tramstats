@@ -136,7 +136,7 @@ body > header{
   font-size:var(--font-control);
   font-weight:500;
 }
-#desktop-nav a[aria-current="page"]{color:var(--ink);border-color:var(--interactive-active)}
+#desktop-nav a[aria-current="page"]{color:var(--interactive-active);border-color:var(--interactive-active)}
 :where(main,#desktop-nav,#mobile-nav) svg{
   width:20px;
   height:20px;
@@ -246,6 +246,9 @@ h2{font-size:var(--font-section);line-height:var(--leading-heading);margin:0 0 v
     padding:0 var(--space-2);
     min-height:var(--touch-height);
     justify-content:center;
+    flex-direction:column;
+    gap:var(--space-1);
+    font-size:var(--font-caption);
     flex:1;
     min-width:0;
     color:var(--muted);
@@ -259,7 +262,7 @@ h2{font-size:var(--font-section);line-height:var(--leading-heading);margin:0 0 v
     width:16px;
     height:2px;
     background:var(--interactive-active);
-    bottom:4px;
+    bottom:0;
     left:calc(50% - 8px);
   }
 }
