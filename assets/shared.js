@@ -26,7 +26,7 @@ function mount(){
   if(header)header.innerHTML='<a class="brand" href="./">TRAMSTATS</a><nav id="desktop-nav" aria-label="Hlavní navigace"></nav><span class="sandbox">OSOBNÍ EVIDENCE <b> / SANDBOX</b></span>';
   for(const id of ['desktop-nav','mobile-nav']){
     const node=document.querySelector('#'+id);if(!node)continue;
-    node.innerHTML=pages.map(([key,label,url])=>`<a href="${url}" aria-label="${label}" title="${label}" ${route()===key?'class="active" aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${icons[key]}</svg>${id==='desktop-nav'?`<span>${label}</span>`:''}</a>`).join('');
+    node.innerHTML=pages.map(([key,label,url])=>`<a href="${url}" aria-label="${label}" title="${label}" ${route()===key?'class="active" aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${icons[key]}</svg><span>${label}</span></a>`).join('');
   }
   footer();
 }
