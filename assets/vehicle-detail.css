@@ -32,7 +32,7 @@
 .vehicle-history-metric b{font-size:var(--font-control);font-weight:600}
 .vehicle-history-photo{display:flex;align-items:center;justify-content:center;padding:0;border:0;background:transparent;color:var(--muted);min-block-size:32px}
 .vehicle-history-photo-space{min-width:0}
-@media(max-width:650px){
+@media(max-width:767px){
 
   .vehicle-summary-head,.vehicle-summary-row{grid-template-columns:.9fr .48fr .92fr .72fr;min-height:39px}
   .vehicle-summary-head>span,.vehicle-summary-row>*{padding:0 8px}
@@ -47,7 +47,7 @@
   .vehicle-history-metric svg,.vehicle-history-photo svg{width:13px;height:13px}
   .vehicle-history-year-label{font-size:var(--font-caption)}
 }
-@media(max-width:390px){
+@media(max-width:479px){
   .vehicle-summary-head,.vehicle-summary-row{
     grid-template-columns:minmax(0,.8fr) minmax(0,.4fr) minmax(0,1fr) minmax(0,.9fr);
   }
