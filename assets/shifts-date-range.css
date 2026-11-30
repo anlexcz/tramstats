@@ -53,7 +53,7 @@
 }
 .cal-head button {
   height:32px;
-  font-size:22px;
+  font-size:var(--font-section);
 }
 .cal-head button:hover {
   background:#2b2e34;
@@ -117,7 +117,7 @@
 .cal-actions button[data-cal-clear] {
   margin-right:auto;
 }
-@media(max-width:650px) {
+@media(max-width:767px) {
   .range-field {
     min-height:var(--touch-height);
     font-size:var(--font-body);
