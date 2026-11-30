@@ -5,13 +5,13 @@
   display:block;
   color:var(--label-muted);
   font-size:var(--font-meta);
-  font-weight:800;
+  font-weight:600;
   letter-spacing:.12em;
   margin-bottom:7px;
 }
 .range-field {
   width:100%;
-  min-height:40px;
+  min-height:var(--control-height);
   display:flex;
   align-items:center;
   justify-content:space-between;
@@ -31,7 +31,6 @@
   width:min(290px,calc(100vw - 32px));
   border:var(--edge);
   background:var(--surface);
-  box-shadow:0 14px 38px rgba(0,0,0,.38);
   padding:12px;
 }
 .cal-head {
@@ -42,7 +41,7 @@
 }
 .cal-head strong {
   text-align:center;
-  font:800 var(--font-body) var(--font-ui);
+  font:600 var(--font-body) var(--font-ui);
   letter-spacing:.06em;
 }
 .cal-head button,.cal-day {
@@ -67,7 +66,7 @@
   text-align:center;
   color:#858c96;
   font-size:var(--font-caption);
-  font-weight:800;
+  font-weight:600;
   padding:4px 0 7px;
 }
 .cal-grid {
@@ -92,7 +91,7 @@
 .cal-day.range-start,.cal-day.range-end {
   background:var(--red);
   color:var(--on-accent);
-  font-weight:800;
+  font-weight:600;
 }
 .cal-actions {
   display:flex;
@@ -103,11 +102,11 @@
   padding-top:10px;
 }
 .cal-actions button {
-  border:var(--edge-interactive);
+  border:var(--edge-control);
   background:var(--control-bg);
   color:#d7dae0;
   padding:7px 9px;
-  font:800 var(--font-caption) var(--font-ui);
+  font:600 var(--font-caption) var(--font-ui);
   cursor:pointer;
 }
 .cal-actions button[data-cal-ok] {
@@ -147,7 +146,7 @@
     font-size:var(--font-body);
   }
   .cal-actions button {
-    min-height:39px;
+    min-height:var(--touch-height);
     font-size:var(--font-caption);
     padding:8px 11px;
   }
