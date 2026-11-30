@@ -21,4 +21,4 @@
 .shift-photo-note{font-size:var(--font-meta);color:var(--muted)}
 .shift-reference-links{display:flex;flex-wrap:wrap;gap:var(--space-3);margin-top:var(--space-5);font-size:var(--font-meta)}
 .shift-reference-links a{display:inline-flex;align-items:center;min-height:var(--control-height);color:var(--link-accent)}
-@media(max-width:650px){.shift-part{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:767px){.shift-part{grid-template-columns:minmax(0,1fr)}}
