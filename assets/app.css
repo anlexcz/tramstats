@@ -35,19 +35,20 @@
   --text-strong:#f1f2f4;
 
   /* Typography roles shared by the shell and data components. */
-  --font-ui:Montserrat,Arial,sans-serif;
-  --font-display:"Bebas Neue","Arial Narrow",sans-serif;
+  --font-ui:Barlow,Arial,sans-serif;
+  --font-brand-family:"Bebas Neue","Arial Narrow",sans-serif;
   --font-caption:.75rem;
   --font-meta:.8125rem;
-  --font-control:.875rem;
-  --font-body:.875rem;
+  --font-control:.9375rem;
+  --font-body:.9375rem;
   --font-emphasis:1rem;
-  --font-section:1.125rem;
-  --font-page-title:3.625rem;
+  --font-section:1.25rem;
+  --font-component:1.125rem;
+  --font-page-title:1.75rem;
   --font-brand:2rem;
-  --font-kpi:1.9375rem;
+  --font-kpi:1.875rem;
   --font-kpi-compact:clamp(1.375rem,2vw,1.6875rem);
-  --leading-body:1.45;
+  --leading-body:1.5;
   --leading-control:1.25;
   --leading-heading:1.2;
 
@@ -75,8 +76,8 @@
   --icon-muted:#9da3ac;
 
   --content-wide:1400px;
-  --content-list:992px;
-  --content-detail:1180px;
+  --content-list:1000px;
+  --content-detail:1200px;
   --page-gutter:var(--space-6);
   --page-inset:var(--space-8);
   --header-height:64px;
@@ -120,7 +121,7 @@ body > header{
   background:var(--surface);
 }
 .brand{
-  font:var(--font-brand)/1 var(--font-display);
+  font:var(--font-brand)/1 var(--font-brand-family);
   letter-spacing:1px;
   color:white;
 }
@@ -178,10 +179,11 @@ body > main{
   margin-bottom:7px;
 }
 h1{
-  font:var(--font-page-title)/1 var(--font-display);
+  font:700 var(--font-page-title)/var(--leading-heading) var(--font-ui);
   margin:0;
-  letter-spacing:1px;
+  letter-spacing:normal;
 }
+h3{font-size:var(--font-component);line-height:var(--leading-heading);font-weight:600}
 h2{font-size:var(--font-section);line-height:var(--leading-heading);margin:0 0 var(--space-6);font-weight:600}
 .hint{
   font-size:var(--font-meta);
@@ -218,9 +220,6 @@ h2{font-size:var(--font-section);line-height:var(--leading-heading);margin:0 0 v
     --page-gutter:var(--space-3);
     --page-inset:var(--space-4);
     --header-height:57px;
-    --font-brand:1.8125rem;
-    --font-page-title:2.875rem;
-    --font-kpi:1.625rem;
   }
   html{scroll-padding-block-end:calc(var(--navigation-height) + var(--space-2))}
   body > header{gap:var(--space-3)}
