@@ -275,7 +275,7 @@ document.addEventListener('keydown',e=>{
   else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
 });
 
-window.matchMedia('(max-width:650px)').addEventListener('change',event=>{
+window.matchMedia('(max-width:767px)').addEventListener('change',event=>{
   if(event.matches){
     if(document.querySelector('.shift-desktop-controls .range-popover')){
       window.TramStatsDateRange.close({restoreFocus:false});
