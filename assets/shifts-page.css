@@ -44,7 +44,7 @@
   min-width:260px;
   padding:13px 22px;
   font-size:var(--font-meta);
-  font-weight:800;
+  font-weight:700;
   letter-spacing:.05em;
 }
 .shift-load-more button:hover {
@@ -390,7 +390,7 @@
     gap:5px;
     padding:0 10px;
     font-size:var(--font-meta);
-    font-weight:800;
+    font-weight:700;
   }
   #mobile-filter-open b {
     display:inline-flex;
@@ -655,7 +655,7 @@
     color:var(--on-accent);
     padding:var(--space-3);
     font-size:var(--font-control);
-    font-weight:800;
+    font-weight:700;
     min-height:44px;
   }
 }
