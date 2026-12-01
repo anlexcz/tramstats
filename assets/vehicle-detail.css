@@ -1,6 +1,6 @@
 .vehicle-summary{margin-bottom:var(--space-3)}
 .vehicle-summary-head,.vehicle-summary-row{display:grid;grid-template-columns:1fr .55fr .9fr .75fr;align-items:center;min-height:40px}
-.vehicle-summary-head{background:var(--surface-heading);border-bottom:var(--edge);color:var(--muted);font-size:var(--font-meta);font-weight:700;text-transform:uppercase;letter-spacing:.45px}
+.vehicle-summary-head{background:var(--surface-heading);border-bottom:var(--edge);color:var(--muted);font-size:var(--font-meta);font-weight:700;text-transform:none;letter-spacing:normal}
 .vehicle-summary-head>span,.vehicle-summary-row>*{min-width:0;padding:0 var(--space-2);overflow-wrap:anywhere}
 .vehicle-summary-head>span:not(:first-child),.vehicle-summary-row>*:not(:first-child){display:flex;justify-content:flex-end;text-align:right}
 .vehicle-summary-head svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
