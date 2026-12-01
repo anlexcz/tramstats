@@ -10,7 +10,7 @@
 .shift-assignment,.shift-assignment-main,.shift-assignment-vehicle,.shift-line-links{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-1) var(--space-2);min-width:0}
 .shift-performance{font-size:var(--font-emphasis);overflow-wrap:anywhere}
 .shift-assignment small,.shift-assignment-vehicle,.shift-line-links,.shift-part-metrics{font-size:var(--font-meta);color:var(--muted)}
-.shift-assignment-vehicle a{font-weight:600;color:var(--text-strong)}
+.shift-assignment-vehicle a{font-weight:600;color:var(--link-accent)}
 .shift-assignment-vehicle svg,.detail-photo-mark svg{width:16px;height:16px}
 .shift-line-links a{display:inline-flex;align-items:center;min-height:var(--control-height)}
 .detail-photo-mark{display:inline-grid;place-items:center}
