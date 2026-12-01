@@ -25,7 +25,7 @@ button.stats-bar-label{border:0;text-align:left;background:none;min-height:var(-
 .stats-records{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px}
 .stats-record{--panel-padding:var(--space-3)}
 .stats-record span,.stats-record small{display:block;color:var(--muted);font-size:var(--font-meta)}
-.stats-record strong{display:block;font-size:var(--font-emphasis);margin:7px 0;overflow-wrap:anywhere}
+.stats-record strong{display:block;color:var(--text-strong);font-size:var(--font-emphasis);margin:7px 0;overflow-wrap:anywhere}
 .stats-record a{font-size:var(--font-meta)}
 .stats-note{font-size:var(--font-meta);color:var(--muted);line-height:1.7;margin:20px 0}
 .stats-table{width:100%;border-collapse:collapse;font-size:var(--font-meta)}
