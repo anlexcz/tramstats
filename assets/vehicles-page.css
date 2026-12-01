@@ -1,16 +1,16 @@
 .vehicles-controls{display:grid;gap:var(--space-3);margin-bottom:var(--space-4)}
 .vehicles-families,.vehicles-periods{display:flex;gap:var(--space-2);flex-wrap:wrap}
 .vehicles-search input{width:min(380px,100%)}
-.vehicles-count{font-size:var(--font-meta);color:#9da3ac;text-transform:uppercase;letter-spacing:.45px}
+.vehicles-count{font-size:var(--font-meta);color:var(--muted);text-transform:none;letter-spacing:normal}
 .vehicles-head,.vehicles-row{display:grid;grid-template-columns:minmax(150px,1.6fr) minmax(70px,.55fr) minmax(110px,.8fr) minmax(90px,.7fr);align-items:center}
-.vehicles-head{min-height:40px;background:var(--surface-heading);border-bottom:var(--edge);color:#aeb4bd;font-size:var(--font-meta);font-weight:700;text-transform:uppercase;letter-spacing:.45px}
+.vehicles-head{min-height:40px;background:var(--surface-heading);border-bottom:var(--edge);color:var(--muted);font-size:var(--font-meta);font-weight:700;text-transform:none;letter-spacing:normal}
 .vehicles-head>span,.vehicles-row>span{padding:0 12px}
 .vehicles-head>span:not(:first-child){display:flex;justify-content:flex-end}
 .vehicles-head svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .vehicles-row{min-height:48px}
 .vehicles-id{display:flex;align-items:baseline;gap:9px;min-width:0}
-.vehicles-id small{color:#b7bcc4;font-size:var(--font-meta);font-weight:500}
-.vehicles-id strong{color:#f3f4f6;font-size:var(--font-emphasis);font-weight:700}
+.vehicles-id small{color:var(--muted);font-size:var(--font-meta);font-weight:500}
+.vehicles-id strong{color:var(--text-strong);font-size:var(--font-emphasis);font-weight:700}
 .vehicles-metric{justify-content:flex-end;white-space:nowrap}
 .vehicles-metric b{font-size:var(--font-control);font-weight:600}
 @media(max-width:767px){
