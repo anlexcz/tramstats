@@ -219,3 +219,10 @@
 .ui-table :is(th,td){padding:var(--space-2) var(--space-3);border-bottom:var(--edge);text-align:left}
 .ui-table th{color:var(--muted);font-weight:600;background:var(--surface-heading)}
 @media(max-width:767px){.ui-form-grid{grid-template-columns:minmax(0,1fr)}.ui-field :is(input,select,textarea){min-height:var(--touch-height)}.panel-padded{padding:var(--panel-padding,var(--space-3))}}
+
+/* Data labels are not controls. Shared visual hierarchy, independent of layout. */
+.data-performance{color:var(--text-strong);font-weight:600;background:transparent;border-color:transparent}
+.data-performance .performance-line{color:var(--text-strong)}
+.data-performance .performance-order{color:var(--muted);font-weight:500}
+.data-performance.is-special{color:var(--muted);font-weight:500}
+.data-secondary{color:var(--muted);font-weight:500}
