@@ -10,7 +10,7 @@
 .entity-summary-row>span:not(:first-child){font-weight:600;color:var(--text-strong)}
 .entity-summary-name{color:var(--muted);font-weight:500}
 .entity-summary-row.is-split{grid-template-columns:minmax(88px,1.05fr) minmax(72px,.85fr) minmax(84px,1fr) minmax(84px,1fr);min-width:440px}
-.entity-summary-labels{background:var(--surface-heading);font-size:var(--font-caption);font-weight:700;color:var(--muted)}
+.entity-summary-labels{background:transparent;font-size:var(--font-caption);font-weight:700;color:var(--muted)}
 .entity-summary-row.is-split>span:not(:first-child){font-size:var(--font-meta)}
 @media(max-width:1023px){
   .entity-detail-top.has-gallery{grid-template-columns:minmax(0,1fr)}
