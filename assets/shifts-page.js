@@ -47,7 +47,7 @@ function workMetrics(s){
 }
 function performancesHTML(rows){
   if(!rows.length)return '<span class="shift-list-empty">Bez výkonu</span>';
-  return rows.map(row=>`<span class="shift-list-performance">${(row.badges||[]).map(b=>`<b>${esc(b.label||'—')}</b>`).join('')}${row.interval?`<span class="shift-list-range">${iconInterval}<span>${esc(row.interval)}</span></span>`:''}</span>`).join('');
+  return rows.map(row=>`<span class="shift-list-performance">${(row.badges||[]).map(b=>`<b class="data-performance${b.kind==='special'?' is-special':''}">${b.kind==='special'?esc(b.label):`<span class="performance-line">${esc((b.label||'—').split('/')[0])}</span>${(b.label||'').includes('/')?`<span class="performance-order">/${esc(b.label.split('/').slice(1).join('/'))}</span>`:''}`}</b>`).join('')}${row.interval?`<span class="shift-list-range">${iconInterval}<span>${esc(row.interval)}</span></span>`:''}</span>`).join('');
 }
 function metaItem(icon,label,cls=''){return label?`<span class="shift-list-meta ${cls}">${icon}<span>${esc(label)}</span></span>`:'';}
 function shiftCard(s){
