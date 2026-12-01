@@ -32,7 +32,7 @@ function dashWindows(){
 function dashBadge(badge){
   const label=badge?.label||'';
   if(!label)return'';
-  return `<span class="dash-performance-badge${badge.kind==='special'?' special':''}">${esc(label)}</span>`;
+  return `<span class="dash-performance-badge data-performance${badge.kind==='special'?' special is-special':''}">${badge.kind==='special'?esc(label):`<span class="performance-line">${esc(label.split('/')[0])}</span>${label.includes('/')?`<span class="performance-order">/${esc(label.split('/').slice(1).join('/'))}</span>`:''}`}</span>`;
 }
 function vehicleSets(parts){
   const seen=new Set(),sets=[];
