@@ -20,7 +20,7 @@ try {
     $ready=$false
     for($i=0;$i -lt 30;$i++){
         if($server.HasExited){throw 'Test server exited'}
-        try{$r=Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:8081/tramstats/api/?action=me' -TimeoutSec 2;if($r.StatusCode -eq 200){$ready=$true;break}}catch{}
+        try{$r=Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:8081/tramstats/api/?action=me' -TimeoutSec 2 -MaximumRedirection 0;if($r.StatusCode -eq 200 -and ($r.Content | ConvertFrom-Json).ok -eq $true){$ready=$true;break}}catch{}
         Start-Sleep -Milliseconds 300
     }
     if(!$ready){throw 'Test server unavailable'}
