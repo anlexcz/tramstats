@@ -32,10 +32,7 @@ function mount(){
 }
 function footer(db){
   const node=document.querySelector('#footer');if(!node)return;
-  const date=value=>new Date(value+'T12:00:00').toLocaleDateString('cs-CZ');
-  const range=db?.minDate&&db?.maxDate?`${date(db.minDate)} – ${date(db.maxDate)}`:'';
-  const source=db?'Živá data z TramStats – databáze':window.TramStatsData?.status.mode==='error'?'Databáze momentálně nedostupná':'Načítám evidenci…';
-  node.innerHTML=`<div class="site-footer"><div class="footer-brand"><strong>TRAMSTATS</strong><span>Osobní evidence tramvajových směn, vozů a kilometrů.</span></div><div class="footer-meta"><span>ANLEX / TRAMVAJOVÁNÍ</span><span>${source}</span>${range?`<span>${esc(range)}</span>`:''}<a href="https://github.com/anlexcz/tramstats" target="_blank" rel="noopener">GitHub ↗</a></div><div class="footer-note">Zdroj pravdy: Google Sheets · web je pouze pro čtení · ≥ označuje neúplný součet · — neznámý údaj</div></div>`;
+  node.innerHTML='';
 }
 function reportError(node,message,error){
   console.error(message,error);
