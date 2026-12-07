@@ -6,7 +6,7 @@ CREATE TABLE shift_types (code VARCHAR(10) PRIMARY KEY,name VARCHAR(100) NOT NUL
 
 CREATE TABLE depots (code VARCHAR(10) PRIMARY KEY,name VARCHAR(100) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
-CREATE TABLE lines (code VARCHAR(10) PRIMARY KEY,alias VARCHAR(20),name VARCHAR(100)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+CREATE TABLE `lines` (code VARCHAR(10) PRIMARY KEY,alias VARCHAR(20),name VARCHAR(100)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 CREATE TABLE vehicle_types (code VARCHAR(30) PRIMARY KEY,family VARCHAR(20) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
@@ -16,7 +16,7 @@ CREATE TABLE shifts (`date` DATE PRIMARY KEY,shift_type VARCHAR(10) NOT NULL,dep
 
 CREATE TABLE shift_parts (shift_date DATE NOT NULL,part_no SMALLINT UNSIGNED NOT NULL,course VARCHAR(10),order_no VARCHAR(10),vehicle_type VARCHAR(20),front_vehicle VARCHAR(16),rear_vehicle VARCHAR(16),start_time TIME NOT NULL,end_time TIME NOT NULL,start_day_offset SMALLINT UNSIGNED NOT NULL DEFAULT 0,km DECIMAL(10,3),note TEXT,PRIMARY KEY(shift_date,part_no),FOREIGN KEY(shift_date) REFERENCES shifts(`date`) ON DELETE CASCADE,FOREIGN KEY(front_vehicle) REFERENCES vehicles(id),FOREIGN KEY(rear_vehicle) REFERENCES vehicles(id),CHECK(part_no>0),CHECK(km>=0)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
-CREATE TABLE shift_part_lines (shift_date DATE NOT NULL,part_no SMALLINT UNSIGNED NOT NULL,seq SMALLINT UNSIGNED NOT NULL,line VARCHAR(10) NOT NULL,km DECIMAL(10,3),PRIMARY KEY(shift_date,part_no,seq),FOREIGN KEY(shift_date,part_no) REFERENCES shift_parts(shift_date,part_no) ON DELETE CASCADE,FOREIGN KEY(line) REFERENCES lines(code),CHECK(seq>0),CHECK(km>=0)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+CREATE TABLE shift_part_lines (shift_date DATE NOT NULL,part_no SMALLINT UNSIGNED NOT NULL,seq SMALLINT UNSIGNED NOT NULL,line VARCHAR(10) NOT NULL,km DECIMAL(10,3),PRIMARY KEY(shift_date,part_no,seq),FOREIGN KEY(shift_date,part_no) REFERENCES shift_parts(shift_date,part_no) ON DELETE CASCADE,FOREIGN KEY(line) REFERENCES `lines`(code),CHECK(seq>0),CHECK(km>=0)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 CREATE TABLE breaks (shift_date DATE NOT NULL,break_no SMALLINT UNSIGNED NOT NULL,start_time TIME NOT NULL,end_time TIME NOT NULL,start_day_offset SMALLINT UNSIGNED NOT NULL DEFAULT 0,from_place VARCHAR(100),to_place VARCHAR(100),note TEXT,PRIMARY KEY(shift_date,break_no),FOREIGN KEY(shift_date) REFERENCES shifts(`date`) ON DELETE CASCADE,CHECK(break_no>0)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
