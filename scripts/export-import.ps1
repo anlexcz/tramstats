@@ -25,7 +25,7 @@ function Literal($s,$col){
     if($s -notmatch '^\d{4}-\d{2}-\d{2}$'){throw "Invalid date: $s"}
   }
   if($col -in @('start_time','end_time')){
-    if($s -match '^\d+(\.\d+)?([Ee][+-]?\d+)?$'){$s=$seconds=[math]::Round([double]::Parse($s,[cultureinfo]::InvariantCulture)*86400); if($seconds -lt 0 -or $seconds -ge 86400){throw "Time outside day: $s"}; $s=[timespan]::FromSeconds($seconds).ToString('hh\:mm\:ss')}
+    if($s -match '^\d+(\.\d+)?([Ee][+-]?\d+)?$'){$seconds=[math]::Round([double]::Parse($s,[cultureinfo]::InvariantCulture)*86400); if($seconds -lt 0 -or $seconds -ge 86400){throw "Time outside day: $s"}; $s=[timespan]::FromSeconds($seconds).ToString('hh\:mm\:ss')}
     if($s -notmatch '^\d{1,2}:\d{2}(:\d{2})?$'){throw "Invalid time: $s"}
   }
   if($col -eq 'taken_at' -and $s -match '^\d+(\.\d+)?([Ee][+-]?\d+)?$'){$s=[datetime]::FromOADate([double]::Parse($s,[cultureinfo]::InvariantCulture)).ToString('yyyy-MM-dd HH:mm:ss')}
@@ -65,7 +65,7 @@ try {
         if($idx -ge 1 -and $idx -le $cols.Count){
           $value=[string](CellText $c)
           $column=$cols[$idx-1]
-          if(($name -eq 'vehicles' -and $column -eq 'id') -or $column -in @('front_vehicle','rear_vehicle','vehicle_id')){
+          if(($name -eq 'vehicles' -and $column -eq 'id') -or ($name -eq 'lines' -and $column -in @('code','alias')) -or $column -in @('front_vehicle','rear_vehicle','vehicle_id','line','course','order_no','part_no','seq','break_no','split_seq','start_day_offset','roster_id','day_no','tag_id','cycle_length','sort_order','width','height','size_bytes') -or ($name -in @('rosters','tags') -and $column -eq 'id')){
             $value=$value.Trim()
             if($value -match '^\d+(\.\d+)?([Ee][+-]?\d+)?$'){
               $number=[decimal]::Parse($value,[Globalization.NumberStyles]::Float,[cultureinfo]::InvariantCulture)
@@ -90,6 +90,13 @@ try {
   foreach($p in $data.shift_parts){foreach($idx in @(5,6)){if($p[$idx] -and !$vehicleIds.ContainsKey([string]$p[$idx])){$missing[[string]$p[$idx]]=$p[4]}}}
   if($missing.Count){Write-Host ("Unmatched vehicle IDs: " + (($missing.Keys | Sort-Object) -join ", "))}
   foreach($id in $missing.Keys){if($id -eq '9297' -and $missing[$id] -eq '15T' -and $types['15T'] -eq '15T'){Write-Warning 'Adding 9297 as 15T from recorded shift part 2026-11-03/5; source catalog lacks this vehicle.';$data.vehicles.Add([string[]]@('9297','15T','15T'))}else{throw "Unresolved vehicle reference: $id"}}
+  # Check normalized line references before generating SQL.
+  $lineCodes=[System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+  foreach($lineRow in $data.lines){if(!$lineCodes.Add([string]$lineRow[0])){throw "Duplicate normalized line code: $($lineRow[0])"}}
+  $unmatchedLines=@($data.shift_part_lines | Where-Object { !$lineCodes.Contains([string]$_[3]) } | ForEach-Object { $_[3] } | Sort-Object -Unique)
+  if($unmatchedLines.Count){throw "Unmatched normalized line codes: $($unmatchedLines -join ', ')"}
+  Write-Host 'Normalized line references OK'
+
   $sql=[Collections.Generic.List[string]]::new()
   $sql.Add('SET NAMES utf8mb4;')
   $sql.Add('SET SESSION sql_mode = ''STRICT_ALL_TABLES,NO_ZERO_DATE,NO_ZERO_IN_DATE,ERROR_FOR_DIVISION_BY_ZERO'';')
