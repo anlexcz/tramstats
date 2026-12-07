@@ -23,7 +23,7 @@ const icons={overview:'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3
 const pages=[['overview','Přehled','./'],['shifts','Směny','smeny/'],['vehicles','Vozy','vozy/'],['statistics','Statistiky','statistiky/']];
 function mount(){
   const header=document.querySelector('header');
-  if(header)header.innerHTML='<a class="brand" href="./">TRAMSTATS</a><nav id="desktop-nav" aria-label="Hlavní navigace"></nav><span class="sandbox">OSOBNÍ EVIDENCE <b> / SANDBOX</b></span>';
+  if(header)header.innerHTML='<a class="brand" href="./">TRAMSTATS</a><nav id="desktop-nav" aria-label="Hlavní navigace"></nav>';
   for(const id of ['desktop-nav','mobile-nav']){
     const node=document.querySelector('#'+id);if(!node)continue;
     node.innerHTML=pages.map(([key,label,url])=>`<a href="${url}" aria-label="${label}" title="${label}" ${route()===key?'class="active" aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${icons[key]}</svg><span>${label}</span></a>`).join('');
