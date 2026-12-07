@@ -1,8 +1,13 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/records.php';
+require_once __DIR__.'/shift-audit.php';
 function admin_action(PDO $db,array $user,string $action): void {
     if($user['role']!=='admin')respond(403,['ok'=>false,'error'=>'Admin required']);
+    if($action==='shift_audit'){
+        try{$date=record_value('date',$_GET['date']??null,true);}catch(InvalidArgumentException $e){respond(400,['ok'=>false,'error'=>$e->getMessage()]);}
+        respond(200,['ok'=>true,'audit'=>shift_audit($db,$date)]);
+    }
     if($action==='records'){
         $entity=$_GET['entity']??'';$specs=record_specs();
         if(!is_string($entity)||!isset($specs[$entity]))respond(400,['ok'=>false,'error'=>'Unknown entity']);
