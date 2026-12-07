@@ -1,0 +1,59 @@
+-- TramStats v1: initial schema; execute only in a new empty database.
+-- MariaDB 10.11 / utf8mb4. No production data or secrets.
+SET NAMES utf8mb4;
+
+CREATE TABLE shift_types (code VARCHAR(10) PRIMARY KEY,name VARCHAR(100) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE depots (code VARCHAR(10) PRIMARY KEY,name VARCHAR(100) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE lines (code VARCHAR(10) PRIMARY KEY,alias VARCHAR(20),name VARCHAR(100)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE vehicle_types (code VARCHAR(30) PRIMARY KEY,family VARCHAR(20) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE vehicles (id VARCHAR(16) PRIMARY KEY,type VARCHAR(30) NOT NULL,family VARCHAR(20) NOT NULL,FOREIGN KEY(type) REFERENCES vehicle_types(code)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE shifts (`date` DATE PRIMARY KEY,shift_type VARCHAR(10) NOT NULL,depot VARCHAR(10),split_seq SMALLINT UNSIGNED,note TEXT,completion_status ENUM('unreviewed','incomplete','complete') NOT NULL DEFAULT 'unreviewed',closure_reason TEXT,closed_at DATETIME,FOREIGN KEY(shift_type) REFERENCES shift_types(code),FOREIGN KEY(depot) REFERENCES depots(code)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE shift_parts (shift_date DATE NOT NULL,part_no SMALLINT UNSIGNED NOT NULL,course VARCHAR(10),order_no VARCHAR(10),vehicle_type VARCHAR(20),front_vehicle VARCHAR(16),rear_vehicle VARCHAR(16),start_time TIME NOT NULL,end_time TIME NOT NULL,start_day_offset SMALLINT UNSIGNED NOT NULL DEFAULT 0,km DECIMAL(10,3),note TEXT,PRIMARY KEY(shift_date,part_no),FOREIGN KEY(shift_date) REFERENCES shifts(`date`) ON DELETE CASCADE,FOREIGN KEY(front_vehicle) REFERENCES vehicles(id),FOREIGN KEY(rear_vehicle) REFERENCES vehicles(id),CHECK(part_no>0),CHECK(km>=0)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE shift_part_lines (shift_date DATE NOT NULL,part_no SMALLINT UNSIGNED NOT NULL,seq SMALLINT UNSIGNED NOT NULL,line VARCHAR(10) NOT NULL,km DECIMAL(10,3),PRIMARY KEY(shift_date,part_no,seq),FOREIGN KEY(shift_date,part_no) REFERENCES shift_parts(shift_date,part_no) ON DELETE CASCADE,FOREIGN KEY(line) REFERENCES lines(code),CHECK(seq>0),CHECK(km>=0)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE breaks (shift_date DATE NOT NULL,break_no SMALLINT UNSIGNED NOT NULL,start_time TIME NOT NULL,end_time TIME NOT NULL,start_day_offset SMALLINT UNSIGNED NOT NULL DEFAULT 0,from_place VARCHAR(100),to_place VARCHAR(100),note TEXT,PRIMARY KEY(shift_date,break_no),FOREIGN KEY(shift_date) REFERENCES shifts(`date`) ON DELETE CASCADE,CHECK(break_no>0)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE shift_courses (shift_date DATE NOT NULL,course VARCHAR(10) NOT NULL,is_snack BOOLEAN NOT NULL DEFAULT FALSE,PRIMARY KEY(shift_date,course),FOREIGN KEY(shift_date) REFERENCES shifts(`date`) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE rosters (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,name VARCHAR(100) NOT NULL,valid_from DATE NOT NULL,valid_to DATE,anchor_date DATE NOT NULL,cycle_length SMALLINT UNSIGNED NOT NULL,CHECK(cycle_length>0)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE roster_days (roster_id BIGINT UNSIGNED NOT NULL,day_no SMALLINT UNSIGNED NOT NULL,roster_code VARCHAR(10) NOT NULL,PRIMARY KEY(roster_id,day_no),FOREIGN KEY(roster_id) REFERENCES rosters(id) ON DELETE CASCADE,CHECK(day_no>0)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE tags (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,code VARCHAR(50) UNIQUE NOT NULL,name VARCHAR(100) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE shift_part_tags (shift_date DATE NOT NULL,part_no SMALLINT UNSIGNED NOT NULL,tag_id BIGINT UNSIGNED NOT NULL,PRIMARY KEY(shift_date,part_no,tag_id),FOREIGN KEY(shift_date,part_no) REFERENCES shift_parts(shift_date,part_no) ON DELETE CASCADE,FOREIGN KEY(tag_id) REFERENCES tags(id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE photos (id VARCHAR(128) PRIMARY KEY,original_file TEXT NOT NULL,taken_at DATETIME,latitude DECIMAL(9,6),longitude DECIMAL(9,6),description TEXT) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE photo_variants (photo_id VARCHAR(128) NOT NULL,variant VARCHAR(20) NOT NULL,file TEXT NOT NULL,width INT UNSIGNED NOT NULL,height INT UNSIGNED NOT NULL,size_bytes BIGINT UNSIGNED,PRIMARY KEY(photo_id,variant),FOREIGN KEY(photo_id) REFERENCES photos(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE shift_photos (shift_date DATE NOT NULL,photo_id VARCHAR(128) NOT NULL,sort_order SMALLINT,PRIMARY KEY(shift_date,photo_id),FOREIGN KEY(shift_date) REFERENCES shifts(`date`) ON DELETE CASCADE,FOREIGN KEY(photo_id) REFERENCES photos(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE shift_part_photos (shift_date DATE NOT NULL,part_no SMALLINT UNSIGNED NOT NULL,photo_id VARCHAR(128) NOT NULL,PRIMARY KEY(shift_date,part_no,photo_id),FOREIGN KEY(shift_date,part_no) REFERENCES shift_parts(shift_date,part_no) ON DELETE CASCADE,FOREIGN KEY(photo_id) REFERENCES photos(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE vehicle_photos (vehicle_id VARCHAR(16) NOT NULL,photo_id VARCHAR(128) NOT NULL,PRIMARY KEY(vehicle_id,photo_id),FOREIGN KEY(vehicle_id) REFERENCES vehicles(id),FOREIGN KEY(photo_id) REFERENCES photos(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE users (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,username VARCHAR(100) NOT NULL UNIQUE,password_hash VARCHAR(255) NOT NULL,role ENUM('admin','viewer') NOT NULL DEFAULT 'viewer',active BOOLEAN NOT NULL DEFAULT TRUE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE audit_log (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,user_id BIGINT UNSIGNED,action VARCHAR(20) NOT NULL,entity VARCHAR(50),entity_key VARCHAR(100),before_data JSON,after_data JSON,FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE SET NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE login_attempts (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,attempted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,username VARCHAR(100),user_id BIGINT UNSIGNED,ip_address VARCHAR(45),success BOOLEAN NOT NULL,FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE SET NULL,INDEX(ip_address,attempted_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE imports (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,user_id BIGINT UNSIGNED,source VARCHAR(50) NOT NULL,status VARCHAR(20) NOT NULL,summary JSON,FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE SET NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE planned_shifts (`date` DATE PRIMARY KEY,shift_type VARCHAR(10),depot VARCHAR(10),course VARCHAR(10),start_time TIME,end_time TIME,source VARCHAR(100),source_updated_at DATETIME,status ENUM('planned','cancelled') NOT NULL DEFAULT 'planned',FOREIGN KEY(shift_type) REFERENCES shift_types(code),FOREIGN KEY(depot) REFERENCES depots(code)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE user_sessions (token_hash CHAR(64) PRIMARY KEY,user_id BIGINT UNSIGNED NOT NULL,created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,expires_at DATETIME NOT NULL,FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE,INDEX(expires_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE sync_state (source VARCHAR(50) PRIMARY KEY,last_attempt_at DATETIME,last_success_at DATETIME,status VARCHAR(20),message TEXT) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE schema_migrations (version VARCHAR(50) PRIMARY KEY,applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+INSERT INTO schema_migrations(version) VALUES ('001_initial');
