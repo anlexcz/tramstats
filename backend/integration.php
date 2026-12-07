@@ -19,7 +19,10 @@ function req(string $query,?array $data=null,string $cookie='',bool $validOrigin
     $responseHeaders=function_exists('http_get_last_response_headers') ? (http_get_last_response_headers() ?? []) : ($http_response_header ?? []);
     $status=(int)explode(' ',$responseHeaders[0]??'HTTP/1.1 0')[1];$session='';
     foreach($responseHeaders as $h){if(preg_match('/^Set-Cookie:\s*(tramstats_session=[^;]*)/i',$h,$m))$session=$m[1];}
-    return [$status,json_decode($raw?:'null',true),$session];
+    $decoded=json_decode($raw?:'null',true);
+    if(!is_array($decoded))throw new RuntimeException("Non-JSON API response: $query (HTTP $status)");
+    if($status>=300)echo "HTTP $status $query: ".($decoded['error']??'no error').PHP_EOL;
+    return [$status,$decoded,$session];
 }
 $names=[];$date='2099-12-30';
 try{
@@ -27,6 +30,8 @@ try{
     $fixtureAvailable=true;
     foreach(['admin','viewer'] as $role){$name='test_'.bin2hex(random_bytes(6));$password=bin2hex(random_bytes(16));$q=$db->prepare('INSERT INTO users(username,password_hash,role) VALUES(?,?,?)');$q->execute([$name,password_hash($password,PASSWORD_DEFAULT),$role]);$names[]=$name;[$s,$b,$cookie]=req('action=login',['username'=>$name,'password'=>$password]);expect($s===200&&$cookie!=='',"login $role (HTTP $s, cookie ".($cookie!==''?'present':'missing').", error ".($b['error']??'none').")");$cookies[$role]=$cookie;}
     $a=$cookies['admin'];$v=$cookies['viewer'];
+    expect((req('action=me',null,$a)[1]['user']['role']??null)==='admin','admin session identity');
+    expect((req('action=me',null,$v)[1]['user']['role']??null)==='viewer','viewer session identity');
     expect(req('table=shifts')[0]===401,'anonymous blocked');
     expect(req('table=shifts',null,$v)[0]===200,'viewer read');
     expect(req('action=records&entity=shifts',null,$v)[0]===403,'viewer admin blocked');
@@ -44,7 +49,9 @@ try{
     expect($save('parts',['shift_date'=>$date,'part_no'=>1,'km'=>'-1'],$a)[0]===400,'negative km blocked');
     [$s,$b]=req('action=shift_audit&date='.$date,null,$a);
     expect($s===200&&$b['audit']['warnings']===[]&&abs($b['audit']['km_known']-12.345)<0.00001,'audit matches');
-    expect($save('parts',['shift_date'=>$date,'part_no'=>1,'note'=>'test update'],$a)[0]===200,'partial update preserves relationships');
+    expect($save('parts',['shift_date'=>$date,'part_no'=>1,'note'=>'test update'],$a)[0]===200,'partial update');
+    [$s,$b]=req('action=shift_audit&date='.$date,null,$a);
+    expect($s===200&&count($b['audit']['lines'])===1&&count($b['audit']['breaks'])===1&&$b['audit']['parts'][0]['note']==='test update','relationships preserved');
     expect(req('action=delete_record',['entity'=>'shifts','values'=>['date'=>$date],'confirm'=>true],$a)[0]===200,'delete shift');
     $q=$db->prepare('SELECT COUNT(*) FROM shift_parts WHERE shift_date=?');$q->execute([$date]);expect((int)$q->fetchColumn()===0,'cascade');
     expect(req('action=logout',['logout'=>true],$a)[0]===200,'logout');
