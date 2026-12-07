@@ -1,0 +1,39 @@
+<?php
+declare(strict_types=1);
+function admin_action(PDO $db,array $user,string $action): void {
+    if($user['role']!=='admin')respond(403,['ok'=>false,'error'=>'Admin required']);
+    if($action==='users'){
+        respond(200,['ok'=>true,'rows'=>$db->query('SELECT id,username,role,active FROM users ORDER BY username')->fetchAll()]);
+    }
+    require_same_origin();
+    if(($_SERVER['REQUEST_METHOD']??'')!=='POST')respond(405,['ok'=>false,'error'=>'POST required']);
+    $body=json_decode(file_get_contents('php://input'),true);
+    if(!is_array($body))respond(400,['ok'=>false,'error'=>'Invalid JSON']);
+    if($action==='create_user'){
+        $name=$body['username']??'';$role=$body['role']??'viewer';
+        if(!is_string($name)||!preg_match('/^[A-Za-z0-9_.-]{1,100}$/D',$name)||!in_array($role,['admin','viewer'],true))respond(400,['ok'=>false,'error'=>'Invalid account']);
+        $password=bin2hex(random_bytes(16));
+        $q=$db->prepare('INSERT INTO users(username,password_hash,role) VALUES(?,?,?)');
+        $q->execute([$name,password_hash($password,PASSWORD_DEFAULT),$role]);
+        respond(201,['ok'=>true,'password'=>$password]);
+    }
+    if($action==='reset_password'){
+        $id=$body['id']??null;
+        if(!is_string($id)&&!is_int($id))respond(400,['ok'=>false,'error'=>'Invalid ID']);
+        $password=bin2hex(random_bytes(16));
+        $db->beginTransaction();
+        $q=$db->prepare('UPDATE users SET password_hash=? WHERE id=?');$q->execute([password_hash($password,PASSWORD_DEFAULT),$id]);
+        if(!$q->rowCount()){$db->rollBack();respond(404,['ok'=>false,'error'=>'User not found']);}
+        $q=$db->prepare('DELETE FROM user_sessions WHERE user_id=?');$q->execute([$id]);
+        $db->commit();respond(200,['ok'=>true,'password'=>$password]);
+    }
+    if($action==='save_shift'){
+        $date=$body['date']??'';$type=$body['shift_type']??'';$depot=$body['depot']??null;$note=$body['note']??null;
+        if(!is_string($date)||!preg_match('/^\d{4}-\d{2}-\d{2}$/D',$date)||!checkdate((int)substr($date,5,2),(int)substr($date,8,2),(int)substr($date,0,4))||!is_string($type)||$type==='')respond(400,['ok'=>false,'error'=>'Invalid shift']);
+        if($depot==='')$depot=null;if($note==='')$note=null;
+        if(($depot!==null&&!is_string($depot))||($note!==null&&!is_string($note)))respond(400,['ok'=>false,'error'=>'Invalid value']);
+        $q=$db->prepare('INSERT INTO shifts(date,shift_type,depot,note) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE shift_type=VALUES(shift_type),depot=VALUES(depot),note=VALUES(note)');
+        $q->execute([$date,$type,$depot,$note]);respond(200,['ok'=>true]);
+    }
+    respond(404,['ok'=>false,'error'=>'Unknown admin action']);
+}
