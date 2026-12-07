@@ -70,6 +70,9 @@ if($relative==='assets/shared.js'){
     $source=str_replace("const pages=[","icons.calendar=icons.shifts;icons.admin=icons.overview;const pages=[",$source);
     $source=str_replace("Zdroj pravdy: Google Sheets · web je pouze pro čtení","Zdroj pravdy: MariaDB",$source);
     $source.="\n". "document.querySelector('header')?.insertAdjacentHTML('beforeend','<button id=\"ts-logout\" type=\"button\">Odhlásit</button>');document.getElementById('ts-logout')?.addEventListener('click',async()=>{const r=await fetch('/tramstats/api/?action=logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(r.ok){sessionStorage.removeItem('tramstats-local-auth');location.replace('/tramstats/login/');}});";
+    if($user['role']==='admin'){
+        $source.="\n". "if(document.body.matches('.page-overview,.page-shifts')){const head=document.querySelector('.page-head');if(head&&!head.querySelector('.add-shift')){const a=document.createElement('a');a.className='ui-control is-primary add-shift';a.href='/tramstats/sprava/?new=1#shift-editor';a.textContent='+ Přidat směnu';head.append(a);}}";
+    }
     echo $source;return;
 }
 readfile($file);
