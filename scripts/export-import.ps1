@@ -65,8 +65,8 @@ try {
         if($idx -ge 1 -and $idx -le $cols.Count){$values[$idx-1]=CellText $c}
       }
       if([int]$row.r -eq 1){if(($values -join ',') -cne $spec[$name]){throw "Unexpected header in $name"};$headerSeen=$true;continue}
-      if(-not ($values | Where-Object {$_ -ne ''})){continue}
-      if(!$values[0]){throw "Missing key in $name row $($row.r)"}
+      if(@($values | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }).Count -eq 0){continue}
+      if([string]::IsNullOrWhiteSpace($values[0])){throw "Missing key in $name row $($row.r); populated columns: $($(for($i=0;$i -lt $cols.Count;$i++){if(-not [string]::IsNullOrWhiteSpace($values[$i])){$cols[$i]}}) -join ', ')"}
       $rows.Add($values)
     }
     if(!$headerSeen){throw "Missing header in $name"}
