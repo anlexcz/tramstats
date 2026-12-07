@@ -12,6 +12,25 @@ if ($path === '/tramstats/api/') { require __DIR__.'/public/index.php'; return; 
 if ($path === '/') { header('Location: /tramstats/'); return; }
 if (!str_starts_with($path, '/tramstats/')) { http_response_code(404); exit; }
 $relative = rawurldecode(substr($path, strlen('/tramstats/')));
+if ($relative === 'login/' || $relative === 'login') {
+    header('Content-Type: text/html; charset=utf-8');header('Cache-Control: no-store');
+    readfile(__DIR__.'/public/login.html');return;
+}
+require_once __DIR__.'/bootstrap.php';
+require_once __DIR__.'/auth.php';
+$isAsset=str_starts_with($relative,'assets/');
+$isPublicStyle=$isAsset && preg_match('~^assets/[A-Za-z0-9_-]+\.css$~D',$relative);
+if(!$isPublicStyle){
+    try {$user=session_user(tramstats_db());}catch(Throwable $e){error_log($e->getMessage());http_response_code(503);exit;}
+    if(!$user){if($isAsset){http_response_code(401);exit;}header('Location: /tramstats/login/');return;}
+}
+if(in_array($relative,['kalendar','kalendar/','sprava','sprava/'],true)){
+    $admin=str_starts_with($relative,'sprava');
+    if($admin&&$user['role']!=='admin'){http_response_code(403);exit;}
+    header('Content-Type: text/html; charset=utf-8');header('Cache-Control: no-store');
+    readfile(__DIR__.'/public/'.($admin?'admin':'calendar').'.html');return;
+}
+if(str_starts_with($relative,'photo-review')&&($user['role']??'')!=='admin'){http_response_code(403);exit;}
 if ($relative === '') { $relative = 'index.html'; }
 if (preg_match('~^(smena/\d{8}|vuz/[A-Za-z0-9._-]+)/?$~D', $relative)) {
     $relative = '404.html';
@@ -36,7 +55,21 @@ if ($ext === 'js' && $relative === 'assets/data.js') {
     $source = file_get_contents($file);
     $source = preg_replace_callback("~const API_URL='[^']+';~", static fn()=> "const API_URL='/tramstats/api/';", $source, 1, $count);
     if ($count !== 1) { http_response_code(500); exit; }
+    $source=str_replace("const CACHE_KEY='tramstats-db-v6-photo-manifest';","const CACHE_KEY='tramstats-local-auth';",$source);
+    $source=str_replace('let raw=!options.force?readCache():null;','let raw=null;',$source);
+    $source=str_replace('writeCache(raw);','/* private data: no browser storage */',$source);
+    $source=str_replace('window.TramStatsPhotoManifest||{}','{}',$source);
+    $source=str_replace('window.TramStatsPhotoSnapshot||{}','{}',$source);
     echo $source;
     return;
+}
+if($relative==='assets/shared.js'){
+    $source=file_get_contents($file);
+    $extra=$user['role']==='admin'?",['calendar','Kalendář','kalendar/'],['admin','Správa','sprava/']":",['calendar','Kalendář','kalendar/']";
+    $source=str_replace("['statistics','Statistiky','statistiky/']];","['calendar','Kalendář','kalendar/'],['statistics','Statistiky','statistiky/']".($user['role']==='admin'?",['admin','Správa','sprava/']":"")."];",$source);
+    $source=str_replace("const pages=[","icons.calendar=icons.shifts;icons.admin=icons.overview;const pages=[",$source);
+    $source=str_replace("Zdroj pravdy: Google Sheets · web je pouze pro čtení","Zdroj pravdy: MariaDB",$source);
+    $source.='\n'. "document.querySelector('header')?.insertAdjacentHTML('beforeend','<button id=\"ts-logout\" type=\"button\">Odhlásit</button>');document.getElementById('ts-logout')?.addEventListener('click',async()=>{const r=await fetch('/tramstats/api/?action=logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(r.ok){sessionStorage.removeItem('tramstats-local-auth');location.replace('/tramstats/login/');}});";
+    echo $source;return;
 }
 readfile($file);
