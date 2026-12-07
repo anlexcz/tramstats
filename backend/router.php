@@ -8,7 +8,7 @@ if (PHP_SAPI !== 'cli-server' || getenv('TRAMSTATS_LOCAL_DEV') !== '1' ||
 $root = dirname(__DIR__);
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
 if (!is_string($path)) { http_response_code(400); exit; }
-if ($path === '/tramstats/api/') { require __DIR__.'/public/index.php'; return; }
+if (in_array($path, ['/tramstats/api/', '/tramstats/api', '/index.php'], true)) { require __DIR__.'/public/index.php'; return; }
 if ($path === '/') { header('Location: /tramstats/'); return; }
 if (!str_starts_with($path, '/tramstats/')) { http_response_code(404); exit; }
 $relative = rawurldecode(substr($path, strlen('/tramstats/')));
