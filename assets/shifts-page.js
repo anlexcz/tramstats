@@ -57,13 +57,11 @@ function shiftCard(s){
   }
   const m=workMetrics(s),performance=performancesHTML(m.performances);
   return `<div class="shift-list-card shift-list-work data-card row-link" data-shift-date="${esc(s.date)}">
-    <span class="shift-list-date"><small>${esc(fullDay(s.date))}</small><strong>${date(s.date)}</strong></span>
+    <span class="shift-list-date"><strong>${date(s.date)}</strong><small>${esc(fullDay(s.date))}</small></span>
     <span class="shift-list-type">${esc(m.type)}</span>
     <span class="shift-list-mobile-head"><span class="shift-list-mobile-date"><strong>${date(s.date)}</strong><small>${esc(fullDay(s.date))}</small></span><span class="shift-list-mobile-type">${esc(m.type)}</span></span>
     <span class="shift-list-performances">${performance}</span>
-    <span class="shift-list-depot">${metaItem(iconDepot,m.depot)}</span>
-    <span class="shift-list-km">${metaItem(iconKm,m.km)}</span>
-    <span class="shift-list-duration">${metaItem(iconClock,m.duration)}</span>
+    <span class="shift-list-summary">${metaItem(iconDepot,m.depot)}${metaItem(iconKm,m.km)}${metaItem(iconClock,m.duration)}</span>
     <span class="shift-list-mobile-meta">${metaItem(iconDepot,m.depot)}${metaItem(iconKm,m.km)}${metaItem(iconClock,m.duration)}</span>
   </div>`;
 }
