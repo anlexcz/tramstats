@@ -1,0 +1,33 @@
+param()
+$ErrorActionPreference='Stop'
+Set-Location (Split-Path $PSScriptRoot -Parent)
+$php='C:\xampp\php\php.exe'
+$mysql='C:\xampp\mysql\bin\mysql.exe'
+$env:TRAMSTATS_DB_USER='root'
+$env:TRAMSTATS_DB_NAME='tramstats_test'
+$env:TRAMSTATS_LOCAL_DEV='1'
+function CheckExit { if($LASTEXITCODE -ne 0){throw "Command failed: $LASTEXITCODE"} }
+$server=$null
+try {
+    Get-ChildItem backend -Recurse -Filter *.php | ForEach-Object { & $php -l $_.FullName; CheckExit }
+    & $mysql -u root -h 127.0.0.1 -e "CREATE DATABASE tramstats_test CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;"
+    CheckExit
+    & $mysql -u root -h 127.0.0.1 --abort-source-on-error -D tramstats_test -e "SOURCE database/schema.sql; INSERT INTO shift_types(code,name) VALUES ('TEST','Test'); INSERT INTO lines(code,name) VALUES ('TEST','Test');"
+    CheckExit
+    & $php backend/check.php
+    CheckExit
+    $server=Start-Process -FilePath $php -ArgumentList '-S','127.0.0.1:8081','-t','backend/public','backend/router.php' -WorkingDirectory (Get-Location).Path -PassThru -NoNewWindow
+    $ready=$false
+    for($i=0;$i -lt 30;$i++){
+        if($server.HasExited){throw 'Test server exited'}
+        try{$r=Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:8081/tramstats/api/?action=me' -TimeoutSec 2;if($r.StatusCode -eq 200){$ready=$true;break}}catch{}
+        Start-Sleep -Milliseconds 300
+    }
+    if(!$ready){throw 'Test server unavailable'}
+    & $php backend/integration.php
+    CheckExit
+    Write-Host 'PASS: local application integration'
+} finally {
+    if($server -and !$server.HasExited){Stop-Process -Id $server.Id}
+    $env:TRAMSTATS_DB_NAME='tramstats'
+}
