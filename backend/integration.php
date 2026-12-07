@@ -1,0 +1,57 @@
+<?php
+declare(strict_types=1);
+// Run against a separate disposable database and its local PHP server only.
+require __DIR__.'/bootstrap.php';
+if(PHP_SAPI!=='cli'||getenv('TRAMSTATS_DB_NAME')!=='tramstats_test'){fwrite(STDERR,"Use tramstats_test only\n");exit(1);}
+$db=tramstats_db();
+if($db->query('SELECT DATABASE()')->fetchColumn()!=='tramstats_test')exit(1);
+$base='http://127.0.0.1:8081/tramstats/api/';
+$origin='http://127.0.0.1:8081';
+function expect(bool $ok,string $label):void{if(!$ok)throw new RuntimeException($label);echo "PASS $label\n";}
+function req(string $query,?array $data=null,string $cookie='',bool $validOrigin=true):array{
+    global $base,$origin;
+    $headers=['Accept: application/json'];
+    if($cookie!=='')$headers[]='Cookie: '.$cookie;
+    if($data!==null){$headers[]='Content-Type: application/json';$headers[]='Origin: '.($validOrigin?$origin:'http://example.invalid');}
+    $opts=['method'=>$data===null?'GET':'POST','header'=>implode("\r\n",$headers),'ignore_errors'=>true,'timeout'=>10,'follow_location'=>0];
+    if($data!==null)$opts['content']=json_encode($data,JSON_THROW_ON_ERROR);
+    $raw=file_get_contents($base.$query,false,stream_context_create(['http'=>$opts]));
+    $status=(int)explode(' ',$http_response_header[0]??'HTTP/1.1 0')[1];$session='';
+    foreach($http_response_header??[] as $h){if(preg_match('/^Set-Cookie:\s*(tramstats_session=[^;]*)/i',$h,$m))$session=$m[1];}
+    return [$status,json_decode($raw?:'null',true),$session];
+}
+$names=[];$date='2099-12-30';
+try{
+    if((int)$db->query("SELECT COUNT(*) FROM shifts WHERE date='2099-12-30'")->fetchColumn()!==0)throw new RuntimeException('Fixture date occupied');
+    $fixtureAvailable=true;
+    foreach(['admin','viewer'] as $role){$name='test_'.bin2hex(random_bytes(6));$password=bin2hex(random_bytes(16));$q=$db->prepare('INSERT INTO users(username,password_hash,role) VALUES(?,?,?)');$q->execute([$name,password_hash($password,PASSWORD_DEFAULT),$role]);$names[]=$name;[$s,$b,$cookie]=req('action=login',['username'=>$name,'password'=>$password]);expect($s===200&&$cookie!=='',"login $role");$cookies[$role]=$cookie;}
+    $a=$cookies['admin'];$v=$cookies['viewer'];
+    expect(req('table=shifts')[0]===401,'anonymous blocked');
+    expect(req('table=shifts',null,$v)[0]===200,'viewer read');
+    expect(req('action=records&entity=shifts',null,$v)[0]===403,'viewer admin blocked');
+    $type=$db->query('SELECT code FROM shift_types LIMIT 1')->fetchColumn();
+    $line=$db->query('SELECT code FROM '.chr(96).'lines'.chr(96).' LIMIT 1')->fetchColumn();
+    $save=static fn($e,$r,$c)=>req('action=save_record',['entity'=>$e,'values'=>$r],$c);
+    $header=['date'=>$date,'shift_type'=>$type,'completion_status'=>'unreviewed'];
+    expect($save('shifts',$header,$v)[0]===403,'viewer write blocked');
+    expect(req('action=save_record',['entity'=>'shifts','values'=>$header],$a,false)[0]===403,'cross-origin write blocked');
+    expect($save('shifts',$header,$a)[0]===200,'create shift');
+    $p=['shift_date'=>$date,'part_no'=>1,'start_time'=>'23:00','end_time'=>'01:00','start_day_offset'=>0,'km'=>'12.345'];
+    expect($save('parts',$p,$a)[0]===200,'create midnight part');
+    expect($save('part_lines',['shift_date'=>$date,'part_no'=>1,'seq'=>1,'line'=>$line,'km'=>'12.345'],$a)[0]===200,'create line split');
+    expect($save('breaks',['shift_date'=>$date,'break_no'=>1,'start_time'=>'00:10','end_time'=>'00:30','start_day_offset'=>1],$a)[0]===200,'create break');
+    expect($save('parts',['shift_date'=>$date,'part_no'=>1,'km'=>'-1'],$a)[0]===400,'negative km blocked');
+    [$s,$b]=req('action=shift_audit&date='.$date,null,$a);
+    expect($s===200&&$b['audit']['warnings']===[]&&abs($b['audit']['km_known']-12.345)<0.00001,'audit matches');
+    expect($save('parts',['shift_date'=>$date,'part_no'=>1,'note'=>'test update'],$a)[0]===200,'partial update preserves relationships');
+    expect(req('action=delete_record',['entity'=>'shifts','values'=>['date'=>$date],'confirm'=>true],$a)[0]===200,'delete shift');
+    $q=$db->prepare('SELECT COUNT(*) FROM shift_parts WHERE shift_date=?');$q->execute([$date]);expect((int)$q->fetchColumn()===0,'cascade');
+    expect(req('action=logout',[],$a)[0]===200,'logout');
+    expect(req('table=shifts',null,$a)[0]===401,'logged-out token rejected');
+    echo "PASS integration\n";
+}catch(Throwable $e){fwrite(STDERR,'FAIL '.$e->getMessage().PHP_EOL);$failed=true;}
+finally{
+    if(isset($fixtureAvailable)){$q=$db->prepare('DELETE FROM shifts WHERE date=?');$q->execute([$date]);}
+    foreach($names as $n){$q=$db->prepare('DELETE FROM users WHERE username=?');$q->execute([$n]);}
+}
+exit(isset($failed)?1:0);
