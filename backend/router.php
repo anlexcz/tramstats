@@ -65,11 +65,11 @@ if ($ext === 'js' && $relative === 'assets/data.js') {
 }
 if($relative==='assets/shared.js'){
     $source=file_get_contents($file);
-    $extra=$user['role']==='admin'?",['calendar','Kalendář','kalendar/'],['admin','Správa','sprava/']":",['calendar','Kalendář','kalendar/']";
     $source=str_replace("['statistics','Statistiky','statistiky/']];","['calendar','Kalendář','kalendar/'],['statistics','Statistiky','statistiky/']".($user['role']==='admin'?",['admin','Správa','sprava/']":"")."];",$source);
+    $source=str_replace("return /", "return location.pathname.includes('/kalendar/')?'calendar':location.pathname.includes('/sprava/')?'admin':/", $source);
     $source=str_replace("const pages=[","icons.calendar=icons.shifts;icons.admin=icons.overview;const pages=[",$source);
     $source=str_replace("Zdroj pravdy: Google Sheets · web je pouze pro čtení","Zdroj pravdy: MariaDB",$source);
-    $source.='\n'. "document.querySelector('header')?.insertAdjacentHTML('beforeend','<button id=\"ts-logout\" type=\"button\">Odhlásit</button>');document.getElementById('ts-logout')?.addEventListener('click',async()=>{const r=await fetch('/tramstats/api/?action=logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(r.ok){sessionStorage.removeItem('tramstats-local-auth');location.replace('/tramstats/login/');}});";
+    $source.="\n". "document.querySelector('header')?.insertAdjacentHTML('beforeend','<button id=\"ts-logout\" type=\"button\">Odhlásit</button>');document.getElementById('ts-logout')?.addEventListener('click',async()=>{const r=await fetch('/tramstats/api/?action=logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(r.ok){sessionStorage.removeItem('tramstats-local-auth');location.replace('/tramstats/login/');}});";
     echo $source;return;
 }
 readfile($file);
