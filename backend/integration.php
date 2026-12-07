@@ -15,7 +15,7 @@ function req(string $query,?array $data=null,string $cookie='',bool $validOrigin
     if($data!==null){$headers[]='Content-Type: application/json';$headers[]='Origin: '.($validOrigin?$origin:'http://example.invalid');}
     $opts=['method'=>$data===null?'GET':'POST','header'=>implode("\r\n",$headers),'ignore_errors'=>true,'timeout'=>10,'follow_location'=>0];
     if($data!==null)$opts['content']=json_encode($data,JSON_THROW_ON_ERROR);
-    $raw=file_get_contents($base.$query,false,stream_context_create(['http'=>$opts]));
+    $raw=file_get_contents($base.'?'.$query,false,stream_context_create(['http'=>$opts]));
     $responseHeaders=function_exists('http_get_last_response_headers') ? (http_get_last_response_headers() ?? []) : ($http_response_header ?? []);
     $status=(int)explode(' ',$responseHeaders[0]??'HTTP/1.1 0')[1];$session='';
     foreach($responseHeaders as $h){if(preg_match('/^Set-Cookie:\s*(tramstats_session=[^;]*)/i',$h,$m))$session=$m[1];}
