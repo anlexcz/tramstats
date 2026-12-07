@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
-require dirname(__DIR__).'/bootstrap.php';
+require_once dirname(__DIR__).'/bootstrap.php';
+require_once dirname(__DIR__).'/auth.php';
+require_once dirname(__DIR__).'/admin.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
@@ -14,16 +16,18 @@ if (PHP_SAPI !== 'cli-server' || getenv('TRAMSTATS_LOCAL_DEV') !== '1' ||
     !in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1','::1'], true)) {
     respond(403, ['ok'=>false,'error'=>'Forbidden']);
 }
-if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
-    header('Allow: GET');
-    respond(405,['ok'=>false,'error'=>'Method not allowed']);
-}
-$table = $_GET['table'] ?? '';
-if (!is_string($table) || ($table !== 'health' && !isset(tramstats_tables()[$table]))) {
-    respond(400,['ok'=>false,'error'=>'Unknown table']);
-}
 try {
     $db = tramstats_db();
+    $action=$_GET['action']??'';
+    if(!is_string($action))respond(400,['ok'=>false,'error'=>'Invalid action']);
+    if(in_array($action,['login','logout','me'],true))auth_action($db,$action);
+    $user=session_user($db);
+    if(!$user)respond(401,['ok'=>false,'error'=>'Login required']);
+    if($action!=='')admin_action($db,$user,$action);
+    if(($_SERVER['REQUEST_METHOD']??'')!=='GET')respond(405,['ok'=>false,'error'=>'GET required']);
+    $table=$_GET['table']??'';
+    if($table==='planned_shifts')respond(200,['ok'=>true,'rows'=>$db->query('SELECT * FROM planned_shifts ORDER BY date')->fetchAll()]);
+    if(!is_string($table)||($table!=='health'&&!isset(tramstats_tables()[$table])))respond(400,['ok'=>false,'error'=>'Unknown table']);
     if ($table === 'health') {
         $db->query('SELECT 1')->fetchColumn();
         respond(200,['ok'=>true,'database'=>'connected']);
