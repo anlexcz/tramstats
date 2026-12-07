@@ -1,7 +1,16 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/records.php';
 function admin_action(PDO $db,array $user,string $action): void {
     if($user['role']!=='admin')respond(403,['ok'=>false,'error'=>'Admin required']);
+    if($action==='records'){
+        $entity=$_GET['entity']??'';$specs=record_specs();
+        if(!is_string($entity)||!isset($specs[$entity]))respond(400,['ok'=>false,'error'=>'Unknown entity']);
+        [$table,$keys,$fields]=$specs[$entity];
+        $quote=static fn($s)=>chr(96).$s.chr(96);
+        $sql='SELECT '.implode(',',array_map($quote,[...$keys,...$fields])).' FROM '.$quote($table).' ORDER BY '.implode(',',array_map($quote,$keys));
+        respond(200,['ok'=>true,'keys'=>$keys,'fields'=>$fields,'rows'=>$db->query($sql)->fetchAll()]);
+    }
     if($action==='users'){
         respond(200,['ok'=>true,'rows'=>$db->query('SELECT id,username,role,active FROM users ORDER BY username')->fetchAll()]);
     }
@@ -9,6 +18,7 @@ function admin_action(PDO $db,array $user,string $action): void {
     if(($_SERVER['REQUEST_METHOD']??'')!=='POST')respond(405,['ok'=>false,'error'=>'POST required']);
     $body=json_decode(file_get_contents('php://input'),true);
     if(!is_array($body))respond(400,['ok'=>false,'error'=>'Invalid JSON']);
+    if(in_array($action,['save_record','delete_record'],true))record_action($db,$action,$body);
     if($action==='create_user'){
         $name=$body['username']??'';$role=$body['role']??'viewer';
         if(!is_string($name)||!preg_match('/^[A-Za-z0-9_.-]{1,100}$/D',$name)||!in_array($role,['admin','viewer'],true))respond(400,['ok'=>false,'error'=>'Invalid account']);
