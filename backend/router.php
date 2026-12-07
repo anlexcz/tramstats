@@ -31,7 +31,7 @@ if(in_array($relative,['kalendar','kalendar/','sprava','sprava/'],true)){
     readfile(__DIR__.'/public/'.($admin?'admin':'calendar').'.html');return;
 }
 if(str_starts_with($relative,'photo-review')&&($user['role']??'')!=='admin'){http_response_code(403);exit;}
-if ($relative === '') { $relative = 'index.html'; }
+if ($relative === '' || $relative === 'index.html') { header('Location: /tramstats/smeny/'); return; }
 if (preg_match('~^(smena/\d{8}|vuz/[A-Za-z0-9._-]+)/?$~D', $relative)) {
     $relative = '404.html';
 } elseif (in_array($relative, ['smeny','vozy','statistiky','photo-review'], true)) {
