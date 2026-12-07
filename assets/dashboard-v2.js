@@ -4,6 +4,7 @@
 const Domain=window.TramStatsShiftDomain;
 const Shared=window.TramStatsShared;
 let vehicleOverflowObserver=null;
+let plans=null,planError=false,planPending=false;
 const dashIcon=kind=>({
   km:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17c4-8 8-8 16-10M16 5l4 2-2 4"/></svg>',
   time:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg>',
@@ -132,11 +133,25 @@ function summary(shifts){
     depots:depotCounts(shifts)
   };
 }
+function planPanel(){
+  if(!window.TramStatsData?.API_URL?.startsWith('/tramstats/'))return '';
+  if(planError)return '<p class="hint">Plán se nepodařilo načíst.</p>';
+  if(plans===null)return '<p class="hint">Načítám plán…</p>';
+  const today=new Date();today.setHours(0,0,0,0);
+  const upcoming=plans.filter(p=>p.status!=='cancelled'&&isoDay(p.date)>=today).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,4);
+  return upcoming.map(p=>`<p><span>${date(p.date)}</span><strong>${esc(p.shift_type||'—')} ${esc(p.course||'')}</strong><span>${esc(p.start_time?.slice(0,5)||'')} ${p.end_time?'– '+esc(p.end_time.slice(0,5)):''}</span></p>`).join('')||'<p class="hint">Žádná další evidovaná plánovaná směna.</p>';
+}
+function loadPlans(){
+  if(!window.TramStatsData?.API_URL?.startsWith('/tramstats/')||plans!==null||planPending||planError)return;
+  planPending=true;
+  fetch(window.TramStatsData.API_URL+'?table=planned_shifts',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json();}).then(d=>{if(!Array.isArray(d.rows))throw Error('Invalid plan');plans=d.rows;}).catch(()=>{planError=true;}).finally(()=>{planPending=false;const target=document.querySelector('#dash-plans');if(target)target.innerHTML=planPanel();});
+}
 function dashboardV2(){
   const windows=dashWindows(),current=summary(windows.current.shifts),previous=summary(windows.previous.shifts);
   const recent=state.shifts.filter(s=>worked(s)&&isoDay(s.date)<=lastClosedDay()).slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,6);
+  const last=state.shifts.filter(s=>isoDay(s.date)<=lastClosedDay()).map(s=>s.date).sort().at(-1);
   const currentTypes=Object.entries(current.groups.types||{}),previousTypes=Object.entries(previous.groups.types||{});
-  return `<div class="dash-context">Posledních 30 dní <a class="dash-stats-entry" href="statistiky/">Podrobné statistiky →</a></div><section class="dash-kpis data-panel"><div class="kpi-km"><span class="kpi-label">${dashIcon('km')}Kilometry</span><strong class="kpi-value">${Shared.metricHTML(current.kmMetric).replace(" km</output>"," <small>km</small></output>")}</strong>${metricTrend(current.kmMetric,previous.kmMetric,diff=>signedNumber(diff)+' km',0.05)}</div><div class="kpi-time"><span class="kpi-label">${dashIcon('time')}Čas</span><strong class="kpi-value">${Shared.metricHTML(current.durationMetric,'time')}</strong>${metricTrend(current.durationMetric,previous.durationMetric,signedTime)}</div><div><span class="kpi-label">${dashIcon('shifts')}Počet směn</span><strong class="kpi-value">${fmt(current.shiftCount,0)}</strong>${kpiTrend(current.shiftCount,previous.shiftCount,diff=>signedNumber(diff,0))}</div><div><span class="kpi-label">${dashIcon('vehicles')}Počet vozů</span><strong class="kpi-value">${current.vehicleCount}</strong>${kpiTrend(current.vehicleCount,previous.vehicleCount,diff=>signedNumber(diff,0))}</div></section><section class="dash-layout"><section class="dash-main"><div class="dash-section-head link-group"><h2>Poslední směny</h2><a href="smeny/">Všechny směny →</a></div><div class="dash-shifts">${recent.map(dashRecent).join('')||'<p class="hint">Zatím nejsou evidovány pracovní směny.</p>'}</div></section><div class="dash-analytics"><section><div class="dash-section-head link-group"><h2>Linky</h2><a href="statistiky/?tab=lines">Statistiky linek →</a></div><div class="dash-bars">${dashBars(Object.entries(current.groups.lines),Object.entries(previous.groups.lines),'lines')}</div></section><section class="dash-types"><div class="dash-section-head link-group"><h2>Vozy</h2><a href="statistiky/?tab=vehicles">Statistiky vozů →</a></div><div class="dash-bars">${dashBars(currentTypes,previousTypes,'types')}</div></section><section class="dash-depots"><div class="dash-section-head link-group"><h2>Vozovny</h2><a href="statistiky/?tab=depots">Statistiky vozoven →</a></div><div class="dash-bars">${dashBars(Object.entries(current.depots),Object.entries(previous.depots),'depots','count')}</div></section></div><section class="dash-activity"><div class="dash-section-head link-group"><h2>Evidence</h2><a href="smeny/">Otevřít →</a></div><div class="dash-evidence"><p><span>Poslední evidovaný den</span><strong>${state.shifts.filter(s=>isoDay(s.date)<=lastClosedDay()).map(s=>s.date).sort().at(-1)?date(state.shifts.filter(s=>isoDay(s.date)<=lastClosedDay()).map(s=>s.date).sort().at(-1)):'—'}</strong></p><p><span>Neznámé km za 30 dní</span><strong>${current.parts.filter(p=>p.km==null).length} částí</strong></p></div></section></section>`;
+  return `<div class="dash-context">Posledních 30 dní <a class="dash-stats-entry" href="statistiky/">Podrobné statistiky →</a></div><section class="dash-kpis data-panel"><div class="kpi-km"><span class="kpi-label">${dashIcon('km')}Kilometry</span><strong class="kpi-value">${Shared.metricHTML(current.kmMetric).replace(" km</output>"," <small>km</small></output>")}</strong>${metricTrend(current.kmMetric,previous.kmMetric,diff=>signedNumber(diff)+' km',0.05)}</div><div class="kpi-time"><span class="kpi-label">${dashIcon('time')}Čas</span><strong class="kpi-value">${Shared.metricHTML(current.durationMetric,'time')}</strong>${metricTrend(current.durationMetric,previous.durationMetric,signedTime)}</div><div><span class="kpi-label">${dashIcon('shifts')}Počet směn</span><strong class="kpi-value">${fmt(current.shiftCount,0)}</strong>${kpiTrend(current.shiftCount,previous.shiftCount,diff=>signedNumber(diff,0))}</div><div><span class="kpi-label">${dashIcon('vehicles')}Počet vozů</span><strong class="kpi-value">${current.vehicleCount}</strong>${kpiTrend(current.vehicleCount,previous.vehicleCount,diff=>signedNumber(diff,0))}</div></section><section class="dash-layout"><section class="dash-main"><div class="dash-section-head link-group"><h2>Poslední směny</h2><a href="smeny/">Všechny směny →</a></div><div class="dash-shifts">${recent.map(dashRecent).join('')||'<p class="hint">Zatím nejsou evidovány pracovní směny.</p>'}</div></section><div class="dash-analytics"><section><div class="dash-section-head link-group"><h2>Linky</h2><a href="statistiky/?tab=lines">Statistiky linek →</a></div><div class="dash-bars">${dashBars(Object.entries(current.groups.lines),Object.entries(previous.groups.lines),'lines')}</div></section><section class="dash-types"><div class="dash-section-head link-group"><h2>Vozy</h2><a href="statistiky/?tab=vehicles">Statistiky vozů →</a></div><div class="dash-bars">${dashBars(currentTypes,previousTypes,'types')}</div></section><section class="dash-depots"><div class="dash-section-head link-group"><h2>Vozovny</h2><a href="statistiky/?tab=depots">Statistiky vozoven →</a></div><div class="dash-bars">${dashBars(Object.entries(current.depots),Object.entries(previous.depots),'depots','count')}</div></section></div><section class="dash-activity"><div class="dash-section-head link-group"><h2>Evidence</h2><a href="smeny/">Otevřít →</a></div><div class="dash-evidence"><p><span>Poslední evidovaný den</span><strong>${last?date(last):'—'}</strong></p><p><span>Neznámé km za 30 dní</span><strong>${current.parts.filter(p=>p.km==null).length} částí</strong></p></div>${window.TramStatsData?.API_URL?.startsWith('/tramstats/')?`<section class="dash-upcoming"><div class="dash-section-head link-group"><h2>Plánované směny</h2><a href="kalendar/">Kalendář →</a></div><div class="dash-evidence" id="dash-plans">${planPanel()}</div></section>`:''}</section></section>`;
 }
 function fitVehicleLists(){
   document.querySelectorAll('.dash-vehicle-list').forEach(list=>{
@@ -156,6 +171,7 @@ function fitVehicleLists(){
   });
 }
 function mountVehicleLists(){
+  loadPlans();
   if(vehicleOverflowObserver)vehicleOverflowObserver.disconnect();
   fitVehicleLists();
   if(typeof ResizeObserver==='function'){
