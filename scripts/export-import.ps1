@@ -62,7 +62,47 @@ try {
       foreach($c in $row.SelectNodes("./*[local-name()='c']")){
         $letters=([string]$c.r -replace '\d','')
         $idx=0;foreach($ch in $letters.ToCharArray()){$idx=$idx*26+([int]$ch-64)}
-        if($idx -ge 1 -and $idx -le $cols.Count){$values[$idx-1]=CellText $c}
+        if($idx -ge 1 -and $idx -le $cols.Count){
+          $value=[string](CellText $c)
+          $column=$cols[$idx-1]
+          if(($name -eq 'vehicles' -and $column -eq 'id') -or $column -in @('front_vehicle','rear_vehicle','vehicle_id')){
+            $value=$value.Trim()
+            if($value -match '^\d+(\.\d+)?([Ee][+-]?\d+)?
+      }
+      if([int]$row.r -eq 1){if(($values -join ',') -cne $spec[$name]){throw "Unexpected header in $name"};$headerSeen=$true;continue}
+      if(@($values | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }).Count -eq 0){continue}
+      if([string]::IsNullOrWhiteSpace($values[0])){throw "Missing key in $name row $($row.r); populated columns: $($(for($i=0;$i -lt $cols.Count;$i++){if(-not [string]::IsNullOrWhiteSpace($values[$i])){$cols[$i]}}) -join ', ')"}
+      $rows.Add($values)
+    }
+    if(!$headerSeen){throw "Missing header in $name"}
+    $data[$name]=$rows
+    Write-Host "$name : $($rows.Count)"
+  }
+  $vehicleIds=@{};$types=@{}
+  foreach($v in $data.vehicles){$vehicleIds[[string]$v[0]]=$true;if($types.ContainsKey($v[1]) -and $types[$v[1]] -cne $v[2]){throw "Conflicting vehicle family: $($v[1])"};$types[$v[1]]=$v[2]}
+  $missing=@{}
+  foreach($p in $data.shift_parts){foreach($idx in @(5,6)){if($p[$idx] -and !$vehicleIds.ContainsKey([string]$p[$idx])){$missing[[string]$p[$idx]]=$p[4]}}}
+  if($missing.Count){Write-Host ("Unmatched vehicle IDs: " + (($missing.Keys | Sort-Object) -join ", "))}
+  foreach($id in $missing.Keys){if($id -eq '9297' -and $missing[$id] -eq '15T' -and $types['15T'] -eq '15T'){Write-Warning 'Adding 9297 as 15T from recorded shift part 2026-11-03/5; source catalog lacks this vehicle.';$data.vehicles.Add([string[]]@('9297','15T','15T'))}else{throw "Unresolved vehicle reference: $id"}}
+  $sql=[Collections.Generic.List[string]]::new()
+  $sql.Add('SET NAMES utf8mb4;')
+  $sql.Add('SET SESSION sql_mode = ''STRICT_ALL_TABLES,NO_ZERO_DATE,NO_ZERO_IN_DATE,ERROR_FOR_DIVISION_BY_ZERO'';')
+  $sql.Add('START TRANSACTION;')
+  foreach($name in $spec.Keys){
+    if($name -eq 'vehicles'){foreach($t in ($types.Keys | Sort-Object)){$sql.Add((InsertRow 'vehicle_types' @('code','family') @($t,$types[$t])))}}
+    foreach($r in $data[$name]){$sql.Add((InsertRow $name ($spec[$name].Split(',')) $r))}
+  }
+  $sql.Add('COMMIT;')
+  [IO.File]::WriteAllLines($Output,$sql,[Text.UTF8Encoding]::new($false))
+  Write-Host "SQL written: $Output"
+} finally {$zip.Dispose()}
+){
+              $number=[decimal]::Parse($value,[Globalization.NumberStyles]::Float,[cultureinfo]::InvariantCulture)
+              if($number -eq [decimal]::Truncate($number)){$value=$number.ToString('0',[cultureinfo]::InvariantCulture)}
+            }
+          }
+          $values[$idx-1]=$value
+        }
       }
       if([int]$row.r -eq 1){if(($values -join ',') -cne $spec[$name]){throw "Unexpected header in $name"};$headerSeen=$true;continue}
       if(@($values | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }).Count -eq 0){continue}
