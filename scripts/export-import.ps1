@@ -21,15 +21,15 @@ function Identifier($s){ return ([char]96)+$s+([char]96) }
 function Literal($s,$col){
   if($null -eq $s -or $s -eq ''){return 'NULL'}
   if($col -in @('date','shift_date','valid_from','valid_to','anchor_date')){
-    if($s -match '^\d+(\.\d+)?$'){$s=[datetime]::FromOADate([double]::Parse($s,[cultureinfo]::InvariantCulture)).ToString('yyyy-MM-dd')}
+    if($s -match '^\d+(\.\d+)?([Ee][+-]?\d+)?$'){$s=[datetime]::FromOADate([double]::Parse($s,[cultureinfo]::InvariantCulture)).ToString('yyyy-MM-dd')}
     if($s -notmatch '^\d{4}-\d{2}-\d{2}$'){throw "Invalid date: $s"}
   }
   if($col -in @('start_time','end_time')){
-    if($s -match '^\d+(\.\d+)?$'){$s=[timespan]::FromDays([double]::Parse($s,[cultureinfo]::InvariantCulture)).ToString('hh\:mm\:ss')}
+    if($s -match '^\d+(\.\d+)?([Ee][+-]?\d+)?$'){$s=$seconds=[math]::Round([double]::Parse($s,[cultureinfo]::InvariantCulture)*86400); if($seconds -lt 0 -or $seconds -ge 86400){throw "Time outside day: $s"}; $s=[timespan]::FromSeconds($seconds).ToString('hh\:mm\:ss')}
     if($s -notmatch '^\d{1,2}:\d{2}(:\d{2})?$'){throw "Invalid time: $s"}
   }
-  if($col -eq 'taken_at' -and $s -match '^\d+(\.\d+)?$'){$s=[datetime]::FromOADate([double]::Parse($s,[cultureinfo]::InvariantCulture)).ToString('yyyy-MM-dd HH:mm:ss')}
-  if($col -in @('km','latitude','longitude')){$s=$s.Replace(',','.'); if($s -notmatch '^-?\d+(\.\d+)?$'){throw "Invalid decimal: $s"}}
+  if($col -eq 'taken_at' -and $s -match '^\d+(\.\d+)?([Ee][+-]?\d+)?$'){$s=[datetime]::FromOADate([double]::Parse($s,[cultureinfo]::InvariantCulture)).ToString('yyyy-MM-dd HH:mm:ss')}
+  if($col -in @('km','latitude','longitude')){$s=$s.Replace(',','.'); if($s -notmatch '^-?\d+(\.\d+)?([Ee][+-]?\d+)?$'){throw "Invalid decimal: $s"}; $s=[decimal]::Parse($s,[Globalization.NumberStyles]::Float,[cultureinfo]::InvariantCulture).ToString([cultureinfo]::InvariantCulture)}
   if($col -eq 'is_snack'){switch -Regex ($s){'^(TRUE|1)$'{return '1'} '^(FALSE|0)$'{return '0'} default{throw "Invalid boolean: $s"}}}
   $hex=[BitConverter]::ToString([Text.Encoding]::UTF8.GetBytes([string]$s)).Replace('-','')
   return "CONVERT(UNHEX('$hex') USING utf8mb4)"
