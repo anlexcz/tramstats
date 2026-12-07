@@ -10,9 +10,9 @@ function CheckExit { if($LASTEXITCODE -ne 0){throw "Command failed: $LASTEXITCOD
 $server=$null
 try {
     Get-ChildItem backend -Recurse -Filter *.php | ForEach-Object { & $php -l $_.FullName; CheckExit }
-    & $mysql -u root -h 127.0.0.1 -e "CREATE DATABASE tramstats_test CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;"
+    & $mysql -u root -h 127.0.0.1 -e "DROP DATABASE IF EXISTS tramstats_test; CREATE DATABASE tramstats_test CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;"
     CheckExit
-    & $mysql -u root -h 127.0.0.1 --abort-source-on-error -D tramstats_test -e "SOURCE database/schema.sql; INSERT INTO shift_types(code,name) VALUES ('TEST','Test'); INSERT INTO lines(code,name) VALUES ('TEST','Test');"
+    & $mysql -u root -h 127.0.0.1 --abort-source-on-error -D tramstats_test -e "SOURCE database/schema.sql; INSERT INTO shift_types(code,name) VALUES ('TEST','Test'); INSERT INTO ``lines``(code,name) VALUES ('TEST','Test');"
     CheckExit
     & $php backend/check.php
     CheckExit
