@@ -16,15 +16,16 @@ function req(string $query,?array $data=null,string $cookie='',bool $validOrigin
     $opts=['method'=>$data===null?'GET':'POST','header'=>implode("\r\n",$headers),'ignore_errors'=>true,'timeout'=>10,'follow_location'=>0];
     if($data!==null)$opts['content']=json_encode($data,JSON_THROW_ON_ERROR);
     $raw=file_get_contents($base.$query,false,stream_context_create(['http'=>$opts]));
-    $status=(int)explode(' ',$http_response_header[0]??'HTTP/1.1 0')[1];$session='';
-    foreach($http_response_header??[] as $h){if(preg_match('/^Set-Cookie:\s*(tramstats_session=[^;]*)/i',$h,$m))$session=$m[1];}
+    $responseHeaders=function_exists('http_get_last_response_headers') ? (http_get_last_response_headers() ?? []) : ($http_response_header ?? []);
+    $status=(int)explode(' ',$responseHeaders[0]??'HTTP/1.1 0')[1];$session='';
+    foreach($responseHeaders as $h){if(preg_match('/^Set-Cookie:\s*(tramstats_session=[^;]*)/i',$h,$m))$session=$m[1];}
     return [$status,json_decode($raw?:'null',true),$session];
 }
 $names=[];$date='2099-12-30';
 try{
     if((int)$db->query("SELECT COUNT(*) FROM shifts WHERE date='2099-12-30'")->fetchColumn()!==0)throw new RuntimeException('Fixture date occupied');
     $fixtureAvailable=true;
-    foreach(['admin','viewer'] as $role){$name='test_'.bin2hex(random_bytes(6));$password=bin2hex(random_bytes(16));$q=$db->prepare('INSERT INTO users(username,password_hash,role) VALUES(?,?,?)');$q->execute([$name,password_hash($password,PASSWORD_DEFAULT),$role]);$names[]=$name;[$s,$b,$cookie]=req('action=login',['username'=>$name,'password'=>$password]);expect($s===200&&$cookie!=='',"login $role");$cookies[$role]=$cookie;}
+    foreach(['admin','viewer'] as $role){$name='test_'.bin2hex(random_bytes(6));$password=bin2hex(random_bytes(16));$q=$db->prepare('INSERT INTO users(username,password_hash,role) VALUES(?,?,?)');$q->execute([$name,password_hash($password,PASSWORD_DEFAULT),$role]);$names[]=$name;[$s,$b,$cookie]=req('action=login',['username'=>$name,'password'=>$password]);expect($s===200&&$cookie!=='',"login $role (HTTP $s, cookie ".($cookie!==''?'present':'missing').", error ".($b['error']??'none').")");$cookies[$role]=$cookie;}
     $a=$cookies['admin'];$v=$cookies['viewer'];
     expect(req('table=shifts')[0]===401,'anonymous blocked');
     expect(req('table=shifts',null,$v)[0]===200,'viewer read');
@@ -46,7 +47,7 @@ try{
     expect($save('parts',['shift_date'=>$date,'part_no'=>1,'note'=>'test update'],$a)[0]===200,'partial update preserves relationships');
     expect(req('action=delete_record',['entity'=>'shifts','values'=>['date'=>$date],'confirm'=>true],$a)[0]===200,'delete shift');
     $q=$db->prepare('SELECT COUNT(*) FROM shift_parts WHERE shift_date=?');$q->execute([$date]);expect((int)$q->fetchColumn()===0,'cascade');
-    expect(req('action=logout',[],$a)[0]===200,'logout');
+    expect(req('action=logout',['logout'=>true],$a)[0]===200,'logout');
     expect(req('table=shifts',null,$a)[0]===401,'logged-out token rejected');
     echo "PASS integration\n";
 }catch(Throwable $e){fwrite(STDERR,'FAIL '.$e->getMessage().PHP_EOL);$failed=true;}
