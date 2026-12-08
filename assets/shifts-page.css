@@ -42,18 +42,6 @@
 #shift-results{container-type:inline-size}
 .shift-list-work{--perf-line:9rem;--perf-time:6.5rem}
 .shift-list-performance{grid-template-columns:var(--perf-line) var(--perf-time) minmax(0,1fr)}
-/* Subgrid puts the shift totals between the interval and vehicle column,
-   while each split block retains its own line, interval and vehicles. */
-@container(min-width:1100px){
- .shift-list-work{grid-template-columns:6rem 7rem 7.5rem 9rem 6.5rem 4.5rem 5.7rem minmax(0,1fr) 2rem;grid-template-areas:"date type depot . . duration km . flags"}
- .shift-list-performances{grid-area:auto;grid-column:4/9;grid-row:1;display:grid;grid-template-columns:subgrid;pointer-events:none}
- .shift-list-performance{grid-column:1/-1;display:grid;grid-template-columns:subgrid;pointer-events:auto}
- .shift-perf-items{grid-column:1}
- .shift-list-range{grid-column:2}
- .shift-perf-vehicles{grid-column:5}
- .shift-duration,.shift-km{position:relative;z-index:1;align-self:start;margin-top:var(--space-1)}
- .shift-list-work>.shift-list-date,.shift-list-work>.shift-list-type,.shift-list-work>.shift-depot-full,.shift-list-work>.shift-flags{align-self:start;margin-top:var(--space-1)}
-}
 .shift-list-absence{grid-template-columns:6.5rem minmax(0,1fr)}
 .shift-list-date{display:flex;align-items:baseline;gap:var(--space-2);white-space:nowrap}
 .shift-list-date strong{font-size:var(--font-emphasis)}
@@ -61,8 +49,6 @@
 .shift-list-absence-badge{color:var(--state-tone);font-size:var(--font-meta);font-weight:600}
 .shift-list-performances{display:grid;gap:var(--space-1);min-width:0}
 .shift-list-performance{display:grid;grid-template-columns:var(--perf-line) var(--perf-time) minmax(0,1fr);align-items:baseline;gap:var(--space-2);min-width:0}
-.shift-list-performance.is-complex{grid-template-columns:minmax(0,1fr) 6.5rem}
-.shift-list-performance.is-complex>.shift-perf-vehicles:empty{display:none}
 .shift-perf-items,.shift-perf-group{display:flex;align-items:baseline;flex-wrap:wrap;gap:var(--space-1);min-width:0}
 .shift-line-token{display:inline-flex;align-items:baseline;white-space:nowrap}
 .shift-line-number{font-size:var(--font-component);font-weight:700;color:var(--text-strong);line-height:1.2}
@@ -81,8 +67,6 @@
 .shift-overflow-toggle{display:none}
 .shift-list-meta{display:flex;align-items:center;gap:var(--space-1);white-space:nowrap;font-size:var(--font-meta);font-weight:500;color:var(--text-strong)}
 .shift-list-meta>span{white-space:nowrap}
-.shift-list-meta.shift-depot-full,.shift-list-meta.shift-depot-short{color:var(--muted)}
-.shift-list-meta.shift-depot-short{display:none}
 .shift-list-meta.shift-km,.shift-list-meta.shift-duration{justify-content:flex-end;font-weight:600}
 .shift-list-icon{width:15px;height:15px;flex-shrink:0;stroke:currentColor;color:var(--icon-muted)}
 .shift-flags{display:flex;justify-content:flex-end;align-items:center;gap:var(--space-1);flex-wrap:wrap}
@@ -101,10 +85,23 @@
 .shift-sheet-panel .shift-clear-filters{padding:var(--space-2);border:var(--edge-control)}
 .shift-sheet-done{background:var(--accent-primary);color:var(--on-accent);border:0;padding:var(--space-3);font-weight:600}
 
-@container(max-width:1099px){
- .shift-list-work{grid-template-columns:max-content minmax(0,1fr) max-content max-content max-content;grid-template-areas:"date identity duration km flags" "performance performance performance performance performance";gap:var(--space-1) var(--space-2)}
- .shift-list-work>.shift-list-type{grid-area:identity;justify-self:start;margin-left:var(--space-1)}
- .shift-list-work>.shift-depot-full{grid-area:identity;justify-self:end}
+/* Subgrid puts the shift totals between the interval and vehicle column,
+   while each split block retains its own line, interval and vehicles. */
+@container(min-width:1050px){
+ .shift-list-work{grid-template-columns:6rem 7rem 7.5rem 9rem 6.5rem 4.5rem 5.7rem minmax(0,1fr) 2rem;grid-template-areas:"date type depot . . duration km . flags"}
+ .shift-list-performances{grid-area:auto;grid-column:4/9;grid-row:1;display:grid;grid-template-columns:subgrid;pointer-events:none}
+ .shift-list-performance{grid-column:1/-1;display:grid;grid-template-columns:subgrid;pointer-events:auto}
+ .shift-perf-items{grid-column:1}
+ .shift-list-range{grid-column:2}
+ .shift-perf-vehicles{grid-column:5}
+ .shift-duration,.shift-km{position:relative;z-index:1;align-self:start;margin-top:var(--space-1)}
+ .shift-list-work>.shift-list-date,.shift-list-work>.shift-list-type,.shift-list-work>.shift-depot-full,.shift-list-work>.shift-flags{align-self:start;margin-top:var(--space-1)}
+}
+
+@container(width < 1050px){
+ .shift-list-work{grid-template-columns:max-content max-content minmax(0,1fr) max-content max-content max-content;grid-template-areas:"date type depot duration km flags" "performance performance performance performance performance performance";gap:var(--space-1) var(--space-2)}
+ .shift-list-work>.shift-list-type{grid-area:type;justify-self:start;margin-left:var(--space-1)}
+ .shift-list-work>.shift-depot-full{grid-area:depot;justify-self:start}
  .shift-list-work>.shift-list-performances{grid-area:performance}
  .shift-list-work{--perf-line:clamp(7rem,25cqw,12rem);--perf-time:6.5rem}
 }
@@ -130,7 +127,7 @@
  .shift-flags:empty{display:none}
  .shift-flags{justify-content:flex-start}
  .shift-list-work{--perf-line:minmax(0,1fr);--perf-time:5.7rem}
- .shift-list-performance{grid-template-columns:var(--perf-line) var(--perf-time) minmax(0,1fr)}
+  .shift-list-performance{grid-template-columns:minmax(0,1fr) var(--perf-time) minmax(4rem,1fr)}
 }
 @media(max-width:767px){
  .page-shifts .page-head>div{flex-direction:column;align-items:flex-start;gap:var(--space-1)}
