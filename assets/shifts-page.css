@@ -762,3 +762,9 @@
  .shift-month-head h2{font-size:var(--font-emphasis)}
  .shift-month-totals{font-size:var(--font-caption)}
 }
+
+.shift-active-filters{display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;margin-top:var(--space-2)}
+.shift-active-filters .ui-control{min-height:0;padding:var(--space-1) var(--space-2);font-size:var(--font-meta)}
+.shift-sheet-panel .shift-clear-filters{padding:var(--space-2);border:var(--edge-control);text-align:center}
+.shift-sheet-panel select{width:100%;max-width:none}
+.shift-list-work:focus-visible{outline:2px solid var(--red);outline-offset:-2px}
