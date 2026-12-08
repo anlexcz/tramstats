@@ -179,6 +179,12 @@ async function boot(){
     document.title=`${dateLong(shift.date)} — TramStats`;
     root._shift=shift;
     renderShift(shift);
+    try {
+      const me=await fetch('api/?action=me',{cache:'no-store'}).then(r=>r.json());
+      if(me.user?.role==='admin'){
+        const a=document.createElement('a');a.className='ui-control';a.href='smena/'+wanted.replaceAll('-','')+'/upravit/';a.textContent='Upravit směnu';root.querySelector('.detail-heading')?.append(a);
+      }
+    }catch(_){/* Read-only deployment remains usable. */}
   }catch(error){
     Shared.reportError(status,'Data směny se nepodařilo načíst.',error);
   }

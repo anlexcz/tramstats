@@ -24,6 +24,11 @@ if(!$isPublicStyle){
     try {$user=session_user(tramstats_db());}catch(Throwable $e){error_log($e->getMessage());http_response_code(503);exit;}
     if(!$user){if($isAsset){http_response_code(401);exit;}header('Location: /tramstats/login/');return;}
 }
+if(preg_match('~^smena/(nova|[0-9]{8}/upravit)/?$~D',$relative)){
+    if($user['role']!=='admin'){http_response_code(403);exit;}
+    header('Content-Type: text/html; charset=utf-8');header('Cache-Control: no-store');
+    readfile(__DIR__.'/public/shift-form.html');return;
+}
 if(in_array($relative,['kalendar','kalendar/','sprava','sprava/'],true)){
     $admin=str_starts_with($relative,'sprava');
     if($admin&&$user['role']!=='admin'){http_response_code(403);exit;}
@@ -71,7 +76,7 @@ if($relative==='assets/shared.js'){
     $source=str_replace("Zdroj pravdy: Google Sheets · web je pouze pro čtení","Zdroj pravdy: MariaDB",$source);
     $source.="\n". "document.querySelector('header')?.insertAdjacentHTML('beforeend','<button id=\"ts-logout\" type=\"button\">Odhlásit</button>');document.getElementById('ts-logout')?.addEventListener('click',async()=>{const r=await fetch('/tramstats/api/?action=logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(r.ok){sessionStorage.removeItem('tramstats-local-auth');location.replace('/tramstats/login/');}});";
     if($user['role']==='admin'){
-        $source.="\n". "if(document.body.matches('.page-overview,.page-shifts')){const head=document.querySelector('.page-head');if(head&&!head.querySelector('.add-shift')){const a=document.createElement('a');a.className='ui-control is-primary add-shift';a.href='/tramstats/sprava/?new=1#shift-editor';a.textContent='+ Přidat směnu';head.append(a);}}";
+        $source.="\n". "if(document.body.matches('.page-overview,.page-shifts')){const head=document.querySelector('.page-head');if(head&&!head.querySelector('.add-shift')){const a=document.createElement('a');a.className='ui-control is-primary add-shift';a.href='/tramstats/smena/nova/';a.textContent='+ Přidat směnu';head.append(a);}}";
     }
     echo $source;return;
 }
