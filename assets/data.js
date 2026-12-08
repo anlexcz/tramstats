@@ -114,6 +114,7 @@
     const lineByCode=new Map(raw.lines.map(l=>[String(l.code),{code:String(l.code),alias:text(l.alias),name:text(l.name)}]));
     const shiftTypeByCode=new Map(raw.shift_types.map(t=>[String(t.code),{code:String(t.code),name:text(t.name)}]));
 
+    const courseFlags=new Map((raw.shift_courses||[]).map(r=>[`${r.shift_date}|${r.course}`,/^(1|true)$/i.test(String(r.is_snack))]));
     const linesByPart=new Map();
     const lineRows=raw.shift_part_lines.map(row=>({
       shiftDate:row.shift_date,
@@ -141,6 +142,7 @@
         shiftDate:row.shift_date,
         partNo,
         course:text(row.course),
+        isSnack:courseFlags.get(`${row.shift_date}|${row.course}`)??null,
         order:text(row.order_no),
         vehicleType:masterType||text(row.vehicle_type),
         frontVehicle:row.front_vehicle?String(row.front_vehicle):null,
@@ -172,6 +174,7 @@
       depot:text(row.depot),
       depotMeta:row.depot?depotByCode.get(String(row.depot))||null:null,
       splitSeq:num(row.split_seq),
+      completionStatus:text(row.completion_status),
       note:text(row.note),
       parts:partsByDate.get(row.date)||[],
       photos:linkedPhotos(shiftPhotoRows.get(row.date))
@@ -208,6 +211,8 @@
       if(!raw){
         const rows=await Promise.all(TABLES.map(fetchTable));
         raw=Object.fromEntries(TABLES.map((name,i)=>[name,rows[i]]));
+        if(API_URL.startsWith('/tramstats/'))raw.shift_courses=await fetchTable('shift_courses');
+        else try{raw.shift_courses=await fetchTable('shift_courses',{timeoutMs:7000});}catch{raw.shift_courses=[];}
         // A missing photo endpoint must not break the core shift and vehicle views.
         const photoResults=await Promise.allSettled(PHOTO_TABLES.map(name=>fetchTable(name,{timeoutMs:7000})));
         for(let i=0;i<PHOTO_TABLES.length;i++){
