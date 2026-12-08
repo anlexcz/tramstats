@@ -116,10 +116,37 @@ function performanceRows(shift){
   }).filter(row=>row.badges.length||row.interval);
 }
 
+
+function compactRows(shift){
+  const clock=t=>{const m=minutes(t);return m==null?'':String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');};
+  const isLine=p=>lineTokens(p.line).some(l=>/^\d+$/.test(l)&&l!=='73');
+  const consist=p=>[p.frontVehicle,p.rearVehicle].filter(Boolean).join('+');
+  const adjacent=(a,b)=>a&&b&&minutes(a.end)!=null&&minutes(a.end)===minutes(b.start)&&((Number(a.startDayOffset)||0)+(minutes(a.end)<minutes(a.start)?1:0))===(Number(b.startDayOffset)||0);
+  return blocks(shift).map(block=>{
+    const ps=block.parts,groups=[];let reserve=false;
+    for(let i=0;i<ps.length;i++){
+      const p=ps[i],line=String(p.line||''),v=consist(p);
+      if(line==='Z'){reserve=true;continue;}
+      if(line==='MJ'&&((isLine(ps[i-1]||{})&&adjacent(ps[i-1],p)&&consist(ps[i-1])===v&&v)||(isLine(ps[i+1]||{})&&adjacent(p,ps[i+1])&&consist(ps[i+1])===v&&v)))continue;
+      const snack=p.isSnack===true&&p.course!=null&&p.course!=='';
+      const special=!isLine(p);
+      const label=line==='73'?'Cvičná jízda':line==='Z'?'Záloha':line==='MJ'?'MJ':line==='Š'?'Školení':line==='JP'?'Jiné práce':line==='PLP'?'Lékařská prohlídka':line==='So'?'Výstrojní sklad':line||'Neznámý výkon';
+      const key=snack?'course|'+p.course:special?'special|'+line:'order|'+line+'|'+(p.order||'');
+      let g=groups.at(-1);
+      if(!g||g.key!==key){g={key,label:snack?line+'/'+p.course:special?label:label+(p.order?'/'+p.order:''),lines:lineTokens(line),vehicles:[],snack,special};groups.push(g);}
+      if(snack){for(const l of lineTokens(line))if(!g.lines.includes(l))g.lines.push(l);g.label=g.lines.join('+')+'/'+p.course;}
+      if(v&&(snack||special?!g.vehicles.includes(v):g.vehicles.at(-1)!==v))g.vehicles.push(v);
+    }
+    if(!groups.length&&reserve)groups.push({key:'Z',label:'Záloha',vehicles:[],special:true});
+    const range=blockRange(ps),fmt=n=>String(Math.floor(n/60)%24).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+    return {key:block.key,groups,reserve:reserve&&groups.some(g=>g.key!=='Z'),interval:range?fmt(range.start)+'–'+fmt(range.end):'',parts:ps};
+  }).filter(r=>r.groups.length||r.interval);
+}
+
 function durationMetric(shift){
   const value=durationMinutes(shift),parts=shift?.parts||[];
   return {value,complete:parts.length>0&&parts.every(p=>minutes(p.start)!=null&&minutes(p.end)!=null)};
 }
-window.TramStatsShiftDomain={blocks,blockRange,durationMinutes,durationMetric,performanceRows};
+window.TramStatsShiftDomain={blocks,blockRange,durationMinutes,durationMetric,performanceRows,compactRows};
 })();
 
