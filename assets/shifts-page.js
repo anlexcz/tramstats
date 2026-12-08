@@ -16,6 +16,7 @@ const iconKm='<svg class="shift-list-icon" viewBox="0 0 24 24" aria-hidden="true
 const iconClock='<svg class="shift-list-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg>';
 const SEARCH_CACHE=new WeakMap();
 let mobileDraft=null;
+let searchOpen=false;
 
 state.query=state.query||'';
 state.type=state.type||'';
@@ -199,19 +200,17 @@ function controls(ss,prefix='',values=state){
   return `<label>TYP SMĚNY<select class="ui-control" id="${id('shift-type-filter')}"><option value="">Všechny typy směn</option>${optionRows(types,values.type,x=>typeNames.get(x)||x)}</select></label>
     <label>VOZOVNA<select class="ui-control" id="${id('depot-filter')}"><option value="">Všechny vozovny</option>${optionRows(depots,values.depot,x=>depotNames.get(x)||x)}</select></label>
     ${dateField}
-    <label class="shift-work-only"><input id="${id('work-only-filter')}" type="checkbox" ${values.workOnly?'checked':''}><span>Jen pracovní záznamy</span></label>
     `;
 }
 function shiftPage(ss){
   const list=filterRows(ss);
   const shown=Math.min(Math.max(state.visibleCount,state.pageSize),list.length);
-  const active=[state.type,state.depot,state.dateFrom||state.dateTo,state.workOnly,state.reviewOnly].filter(Boolean).length;
+  const active=[state.type,state.depot,state.dateFrom||state.dateTo].filter(Boolean).length;
   const mobileBody=controls(ss,'mobile-',state);
-  const period=window.TramStatsDateRange?.field('',state)||'';
   const activeFilters=[state.query&&['query',state.query],state.type&&['type',ss.find(s=>s.actualShift===state.type)?.shiftType?.name||state.type],state.depot&&['depot',ss.find(s=>s.depot===state.depot)?.depotMeta?.name||state.depot],(state.dateFrom||state.dateTo)&&['period',window.TramStatsDateRange.label(state)],state.workOnly&&['workOnly','Pracovní'],state.reviewOnly&&isAdmin()&&['reviewOnly','K doplnění']].filter(Boolean);
   const chips=activeFilters.length?'<div class="shift-active-filters">'+activeFilters.map(([k,v])=>'<button type="button" class="ui-control" data-remove-filter="'+esc(k)+'">'+esc(v)+' ×</button>').join('')+'<button type="button" class="shift-clear-filters">Zrušit vše</button></div>':'';
   return `<div class="shift-filters">
-      <div class="shift-toolbar"><div class="shift-search"><span>⌕</span><input class="ui-control" id="shift-search" type="search" placeholder="KO 15T, 17 9170, 95/64, 25.4.…" value="${esc(state.query)}" aria-label="Hledat ve směnách"><button class="ui-control" type="button" id="mobile-filter-open" aria-expanded="false" aria-controls="mobile-filter-sheet">FILTRY${active?` <b>${active}</b>`:''}</button></div>${period}<div class="shift-view-modes"><button type="button" class="ui-control shift-quick" data-quick="all" aria-pressed="${!state.workOnly&&!state.reviewOnly}">Vše</button><button type="button" class="ui-control shift-quick" data-quick="work" aria-pressed="${state.workOnly}">Pracovní</button>${isAdmin()?`<button type="button" class="ui-control shift-quick" data-quick="review" aria-pressed="${state.reviewOnly}">K doplnění</button>`:''}</div></div>
+      <div class="shift-toolbar"><div class="shift-search${searchOpen||state.query?' is-open':''}"><button type="button" class="shift-icon-control" id="shift-search-toggle" aria-label="Hledat ve směnách" title="Hledat" aria-expanded="${!!(searchOpen||state.query)}" aria-controls="shift-search-field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button><div class="shift-search-field" id="shift-search-field"><input class="ui-control" id="shift-search" type="search" placeholder="Linka, vůz, datum…" value="${esc(state.query)}" aria-label="Hledat ve směnách" ${searchOpen||state.query?'':'tabindex="-1"'}><button type="button" class="shift-icon-control" id="shift-search-close" aria-label="Vymazat a zavřít hledání" ${searchOpen||state.query?'':'tabindex="-1"'}>×</button></div></div><button class="shift-icon-control shift-filter-trigger" type="button" id="mobile-filter-open" aria-label="Filtry${active?' ('+active+')':''}" title="Filtry" aria-expanded="false" aria-controls="mobile-filter-sheet" data-active="${active>0}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h5m4 0h7M4 12h10m4 0h2M4 18h3m4 0h9"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>${active?`<b>${active}</b>`:''}</button><div class="shift-view-modes"><button type="button" class="ui-control shift-quick" data-quick="all" aria-pressed="${!state.workOnly&&!state.reviewOnly}">Vše</button><button type="button" class="ui-control shift-quick" data-quick="work" aria-pressed="${state.workOnly}">Pracovní</button>${isAdmin()?`<button type="button" class="ui-control shift-quick" data-quick="review" aria-pressed="${state.reviewOnly}">K doplnění</button>`:''}</div></div>
       
       ${chips}${activeFilters.length?`<div class="shift-count">${list.length.toLocaleString('cs-CZ')} evidovaných dnů</div>`:''}
       <div class="shift-mobile-sheet" id="mobile-filter-sheet" aria-hidden="true"><button class="shift-sheet-backdrop" type="button" aria-label="Zavřít filtry"></button><div class="shift-sheet-panel" role="dialog" aria-modal="true" aria-labelledby="mobile-filter-title"><div class="shift-sheet-head"><strong id="mobile-filter-title">FILTRY</strong><button class="shift-sheet-close" type="button" aria-label="Zavřít filtry">×</button></div>${mobileBody}<button type="button" class="shift-clear-filters">ZRUŠIT FILTRY</button><button type="button" class="shift-sheet-done">ZOBRAZIT ${list.length} SMĚN</button></div></div>
@@ -225,7 +224,7 @@ function rerender(reset=true){if(reset)state.visibleCount=state.pageSize;render(
 function setFilter(target){
   const id=target.id;
   if(id==='shift-search'){
-    state.query=target.value;rerender(true);
+    searchOpen=true;state.query=target.value;rerender(true);
     requestAnimationFrame(()=>{const x=document.querySelector('#shift-search');if(x){x.focus();try{x.setSelectionRange(x.value.length,x.value.length);}catch{}}});
     return true;
   }
@@ -282,7 +281,7 @@ function applyMobileFilters(){
   render();
   requestAnimationFrame(()=>document.querySelector('#mobile-filter-open')?.focus());
 }
-function clearMobileDraft(){mobileDraft={query:state.query||'',type:'',depot:'',dateFrom:'',dateTo:'',workOnly:false,reviewOnly:false,pageSize:25};refreshMobileDraftUI();}
+function clearMobileDraft(){mobileDraft={...makeMobileDraft(),type:'',depot:'',dateFrom:'',dateTo:''};refreshMobileDraftUI();}
 
 document.addEventListener('input',e=>{if(e.target.id==='shift-search')setFilter(e.target);});
 document.addEventListener('change',e=>{
@@ -292,6 +291,15 @@ document.addEventListener('change',e=>{
   setFilter(e.target);
 });
 document.addEventListener('click',e=>{
+  if(e.target.closest('#shift-search-toggle')){
+    const root=document.querySelector('.shift-search'),input=document.querySelector('#shift-search');
+    searchOpen=!root.classList.contains('is-open')||!!state.query;
+    root.classList.toggle('is-open',searchOpen);
+    document.querySelector('#shift-search-toggle').setAttribute('aria-expanded',String(searchOpen));
+    for(const el of root.querySelectorAll('input,#shift-search-close'))el.tabIndex=searchOpen?0:-1;
+    if(searchOpen)input.focus();return;
+  }
+  if(e.target.closest('#shift-search-close')){searchOpen=false;state.query='';rerender(true);document.querySelector('#shift-search-toggle')?.focus();return;}
   const note=e.target.closest('[data-note-date]');
   if(note){e.preventDefault();e.stopPropagation();const d=note.dataset.noteDate,open=!expandedNotes.has(d);if(open)expandedNotes.add(d);else expandedNotes.delete(d);note.setAttribute('aria-expanded',String(open));const panel=document.getElementById('shift-note-'+d);if(panel)panel.hidden=!open;return;}
   const remove=e.target.closest('[data-remove-filter]');
@@ -312,7 +320,7 @@ document.addEventListener('click',e=>{
   if(more){state.visibleCount+=state.pageSize;render();}
 });
 document.addEventListener('keydown',e=>{
-  if(!document.body.classList.contains('shift-filters-open'))return;
+  if(!document.body.classList.contains('shift-filters-open')){if(e.key==='Escape'&&e.target.closest('.shift-search')&&!state.query){e.preventDefault();document.querySelector('#shift-search-toggle')?.click();document.querySelector('#shift-search-toggle')?.focus();}return;}
   if(e.key==='Escape'){e.preventDefault();closeMobileFilters();return;}
   if(e.key!=='Tab')return;
   const panel=document.querySelector('.shift-sheet-panel');
