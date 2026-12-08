@@ -26,7 +26,7 @@
   .vehicles-id small{font-size:var(--font-caption)}
   .vehicles-id strong{font-size:var(--font-body)}
   .vehicles-metric{gap:4px}
-  .vehicles-metric b{font-size:var(--font-meta)}
+  .vehicles-metric b{font-size:var(--font-data)}
   .vehicles-metric svg{flex-shrink:0}
 }
 @media(max-width:479px){
