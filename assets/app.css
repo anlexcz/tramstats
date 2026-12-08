@@ -212,14 +212,15 @@ h2{font-size:var(--font-section);line-height:var(--leading-heading);margin:0 0 v
 [data-tone="danger"]{--state-tone:var(--semantic-danger)}
 
 #mobile-nav{display:none}
+/* Navigation uses complementary viewport ranges, including fractional widths. */
 
-@media(max-width:1023px){
+@media(width < 1024px){
   :root{--page-gutter:var(--space-5)}
   body > header{gap:var(--space-5)}
   .sandbox{display:none}
 }
 
-@media(max-width:767px){
+@media(width < 768px){
   :root{
     --page-gutter:var(--space-3);
     --page-inset:var(--space-4);
@@ -227,13 +228,13 @@ h2{font-size:var(--font-section);line-height:var(--leading-heading);margin:0 0 v
   }
   html{scroll-padding-block-end:calc(var(--navigation-height) + var(--space-2))}
   body > header{gap:var(--space-3)}
-  #desktop-nav{display:none}
+  body > header #desktop-nav{display:none}
   .sandbox{display:block}
   .sandbox b{display:none}
   body > main{padding-bottom:calc(var(--navigation-height) + var(--space-6))}
   .page-head{margin-bottom:var(--space-3)}
   h2{margin-bottom:var(--space-4)}
-  #mobile-nav{
+  body > #mobile-nav{
     display:flex;
     position:fixed;
     bottom:0;
@@ -275,5 +276,5 @@ h2{font-size:var(--font-section);line-height:var(--leading-heading);margin:0 0 v
 #footer:empty{display:none}
 #ts-logout{margin-inline-start:auto;border:0;background:transparent;color:var(--muted);font-size:var(--font-meta);white-space:nowrap}
 #ts-logout:hover{color:var(--ink)}
-@media(min-width:768px) and (max-width:1199px){body>header{gap:var(--space-3)}#desktop-nav a{padding-inline:var(--space-2)}}
-@media(max-width:767px){#mobile-nav a{padding-inline:var(--space-1)}#mobile-nav a span{font-size:var(--font-caption)}}
+@media(768px <= width < 1200px){body>header{gap:var(--space-3)}#desktop-nav a{padding-inline:var(--space-2)}}
+@media(width < 768px){#mobile-nav a{padding-inline:var(--space-1)}#mobile-nav a span{font-size:var(--font-caption)}}
