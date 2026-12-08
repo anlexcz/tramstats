@@ -77,13 +77,14 @@ function render(){
     :state.view==='shifts'?shiftList(state.shifts):vehicleList(state.db);
   if(state.view==='overview'&&typeof window.dashboardMounted==='function')window.dashboardMounted();
   if(state.view==='vehicles'&&typeof window.vehiclesMounted==='function')window.vehiclesMounted();
+  if(state.view==='shifts'&&typeof window.shiftsMounted==='function')window.shiftsMounted();
   if(!listPositionRestored&&state.db&&((state.view==='shifts'&&shiftList!==loadingShiftList)||(state.view==='vehicles'&&vehicleList!==loadingVehicleList))){
     listPositionRestored=true;
     requestAnimationFrame(()=>window.scrollTo(0,returnScroll));
   }
 }
 
-const LIST_FIELDS={shifts:['query','type','depot','dateFrom','dateTo','workOnly','pageSize','visibleCount'],vehicles:['vehicleQuery','vehicleFamily','vehiclePeriod']};
+const LIST_FIELDS={shifts:['query','type','depot','dateFrom','dateTo','workOnly','reviewOnly','pageSize','visibleCount'],vehicles:['vehicleQuery','vehicleFamily','vehiclePeriod']};
 const listKey=()=>`tramstats-list-v1:${currentView()}`;
 let returnScroll=0;
 function restoreList(){
@@ -94,7 +95,7 @@ function restoreList(){
       const value=saved.values?.[key];
       if(['pageSize','visibleCount'].includes(key)){
         if(Number.isInteger(value)&&value>0&&value<=100000&&(key!=='pageSize'||[25,50,100,200].includes(value)))state[key]=value;
-      }else if(key==='workOnly'){if(typeof value==='boolean')state[key]=value;}
+      }else if(key==='workOnly'||key==='reviewOnly'){if(typeof value==='boolean')state[key]=value;}
       else if(typeof value==='string')state[key]=value;
     }
     returnScroll=Number.isFinite(saved.scroll)&&saved.scroll>=0?saved.scroll:0;
