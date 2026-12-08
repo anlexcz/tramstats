@@ -52,6 +52,11 @@ function workMetrics(s){
   };
 }
 
+const LINE_DISPLAY={Z:{alias:'Z',name:'Záloha'},Š:{alias:'Š',name:'Školení'},MJ:{alias:'MJ',name:'Manipulační jízda'},73:{alias:'L',name:'Cvičná jízda'},45:{metro:'a'},46:{metro:'b'},47:{metro:'c'}};
+function lineHTML(code,suffix=''){
+ const meta=state.db?.indexes?.lineByCode?.get(String(code))||{},cfg=LINE_DISPLAY[code]||{};
+ return '<span class="shift-line-token"><strong class="shift-line-number'+(cfg.metro?' metro-replacement-'+cfg.metro:'')+'" title="'+esc(cfg.name||meta.name||code)+'">'+esc(cfg.alias||meta.alias||code)+'</strong>'+(suffix?'<span class="shift-line-order">/'+esc(suffix)+'</span>':'')+'</span>';
+}
 function vehicleHTML(v){return v.split('+').map(id=>'<a class="shift-vehicle" href="vuz/'+encodeURIComponent(id)+'/">'+esc(id)+'</a>').join('+');}
 function performancesHTML(rows,s){
   if(!rows.length)return '<span class="shift-list-empty">Bez výkonu</span>';
@@ -60,14 +65,18 @@ function performancesHTML(rows,s){
   return rows.map((row,i)=>{
     const groups=expanded?row.groups:row.groups.slice(0,3);
     const simple=groups.length===1;
-    const label=g=>'<b class="shift-perf-label'+(g.special?' is-special':'')+'">'+esc(g.label)+'</b>';
+    const label=g=>{
+ if(g.special){const code=g.lines?.[0]||(g.key==='Z'?'Z':'');return code?lineHTML(code):'<strong class="shift-line-number">'+esc(g.label)+'</strong>';}
+ const slash=g.label.lastIndexOf('/'),suffix=slash>=0?g.label.slice(slash+1):'';
+ return (g.lines?.length?g.lines:[g.label]).map(l=>lineHTML(l,suffix)).join('<span class="shift-perf-separator"> + </span>');
+};
     const vehicleList=g=>{
       const vehicles=expanded?g.vehicles:g.vehicles.slice(0,2);
       return vehicles.map(vehicleHTML).join(g.snack||g.special?', ':' → ')+(vehicles.length<g.vehicles.length?' '+toggle('+'+(g.vehicles.length-vehicles.length),'Zobrazit všechny vozy'):'');
     };
-    const reserve=row.reserve?'<span class="shift-reserve">Záloha → </span>':'';
+    const reserve=row.reserve?lineHTML('Z')+'<span class="shift-perf-separator"> · </span>':'';
     const extra=groups.length<row.groups.length?toggle('+'+(row.groups.length-groups.length),'Zobrazit všechny výkony'):'';
-    const labels=simple?reserve+label(groups[0]):reserve+groups.map(g=>'<span class="shift-perf-group">'+label(g)+(g.vehicles.length?' <span class="shift-perf-vehicles">'+vehicleList(g)+'</span>':'')+'</span>').join('<span class="shift-perf-separator"> → </span>')+extra;
+    const labels=simple?reserve+label(groups[0]):reserve+groups.map(g=>'<span class="shift-perf-group">'+label(g)+(g.vehicles.length?' <span class="shift-perf-vehicles">'+vehicleList(g)+'</span>':'')+'</span>').join('<span class="shift-perf-separator"> · </span>')+extra;
     return '<div class="shift-list-performance'+(simple?'':' is-complex')+'"><span class="shift-perf-items">'+labels+'</span><span class="shift-list-range">'+esc(row.interval)+'</span><span class="shift-perf-vehicles">'+(simple?vehicleList(groups[0]):'')+(expanded&&i===rows.length-1?' '+toggle('Sbalit','Sbalit výkony'):'')+'</span></div>';
   }).join('');
 }
