@@ -5,14 +5,6 @@
 .page-shifts .add-shift{white-space:nowrap;display:inline-flex;align-items:center}
 .page-shifts #app{min-width:0}
 .shift-filters{margin-bottom:var(--space-3)}
-.shift-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-2)}
-.shift-search{position:relative;display:flex;flex:1 1 16rem;max-width:38rem;gap:var(--space-2)}
-.shift-search>span{position:absolute;left:var(--space-3);top:50%;transform:translateY(-50%);color:var(--icon-muted);pointer-events:none}
-.shift-search input{flex:1;min-width:0;padding-left:var(--space-8)}
-#mobile-filter-open{white-space:nowrap}
-.shift-toolbar .range-filter{min-width:0}
-.shift-toolbar .range-filter>span{display:none}
-.shift-toolbar .range-field{width:auto;min-width:0}
 .shift-quick{background:transparent;border-color:transparent}
 .shift-quick[aria-pressed=true]{color:var(--interactive-active);border-color:var(--interactive-active)}
 .shift-active-filters{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-2);margin-top:var(--space-2)}
@@ -86,11 +78,6 @@
 /* Ledger contract: fixed numeric/date tracks, flexible vehicle lists.
    Compact layout is the baseline; desktop enhancement uses content width. */
 .shift-filters{container-type:inline-size}
-.shift-toolbar{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:var(--space-2)}
-.shift-search{max-width:none;min-width:0}
-.shift-view-modes{grid-column:1/-1;display:flex;gap:var(--space-1)}
-.shift-view-modes>.shift-quick{flex:1;min-width:0;white-space:nowrap;padding-inline:var(--space-2)}
-.shift-toolbar .range-field{width:100%}
 .shift-list-card{padding:var(--space-2);gap:var(--space-1);align-items:start;border:var(--edge);margin-block:var(--space-1);border-radius:0}
 .shift-list-work{grid-template-columns:minmax(0,1fr);background:var(--card)}
 .shift-list-work:hover{background:var(--surface-hover)}
@@ -131,9 +118,11 @@
 }
 @container (width >= 70rem){
  .shift-list-card{border:0;border-bottom:var(--edge);margin-block:0}
+ .shift-line-token:not([class*='metro-replacement-']){border-color:transparent;padding-inline:0}
+ .shift-perf-items{column-gap:var(--space-1)}
  .shift-list-work{gap:var(--space-2);background:transparent;align-items:baseline}
  .shift-identity,.shift-metrics{display:contents}
- .shift-list-work{grid-template-columns:6rem 6.5rem 7.5rem 8.5rem 6.5rem 4.75rem 6.5rem minmax(0,1fr) 3.5rem}
+ .shift-list-work{grid-template-columns:6rem 6.5rem 7.5rem clamp(14rem,22cqw,20rem) 6.5rem 4.75rem 6.5rem minmax(0,1fr) 3.5rem}
  .shift-list-work .shift-list-date{grid-column:1;grid-row:1}
  .shift-list-work .shift-list-type{grid-column:2;grid-row:1}
  .shift-list-work .shift-depot-full{grid-column:3;grid-row:1}
@@ -148,8 +137,7 @@
  .shift-list-absence{background:transparent;grid-template-columns:6rem minmax(0,1fr)}
 }
 @container (width < 25rem){
- .shift-toolbar{grid-template-columns:minmax(0,1fr)}
- .shift-list-performance{grid-template-columns:minmax(0,1fr) 6rem minmax(0,1fr);gap:var(--space-1)}
+  .shift-list-performance{grid-template-columns:minmax(0,1fr) 6rem minmax(0,1fr);gap:var(--space-1)}
  .shift-month-head h2{font-size:var(--font-emphasis)}
  .shift-month-totals{font-size:var(--font-meta);gap:var(--space-2)}
 }
@@ -159,11 +147,39 @@
  .shift-perf-vehicles:empty{display:none}
  .shift-metrics{gap:var(--space-1) var(--space-2)}
 }
-@container (width >= 60rem){
- .shift-toolbar{grid-template-columns:minmax(0,1fr) max-content max-content}
- .shift-view-modes{grid-column:auto}
-}
+
 @media (width < 768px){
  .page-shifts .page-head>div{flex-direction:column;align-items:flex-start;gap:var(--space-1)}
  .shift-sheet-panel{top:auto;width:100%;max-height:86dvh;padding-bottom:calc(var(--space-5) + env(safe-area-inset-bottom))}
 }
+
+/* Compact filter toolbar: intrinsic widths, no fixed minimum page width. */
+.shift-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-2);min-width:0}
+.shift-search{display:flex;align-items:center;min-width:0;max-width:100%}
+.shift-icon-control{display:inline-flex;align-items:center;justify-content:center;gap:4px;flex-shrink:0;height:36px;min-width:36px;padding:0 6px;border:var(--edge-control);background:var(--control-bg);color:var(--text-secondary);border-radius:0}
+.shift-icon-control svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.shift-icon-control:hover{background:var(--surface-hover)}
+.shift-icon-control[data-active=true]{color:var(--interactive-active);border-color:var(--interactive-active)}
+.shift-search-field{display:flex;align-items:center;min-width:0;width:0;opacity:0;overflow:hidden;visibility:hidden;transition:width .22s ease,opacity .18s ease,visibility .22s}
+.shift-search.is-open{flex:1 1 16rem;max-width:25rem}
+.shift-search.is-open .shift-search-field{width:100%;opacity:1;visibility:visible}
+.shift-search-field input{width:100%;min-width:0;height:36px;min-height:0;padding:0 var(--space-2);border-inline-start:0;border-inline-end:0;border-radius:0}
+.shift-search-field input::-webkit-search-cancel-button{display:none}
+.shift-view-modes{display:flex;align-items:stretch;min-width:0;max-width:100%;border:var(--edge-control);margin-inline-start:auto}
+.shift-view-modes>.shift-quick{flex:1 1 auto;min-width:0;min-height:0;height:34px;padding:0 var(--space-3);white-space:nowrap;border:0;border-radius:0;font-size:var(--font-data)}
+.shift-view-modes>.shift-quick+.shift-quick{border-inline-start:var(--edge-control)}
+.shift-view-modes>.shift-quick[aria-pressed=true]{background:var(--badge-bg);color:var(--interactive-active)}
+.shift-sheet-panel .shift-clear-filters,.shift-sheet-done{min-height:36px;padding:var(--space-2);font-size:var(--font-data)}
+.shift-sheet-panel{gap:var(--space-2)}
+@container (width < 32rem){
+ .shift-toolbar{gap:var(--space-1)}
+ .shift-view-modes{margin-inline-start:0;flex:1 1 auto}
+ .shift-view-modes>.shift-quick{padding-inline:var(--space-1);font-size:var(--font-meta)}
+ .shift-search.is-open{max-width:none;flex-basis:calc(100% - 52px)}
+}
+@media (width < 768px){
+ .shift-icon-control,.shift-search-field input{height:44px}
+ .shift-icon-control{min-width:44px}
+ .shift-view-modes>.shift-quick{height:42px}
+}
+@media (prefers-reduced-motion:reduce){.shift-search-field{transition:none}}
