@@ -117,7 +117,7 @@
 .cal-actions button[data-cal-clear] {
   margin-right:auto;
 }
-@media(max-width:767px) {
+@media(width < 768px) {
   .range-field {
     min-height:var(--touch-height);
     font-size:var(--font-body);
