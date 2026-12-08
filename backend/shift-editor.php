@@ -1,0 +1,88 @@
+<?php
+declare(strict_types=1);
+// Whole-shift editor. Existing part numbers are source identities for this save.
+function editor_snapshot(PDO $db,string $date,bool $lock=false): array {
+    $spec=['shift'=>['shifts','date','date'],'plan'=>['planned_shifts','date','date'],
+        'parts'=>['shift_parts','shift_date','part_no'],'lines'=>['shift_part_lines','shift_date','part_no,seq'],
+        'breaks'=>['breaks','shift_date','break_no'],'tags'=>['shift_part_tags','shift_date','part_no,tag_id'],
+        'part_photos'=>['shift_part_photos','shift_date','part_no,photo_id'],
+        'photos'=>['shift_photos','shift_date','photo_id'],'courses'=>['shift_courses','shift_date','course']];
+    $out=[];
+    foreach($spec as $key=>[$table,$column,$order]){
+        $q=$db->prepare("SELECT * FROM `$table` WHERE `$column`=? ORDER BY $order".($lock?' FOR UPDATE':''));
+        $q->execute([$date]);$rows=$q->fetchAll(PDO::FETCH_ASSOC);
+        $out[$key]=in_array($key,['shift','plan'],true)?($rows[0]??null):$rows;
+    }
+    $out['revision']=hash('sha256',json_encode($out,JSON_THROW_ON_ERROR));
+    return $out;
+}
+function editor_fields(array $row,array $fields,array $required=[]): array {
+    $out=[];
+    foreach($fields as $f)$out[$f]=record_value($f,$row[$f]??null,in_array($f,$required,true));
+    return $out;
+}
+function editor_insert(PDO $db,string $table,array $row): void {
+    // All callers use fixed server-side table and column lists.
+    $cols=implode(',',array_map(static fn($k)=>"`$k`",array_keys($row)));
+    $q=$db->prepare("INSERT INTO `$table` ($cols) VALUES (".implode(',',array_fill(0,count($row),'?')).")");
+    $q->execute(array_values($row));
+}
+function editor_list(mixed $v): array {
+    if(!is_array($v)||!array_is_list($v)||count($v)>500)throw new InvalidArgumentException('Invalid list');
+    foreach($v as $r)if(!is_array($r))throw new InvalidArgumentException('Invalid row');
+    return $v;
+}
+function editor_save(PDO $db,array $user,array $body): void {
+    try{
+        $date=record_value('date',$body['date']??null,true);
+        $header=$body['shift']??null;
+        if(!is_array($header))throw new InvalidArgumentException('Missing shift');
+        $parts=editor_list($body['parts']??null);
+        $breaks=editor_list($body['breaks']??null);
+        $db->beginTransaction();
+        $old=editor_snapshot($db,$date,true);
+        if(!is_string($body['revision']??null)||!hash_equals($old['revision'],$body['revision'])){
+            $db->rollBack();respond(409,['ok'=>false,'error'=>'Směna byla změněna. Načtěte ji znovu.']);
+        }
+        $h=editor_fields($header,['shift_type','depot','split_seq','note','completion_status','closure_reason'],['shift_type','completion_status']);
+        if($h['split_seq']!==null&&((int)$h['split_seq']>=count($parts)||$h['shift_type']!=='Š'))throw new InvalidArgumentException('Invalid split');
+        $h['closed_at']=$h['completion_status']==='complete'?($old['shift']['closed_at']??gmdate('Y-m-d H:i:s')):null;
+        if($old['shift']){
+            $set=implode(',',array_map(static fn($k)=>"`$k`=?",array_keys($h)));
+            $q=$db->prepare("UPDATE shifts SET $set WHERE date=?");$q->execute([...array_values($h),$date]);
+        }else editor_insert($db,'shifts',['date'=>$date,...$h]);
+        $existing=array_column($old['parts'],null,'part_no');$used=[];$normalized=[];
+        foreach($parts as $i=>$p){
+            $source=record_value('part_no',$p['source_part_no']??null,false);
+            if($source!==null){
+                $source=(int)$source;
+                if(!isset($existing[$source])||isset($used[$source]))throw new InvalidArgumentException('Invalid or duplicate source part');
+                $used[$source]=true;
+            }
+            $v=editor_fields($p,['course','order_no','vehicle_type','front_vehicle','rear_vehicle','start_time','end_time','start_day_offset','km','note'],['start_time','end_time','start_day_offset']);
+            $rows=editor_list($p['lines']??null);$lines=[];
+            foreach($rows as $j=>$l)$lines[]=['seq'=>$j+1,...editor_fields($l,['line','km'],['line'])];
+            $normalized[]=['source'=>$source,'part'=>['shift_date'=>$date,'part_no'=>$i+1,...$v],'lines'=>$lines];
+        }
+        $removed=array_diff_key($existing,$used);
+        if($removed&&($body['confirm_remove_parts']??false)!==true)throw new InvalidArgumentException('Confirm removal of existing parts');
+        // Restore dependent links by source identity, never by the new ordinal.
+        $q=$db->prepare('DELETE FROM shift_parts WHERE shift_date=?');$q->execute([$date]);
+        foreach($normalized as $entry){
+            $p=$entry['part'];editor_insert($db,'shift_parts',$p);
+            $key=['shift_date'=>$date,'part_no'=>$p['part_no']];
+            foreach($entry['lines'] as $l)editor_insert($db,'shift_part_lines',[...$key,...$l]);
+            if($entry['source']===null)continue;
+            foreach($old['tags'] as $t)if((int)$t['part_no']===$entry['source'])editor_insert($db,'shift_part_tags',[...$key,'tag_id'=>$t['tag_id']]);
+            foreach($old['part_photos'] as $t)if((int)$t['part_no']===$entry['source'])editor_insert($db,'shift_part_photos',[...$key,'photo_id'=>$t['photo_id']]);
+        }
+        $q=$db->prepare('DELETE FROM breaks WHERE shift_date=?');$q->execute([$date]);
+        foreach($breaks as $i=>$b)editor_insert($db,'breaks',['shift_date'=>$date,'break_no'=>$i+1,...editor_fields($b,['start_time','end_time','start_day_offset','from_place','to_place','note'],['start_time','end_time','start_day_offset'])]);
+        $audit=shift_audit($db,$date);
+        if($h['completion_status']==='complete'&&$audit['warnings']&&!trim((string)$h['closure_reason']))throw new InvalidArgumentException('Směna má upozornění; doplňte důvod uzavření.');
+        $after=editor_snapshot($db,$date);
+        editor_insert($db,'audit_log',['user_id'=>$user['id'],'action'=>'save_shift_editor','entity'=>'shift','entity_key'=>$date,'before_data'=>json_encode($old,JSON_THROW_ON_ERROR),'after_data'=>json_encode($after,JSON_THROW_ON_ERROR)]);
+        $db->commit();respond(200,['ok'=>true,'editor'=>$after,'audit'=>$audit]);
+    }catch(InvalidArgumentException $e){if($db->inTransaction())$db->rollBack();respond(400,['ok'=>false,'error'=>$e->getMessage()]);}
+    catch(Throwable $e){if($db->inTransaction())$db->rollBack();error_log($e->getMessage());respond(409,['ok'=>false,'error'=>'Směnu nelze uložit. Žádné změny nebyly provedeny.']);}
+}

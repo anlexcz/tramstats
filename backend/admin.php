@@ -2,8 +2,17 @@
 declare(strict_types=1);
 require_once __DIR__.'/records.php';
 require_once __DIR__.'/shift-audit.php';
+require_once __DIR__.'/shift-editor.php';
 function admin_action(PDO $db,array $user,string $action): void {
     if($user['role']!=='admin')respond(403,['ok'=>false,'error'=>'Admin required']);
+    if($action==='shift_editor'){
+        if(($_SERVER['REQUEST_METHOD']??'')!=='GET')respond(405,['ok'=>false,'error'=>'GET required']);
+        try{$date=record_value('date',$_GET['date']??null,true);}catch(InvalidArgumentException $e){respond(400,['ok'=>false,'error'=>$e->getMessage()]);}
+        $db->beginTransaction();
+        $snapshot=editor_snapshot($db,$date);
+        $db->commit();
+        respond(200,['ok'=>true,'editor'=>$snapshot]);
+    }
     if($action==='shift_audit'){
         try{$date=record_value('date',$_GET['date']??null,true);}catch(InvalidArgumentException $e){respond(400,['ok'=>false,'error'=>$e->getMessage()]);}
         respond(200,['ok'=>true,'audit'=>shift_audit($db,$date)]);
@@ -23,6 +32,7 @@ function admin_action(PDO $db,array $user,string $action): void {
     if(($_SERVER['REQUEST_METHOD']??'')!=='POST')respond(405,['ok'=>false,'error'=>'POST required']);
     $body=json_decode(file_get_contents('php://input'),true);
     if(!is_array($body))respond(400,['ok'=>false,'error'=>'Invalid JSON']);
+    if($action==='save_shift_editor')editor_save($db,$user,$body);
     if(in_array($action,['save_record','delete_record'],true))record_action($db,$action,$body);
     if($action==='create_user'){
         $name=$body['username']??'';$role=$body['role']??'viewer';
