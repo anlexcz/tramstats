@@ -28,7 +28,6 @@
 .shift-month-totals>span{display:inline-flex;align-items:center;gap:var(--space-1);white-space:nowrap}
 .shift-list-card{position:relative;display:grid;align-items:baseline;line-height:var(--leading-data);gap:var(--space-2);padding:var(--space-2) var(--space-3);border-bottom:var(--edge);min-height:42px;min-width:0}
 .shift-list-card:hover{background:var(--surface-hover)}
-.shift-list-card::before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:var(--state-tone,var(--work-marker));pointer-events:none}
 .shift-list-card:focus-visible{outline:var(--focus-style);outline-offset:-2px}
 .shift-list-work{grid-template-columns:6rem 7rem 7.5rem minmax(0,1fr) 4.5rem 5.7rem 2rem;grid-template-areas:"date type depot performance duration km flags"}
 .shift-list-work>.shift-list-date{grid-area:date}
@@ -102,8 +101,7 @@
 }
 
 @container (width < 1050px){
- .shift-list-work{grid-template-columns:6rem 7rem minmax(0,1fr) 4.75rem 6.5rem 3.5rem;grid-template-areas:"date type depot duration km flags" "performance performance performance performance performance performance";padding:0;gap:0;align-items:center;background:var(--surface);min-height:0}
- .shift-list-work::before{z-index:1}
+ .shift-list-work{grid-template-columns:6rem 7rem minmax(0,1fr) 4.75rem 6.5rem 3.5rem;grid-template-areas:"date type depot duration km flags" "performance performance performance performance performance performance";padding:0;gap:0;align-items:center;background:var(--control-bg);min-height:0}
  .shift-list-work>.shift-list-date,.shift-list-work>.shift-list-type,.shift-list-work>.shift-depot-full,.shift-list-work>.shift-depot-short,.shift-list-work>.shift-list-meta,.shift-list-work>.shift-flags{padding-block:var(--space-1);min-height:34px;align-content:center}
  .shift-list-work>.shift-list-date{padding-inline-start:var(--space-3)}
  .shift-list-work>.shift-list-type{padding-inline-start:var(--space-2)}
@@ -111,24 +109,30 @@
  .shift-list-work>.shift-flags{padding-inline:var(--space-1)}
  .shift-list-work>.shift-list-performances{grid-area:performance;background:var(--bg);padding:0 var(--space-3);gap:0}
  .shift-list-performance{min-height:28px;align-items:center;padding-block:var(--space-1)}
- .shift-list-work:hover>.shift-list-performances{background:var(--surface-hover)}
+ .shift-list-work:hover{background:var(--badge-bg)}
+ .shift-list-work:hover>.shift-list-performances{background:var(--card)}
  .shift-list-work{--perf-line:clamp(7rem,25cqw,12rem);--perf-time:7rem}
- .shift-list-absence{grid-template-columns:6rem minmax(0,1fr);padding:var(--space-1) var(--space-3);background:var(--surface);min-height:34px;align-items:center}
+ .shift-list-absence{grid-template-columns:6rem minmax(0,1fr);padding:var(--space-1) var(--space-3);background:var(--control-bg);min-height:34px;align-items:center}
 }
 @container (width < 700px){
- .shift-list-work{grid-template-columns:max-content max-content minmax(0,1fr) 3.25rem 5.25rem 3.5rem}
+ .shift-list-work{grid-template-columns: minmax(4.4rem,max-content) 1.75rem minmax(2.5rem,1fr) 3.8rem 5.8rem 2.9rem}
  .shift-list-work>.shift-list-date{padding-inline-start:var(--space-2)}
  .shift-list-work>.shift-depot-full,.shift-type-full{display:none}
- .shift-list-work>.shift-depot-short,.shift-type-short{display:inline}
+ .shift-list-work>.shift-depot-short{display:inline-flex;align-items:center;gap:var(--space-1);white-space:nowrap}
+ .shift-type-short{display:inline-flex;align-items:center;justify-content:center;min-width:1.4rem;min-height:1.4rem;padding:0 .2rem;background:var(--badge-bg);color:var(--text-strong);font-weight:600;border:1px solid var(--control-border);border-radius:var(--radius-control)}
+ .shift-list-work>.shift-list-type{padding-inline-start:0;justify-self:center}
  .shift-list-work>.shift-depot-short{padding-inline-start:var(--space-1)}
  .shift-list-work>.shift-list-performances{padding-inline:var(--space-2)}
  .shift-list-work{--perf-line:clamp(5.5rem,29cqw,9rem);--perf-time:6.25rem}
- .shift-list-meta .shift-list-icon{display:none}
+ .shift-list-meta .shift-list-icon,.shift-depot-short .shift-list-icon{width:12px;height:12px}
+ .shift-list-work>.shift-flags{gap:2px;justify-content:center;padding-inline:2px}
+ .shift-note-toggle{min-width:16px}
+ .shift-list-meta.shift-km,.shift-list-meta.shift-duration{gap:3px;align-items:center}
  .shift-list-date{gap:var(--space-1)}
  .shift-list-date strong{min-width:0;font-size:var(--font-emphasis)}
  .shift-list-date small,.shift-list-type,.shift-depot-short{font-size:var(--font-meta)}
  .shift-list-meta{font-size:var(--font-data)}
- .shift-list-absence{padding-inline:var(--space-2)}
+ .shift-list-absence{padding-inline:var(--space-2);grid-template-columns: minmax(4.4rem,max-content) minmax(0,1fr);gap:var(--space-2)}
  .shift-month-head h2{font-size:var(--font-emphasis)}
  .shift-month-totals{font-size:var(--font-meta);gap:var(--space-2)}
  .shift-vehicle-overflow{display:none}
@@ -137,8 +141,12 @@
  .shift-perf-vehicles{overflow-wrap:anywhere}
 }
 @container (width < 360px){
- .shift-list-work{grid-template-columns:max-content max-content minmax(0,1fr) 3rem 4.75rem 3rem}
+ .shift-list-work{grid-template-columns:minmax(4rem,max-content) 1.5rem minmax(2.2rem,1fr) 3.5rem 5.4rem 1.6rem}
  .shift-list-work{--perf-time:6rem}
+ .shift-list-work>.shift-flags{flex-wrap:wrap}
+ .shift-list-work>.shift-list-date{padding-inline-start:var(--space-1)}
+ .shift-list-work>.shift-depot-short{padding-inline-start:0;gap:2px}
+ .shift-list-date{gap:2px}
  .shift-list-performance{grid-template-columns:minmax(0,1fr) var(--perf-time) minmax(3.5rem,1fr)}
 }
 .shift-note-toggle{display:inline-flex;align-items:center;justify-content:center;padding:0;background:transparent;border:0;min-width:22px;min-height:24px;color:var(--muted)}
