@@ -26,14 +26,15 @@
 .shift-month-head h2{margin:0;font:700 var(--font-section)/var(--leading-heading) var(--font-ui);text-transform:uppercase}
 .shift-month-totals{display:flex;align-items:center;gap:var(--space-3);color:var(--text-secondary);font-size:var(--font-body);font-weight:500;line-height:var(--leading-control)}
 .shift-month-totals>span{display:inline-flex;align-items:center;gap:var(--space-1);white-space:nowrap}
-.shift-list-card{position:relative;display:grid;align-items:baseline;line-height:1.3;gap:var(--space-2);padding:var(--space-2) var(--space-3);border-bottom:var(--edge);min-height:42px;min-width:0}
+.shift-list-card{position:relative;display:grid;align-items:baseline;line-height:var(--leading-data);gap:var(--space-2);padding:var(--space-2) var(--space-3);border-bottom:var(--edge);min-height:42px;min-width:0}
 .shift-list-card:hover{background:var(--surface-hover)}
 .shift-list-card::before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:var(--state-tone,var(--work-marker));pointer-events:none}
 .shift-list-card:focus-visible{outline:var(--focus-style);outline-offset:-2px}
 .shift-list-work{grid-template-columns:6rem 7rem 7.5rem minmax(0,1fr) 4.5rem 5.7rem 2rem;grid-template-areas:"date type depot performance duration km flags"}
 .shift-list-work>.shift-list-date{grid-area:date}
 .shift-list-type{grid-area:type}
-.shift-depot-full,.shift-depot-short{grid-area:depot;color:var(--muted);font-size:var(--font-body)}
+.shift-depot-full,.shift-depot-short{grid-area:depot;color:var(--muted);font-size:var(--font-data)}
+.shift-depot-full{display:inline-flex;align-items:center;gap:var(--space-1);white-space:nowrap}
 .shift-depot-short,.shift-type-short{display:none}
 .shift-list-performances{grid-area:performance}
 .shift-duration{grid-area:duration}
@@ -45,22 +46,24 @@
 .shift-list-absence{grid-template-columns:6rem minmax(0,1fr);align-items:baseline}
 .shift-list-date{display:flex;align-items:baseline;gap:var(--space-2);white-space:nowrap}
 .shift-list-date strong{font-size:var(--font-emphasis);font-weight:600;white-space:nowrap;min-width:3.5rem}
-.shift-list-date small,.shift-list-type{color:var(--muted);font-size:var(--font-body);font-weight:400}
+.shift-list-date small,.shift-list-type{color:var(--muted);font-size:var(--font-data);font-weight:400}
+.shift-list-date small{font-size:var(--font-meta)}
 .shift-list-absence-badge{color:var(--state-tone);font-size:var(--font-body);font-weight:600}
 .shift-list-performances{display:grid;gap:var(--space-1);min-width:0}
 .shift-list-performance{display:grid;grid-template-columns:var(--perf-line) var(--perf-time) minmax(0,1fr);align-items:baseline;gap:var(--space-2);min-width:0}
 .shift-perf-items,.shift-perf-group{display:flex;align-items:baseline;flex-wrap:wrap;gap:var(--space-1);min-width:0}
 .shift-line-token{display:inline-flex;align-items:baseline;white-space:nowrap}
 .shift-line-number{font-size:var(--font-component);font-weight:700;color:var(--text-strong);line-height:1.2}
-.shift-line-order{color:var(--muted);font-size:var(--font-body);font-weight:400}
+.shift-line-order{color:var(--muted);font-size:var(--font-data);font-weight:400}
 .shift-perf-separator{color:var(--muted);font-size:var(--font-meta);font-weight:400}
 .shift-line-number[class*="metro-replacement-"]{padding:0 var(--space-1);line-height:1.3}
 .metro-replacement-a{background:var(--metro-a,#009b48);color:white}
 .metro-replacement-b{background:var(--metro-b,#f5c500);color:var(--on-accent)}
 .metro-replacement-c{background:var(--metro-c,#e42b36);color:white}
-.shift-list-range{white-space:nowrap;color:var(--muted);font-size:var(--font-body);font-variant-numeric:tabular-nums}
-.shift-perf-vehicles{min-width:0;color:var(--muted);font-size:var(--font-body);line-height:1.3}
-.shift-vehicle-entry{display:inline-block;white-space:nowrap}
+.shift-list-range{white-space:nowrap;color:var(--muted);font-size:var(--font-data);font-variant-numeric:tabular-nums}
+.shift-perf-vehicles{min-width:0;color:var(--muted);font-size:var(--font-vehicle-reference);line-height:var(--leading-data)}
+.shift-vehicle-entry{display:inline-block;white-space:nowrap;margin-inline-end:.25em}
+.shift-vehicle-separator{color:var(--muted)}
 .shift-vehicle{color:var(--link-accent)}
 .shift-vehicle:hover,.shift-expand:hover{text-decoration:underline}
 .shift-expand{border:0;background:transparent;padding:0 var(--space-1);color:var(--link-accent);font-size:var(--font-meta);white-space:nowrap}
@@ -98,40 +101,43 @@
  .shift-list-work>.shift-list-date,.shift-list-work>.shift-list-type,.shift-list-work>.shift-depot-full,.shift-list-work>.shift-flags{align-self:baseline}
 }
 
-@container(width < 1050px){
- .shift-list-work{grid-template-columns:6rem 7rem minmax(0,1fr) 4.75rem 6.5rem 2rem;grid-template-areas:"date type depot duration km flags" "performance performance performance performance performance performance";gap:var(--space-1) var(--space-2)}
+@container (700px <= width < 1050px){
+ .shift-list-work{grid-template-columns:6rem 7rem minmax(0,1fr) 4.75rem 6.5rem 2rem;grid-template-areas:"date type depot duration km flags" ". performance performance performance performance performance";gap:var(--space-1) var(--space-2)}
  .shift-list-work>.shift-list-type{grid-area:type;justify-self:start;margin-left:0}
  .shift-list-work>.shift-depot-full{grid-area:depot;justify-self:start}
  .shift-list-work>.shift-list-performances{grid-area:performance}
- .shift-list-work{--perf-line:clamp(7rem,25cqw,12rem);--perf-time:6.5rem}
+ .shift-list-work{--perf-line:7.5rem;--perf-time:6.5rem}
 }
-@container(max-width:699px){
- .shift-list-work{grid-template-columns:max-content max-content minmax(0,1fr) 3.25rem 5.25rem max-content;grid-template-areas:"date depot type duration km flags" "performance performance performance performance performance performance";padding:var(--space-1) var(--space-2);gap:var(--space-1) var(--space-2)}
+@container (width < 700px){
+ .shift-list-work{grid-template-columns: max-content max-content minmax(0,1fr) 3.25rem 5.25rem 1rem;grid-template-areas:"date type depot duration km flags" "performance performance performance performance performance performance";padding:0;gap:0;align-items:baseline;background:var(--surface);min-height:0}
+ .shift-list-work::before{z-index:1}
+ .shift-list-work>.shift-list-date,.shift-list-work>.shift-list-type,.shift-list-work>.shift-depot-short,.shift-list-work>.shift-list-meta,.shift-list-work>.shift-flags{padding-block:var(--space-1);min-height:1.75rem}
+ .shift-list-work>.shift-list-date{padding-inline-start:var(--space-2)}
+ .shift-list-work>.shift-list-type{padding-inline-start:var(--space-2)}
  .shift-list-work>.shift-depot-full,.shift-type-full{display:none}
  .shift-list-work>.shift-depot-short,.shift-type-short{display:inline}
- .shift-list-work>.shift-depot-short{grid-area:depot}
- .shift-list-work>.shift-list-type{grid-area:type;margin:0}
- .shift-list-work{--perf-line:clamp(5.5rem,30cqw,9rem);--perf-time:6.5rem}
- .shift-list-meta{gap:var(--space-1)}
+ .shift-list-work>.shift-depot-short{padding-inline-start:var(--space-1)}
+ .shift-list-work>.shift-flags{padding-inline-end:var(--space-1)}
+ .shift-list-work>.shift-list-performances{background:var(--bg);padding:var(--space-1) var(--space-2);gap:var(--space-1)}
+ .shift-list-work:hover>.shift-list-performances{background:var(--surface-hover)}
+ .shift-list-work{--perf-line:clamp(5.5rem,29cqw,9rem);--perf-time:6.25rem}
  .shift-list-meta .shift-list-icon{display:none}
  .shift-list-date{gap:var(--space-1)}
- .shift-list-absence{padding:var(--space-1) var(--space-2)}
+ .shift-list-date strong{min-width:0;font-size:var(--font-data)}
+ .shift-list-date small,.shift-list-type,.shift-depot-short{font-size:var(--font-meta)}
+ .shift-list-meta{font-size:var(--font-data)}
+ .shift-list-absence{grid-template-columns:6rem minmax(0,1fr);padding:var(--space-1) var(--space-2);background:var(--surface);min-height:1.75rem}
  .shift-month-head h2{font-size:var(--font-emphasis)}
  .shift-month-totals{font-size:var(--font-meta);gap:var(--space-2)}
- .shift-list-date strong{min-width:0}
- .shift-list-date small,.shift-list-type,.shift-depot-short{font-size:var(--font-meta)}
- .shift-list-meta{font-size:var(--font-body)}
- .shift-list-absence{grid-template-columns:6rem minmax(0,1fr)}
  .shift-vehicle-overflow{display:none}
  .shift-overflow-toggle{display:inline}
+ .shift-vehicle-entry:has(+.shift-vehicle-overflow) .shift-vehicle-separator{display:none}
  .shift-perf-vehicles{overflow-wrap:anywhere}
 }
-@container(max-width:359px){
- .shift-list-work{grid-template-columns:max-content max-content minmax(0,1fr) 3rem 5rem;grid-template-areas:"date depot type duration km" "performance performance performance performance performance" "flags flags flags flags flags"}
- .shift-flags:empty{display:none}
- .shift-flags{justify-content:flex-start}
+@container (width < 360px){
+ .shift-list-work{grid-template-columns:max-content max-content minmax(0,1fr) 3rem 4.75rem 1rem}
  .shift-list-work{--perf-line:minmax(0,1fr);--perf-time:6rem}
-  .shift-list-performance{grid-template-columns:minmax(0,1fr) var(--perf-time) minmax(4rem,1fr)}
+ .shift-list-performance{grid-template-columns:minmax(0,1fr) var(--perf-time) minmax(3.5rem,1fr)}
 }
 @media(max-width:767px){
  .page-shifts .page-head>div{flex-direction:column;align-items:flex-start;gap:var(--space-1)}
