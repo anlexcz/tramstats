@@ -53,7 +53,7 @@
 .shift-list-performance{display:grid;grid-template-columns:var(--perf-line) var(--perf-time) minmax(0,1fr);align-items:baseline;gap:var(--space-2);min-width:0}
 .shift-perf-items,.shift-perf-group{display:flex;align-items:baseline;flex-wrap:wrap;gap:var(--space-1);min-width:0}
 .shift-line-token{display:inline-flex;align-items:baseline;white-space:nowrap}
-.shift-line-number{font-size:var(--font-component);font-weight:700;color:var(--text-strong);line-height:1.2}
+.shift-line-number{font-size:var(--font-emphasis);font-weight:600;color:var(--text-strong);line-height:1.2}
 .shift-line-order{color:var(--muted);font-size:var(--font-data);font-weight:400}
 .shift-perf-separator{color:var(--muted);font-size:var(--font-meta);font-weight:400}
 .shift-line-number[class*="metro-replacement-"]{padding:0 var(--space-1);line-height:1.3}
@@ -91,7 +91,7 @@
 /* Subgrid puts the shift totals between the interval and vehicle column,
    while each split block retains its own line, interval and vehicles. */
 @container(min-width:1050px){
- .shift-list-work{grid-template-columns:6rem 7rem 7.5rem 9rem 6.5rem 4.75rem 6.5rem minmax(0,1fr) 2rem;grid-template-areas:"date type depot . . duration km . flags"}
+ .shift-list-work{grid-template-columns:6rem 7rem 7.5rem 9rem 6.5rem 4.75rem 6.5rem minmax(0,1fr) 3.5rem;grid-template-areas:"date type depot . . duration km . flags"}
  .shift-list-performances{grid-area:auto;grid-column:4/9;grid-row:1;display:grid;grid-template-columns:subgrid;pointer-events:none}
  .shift-list-performance{grid-column:1/-1;display:grid;grid-template-columns:subgrid;pointer-events:auto}
  .shift-perf-items{grid-column:1}
@@ -101,32 +101,34 @@
  .shift-list-work>.shift-list-date,.shift-list-work>.shift-list-type,.shift-list-work>.shift-depot-full,.shift-list-work>.shift-flags{align-self:baseline}
 }
 
-@container (700px <= width < 1050px){
- .shift-list-work{grid-template-columns:6rem 7rem minmax(0,1fr) 4.75rem 6.5rem 2rem;grid-template-areas:"date type depot duration km flags" ". performance performance performance performance performance";gap:var(--space-1) var(--space-2)}
- .shift-list-work>.shift-list-type{grid-area:type;justify-self:start;margin-left:0}
- .shift-list-work>.shift-depot-full{grid-area:depot;justify-self:start}
- .shift-list-work>.shift-list-performances{grid-area:performance}
- .shift-list-work{--perf-line:7.5rem;--perf-time:6.5rem}
+@container (width < 1050px){
+ .shift-list-work{grid-template-columns:6rem 7rem minmax(0,1fr) 4.75rem 6.5rem 3.5rem;grid-template-areas:"date type depot duration km flags" "performance performance performance performance performance performance";padding:0;gap:0;align-items:center;background:var(--surface);min-height:0}
+ .shift-list-work::before{z-index:1}
+ .shift-list-work>.shift-list-date,.shift-list-work>.shift-list-type,.shift-list-work>.shift-depot-full,.shift-list-work>.shift-depot-short,.shift-list-work>.shift-list-meta,.shift-list-work>.shift-flags{padding-block:var(--space-1);min-height:34px;align-content:center}
+ .shift-list-work>.shift-list-date{padding-inline-start:var(--space-3)}
+ .shift-list-work>.shift-list-type{padding-inline-start:var(--space-2)}
+ .shift-list-work>.shift-depot-full{padding-inline-start:var(--space-2)}
+ .shift-list-work>.shift-flags{padding-inline:var(--space-1)}
+ .shift-list-work>.shift-list-performances{grid-area:performance;background:var(--bg);padding:0 var(--space-3);gap:0}
+ .shift-list-performance{min-height:28px;align-items:center;padding-block:var(--space-1)}
+ .shift-list-work:hover>.shift-list-performances{background:var(--surface-hover)}
+ .shift-list-work{--perf-line:clamp(7rem,25cqw,12rem);--perf-time:7rem}
+ .shift-list-absence{grid-template-columns:6rem minmax(0,1fr);padding:var(--space-1) var(--space-3);background:var(--surface);min-height:34px;align-items:center}
 }
 @container (width < 700px){
- .shift-list-work{grid-template-columns: max-content max-content minmax(0,1fr) 3.25rem 5.25rem 1rem;grid-template-areas:"date type depot duration km flags" "performance performance performance performance performance performance";padding:0;gap:0;align-items:baseline;background:var(--surface);min-height:0}
- .shift-list-work::before{z-index:1}
- .shift-list-work>.shift-list-date,.shift-list-work>.shift-list-type,.shift-list-work>.shift-depot-short,.shift-list-work>.shift-list-meta,.shift-list-work>.shift-flags{padding-block:var(--space-1);min-height:1.75rem}
+ .shift-list-work{grid-template-columns:max-content max-content minmax(0,1fr) 3.25rem 5.25rem 3.5rem}
  .shift-list-work>.shift-list-date{padding-inline-start:var(--space-2)}
- .shift-list-work>.shift-list-type{padding-inline-start:var(--space-2)}
  .shift-list-work>.shift-depot-full,.shift-type-full{display:none}
  .shift-list-work>.shift-depot-short,.shift-type-short{display:inline}
  .shift-list-work>.shift-depot-short{padding-inline-start:var(--space-1)}
- .shift-list-work>.shift-flags{padding-inline-end:var(--space-1)}
- .shift-list-work>.shift-list-performances{background:var(--bg);padding:var(--space-1) var(--space-2);gap:var(--space-1)}
- .shift-list-work:hover>.shift-list-performances{background:var(--surface-hover)}
+ .shift-list-work>.shift-list-performances{padding-inline:var(--space-2)}
  .shift-list-work{--perf-line:clamp(5.5rem,29cqw,9rem);--perf-time:6.25rem}
  .shift-list-meta .shift-list-icon{display:none}
  .shift-list-date{gap:var(--space-1)}
- .shift-list-date strong{min-width:0;font-size:var(--font-data)}
+ .shift-list-date strong{min-width:0;font-size:var(--font-emphasis)}
  .shift-list-date small,.shift-list-type,.shift-depot-short{font-size:var(--font-meta)}
  .shift-list-meta{font-size:var(--font-data)}
- .shift-list-absence{grid-template-columns:6rem minmax(0,1fr);padding:var(--space-1) var(--space-2);background:var(--surface);min-height:1.75rem}
+ .shift-list-absence{padding-inline:var(--space-2)}
  .shift-month-head h2{font-size:var(--font-emphasis)}
  .shift-month-totals{font-size:var(--font-meta);gap:var(--space-2)}
  .shift-vehicle-overflow{display:none}
@@ -135,10 +137,16 @@
  .shift-perf-vehicles{overflow-wrap:anywhere}
 }
 @container (width < 360px){
- .shift-list-work{grid-template-columns:max-content max-content minmax(0,1fr) 3rem 4.75rem 1rem}
- .shift-list-work{--perf-line:minmax(0,1fr);--perf-time:6rem}
+ .shift-list-work{grid-template-columns:max-content max-content minmax(0,1fr) 3rem 4.75rem 3rem}
+ .shift-list-work{--perf-time:6rem}
  .shift-list-performance{grid-template-columns:minmax(0,1fr) var(--perf-time) minmax(3.5rem,1fr)}
 }
+.shift-note-toggle{display:inline-flex;align-items:center;justify-content:center;padding:0;background:transparent;border:0;min-width:22px;min-height:24px;color:var(--muted)}
+.shift-note-toggle[aria-expanded=true]{color:var(--link-accent)}
+.shift-note-toggle[aria-expanded=true] .shift-list-icon{color:inherit}
+.shift-inline-note{grid-column:1/-1;padding:var(--space-2) var(--space-3);background:var(--bg);border-top:var(--edge);font-size:var(--font-data);color:var(--text-secondary);overflow-wrap:anywhere;white-space:pre-wrap}
+.shift-inline-note p{margin:0}
+.shift-inline-note p+p{margin-top:var(--space-1)}
 @media(max-width:767px){
  .page-shifts .page-head>div{flex-direction:column;align-items:flex-start;gap:var(--space-1)}
  .shift-search{flex-basis:100%;max-width:none}
