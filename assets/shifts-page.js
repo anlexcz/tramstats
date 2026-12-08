@@ -71,7 +71,7 @@ function performancesHTML(rows,s){
     const groups=row.groups;
     const vehicleList=g=>{
       const sep=g.snack||g.special?', ':' → ';
-      return g.vehicles.map((v,j)=>'<span class="shift-vehicle-entry'+(!expanded&&j>=2?' shift-vehicle-overflow':'')+'">'+(j?sep:'')+vehicleHTML(v)+'</span>').join('')+(!expanded&&g.vehicles.length>2?' <span class="shift-overflow-toggle">'+toggle('+'+(g.vehicles.length-2),'Zobrazit všechny vozy')+'</span>':'');
+      return g.vehicles.map((v,j)=>'<span class="shift-vehicle-entry'+(!expanded&&j>=2?' shift-vehicle-overflow':'')+'">'+vehicleHTML(v)+(j<g.vehicles.length-1?'<span class="shift-vehicle-separator">'+sep.trim()+'</span>':'')+'</span>').join('')+(!expanded&&g.vehicles.length>2?' <span class="shift-overflow-toggle">'+toggle('+'+(g.vehicles.length-2),'Zobrazit všechny vozy')+'</span>':'');
     };
     const labels=(row.reserve?lineHTML('Z')+separator:'')+groups.map(label).join(separator);
     const vehicles=groups.filter(g=>g.vehicles.length).map(g=>'<span class="shift-vehicle-group">'+(groups.length>1?'<span class="shift-vehicle-context">'+label(g)+': </span>':'')+vehicleList(g)+'</span>').join(separator);
@@ -88,7 +88,7 @@ function shiftCard(s){
   const flags=(notes?flagIcon('Provozní poznámka','<path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/>'):'')+(photos?flagIcon('Fotografie','<path d="M3 7h5l2-3h4l2 3h5v13H3z"/><circle cx="12" cy="13" r="3"/>'):'')+(isAdmin()&&s.completionStatus==='incomplete'?flagIcon('Potvrzená neúplnost','<path d="M12 3 2 21h20L12 3zM12 9v5M12 17v.1"/>','shift-review'):'');
   const aliases={Ranní:'R',Odpolední:'O',Celodenní:'C',Šejdr:'Š',Noční:'N'};
   const type='<span class="shift-list-type" title="'+esc(m.type)+'"><span class="shift-type-full">'+esc(m.type)+'</span><span class="shift-type-short">'+esc(aliases[m.type]||m.type)+'</span></span>';
-  return '<div class="shift-list-card shift-list-work row-link" data-shift-date="'+esc(s.date)+'">'+dateCell+type+'<span class="shift-depot-full" title="'+esc(m.depot)+'">'+esc(m.depot)+'</span><span class="shift-depot-short" title="'+esc(m.depot)+'">'+esc(s.depot||'')+'</span><div class="shift-list-performances">'+performancesHTML(m.performances,s)+'</div>'+metaItem(iconClock,m.duration,'shift-duration')+metaItem(iconKm,m.km,'shift-km')+'<span class="shift-flags">'+flags+'</span></div>';
+  return '<div class="shift-list-card shift-list-work row-link" data-shift-date="'+esc(s.date)+'">'+dateCell+type+'<span class="shift-depot-full" title="'+esc(m.depot)+'">'+iconDepot+'<span>'+esc(m.depot)+'</span></span><span class="shift-depot-short" title="'+esc(m.depot)+'">'+esc(s.depot||'')+'</span><div class="shift-list-performances">'+performancesHTML(m.performances,s)+'</div>'+metaItem(iconClock,m.duration,'shift-duration')+metaItem(iconKm,m.km,'shift-km')+'<span class="shift-flags">'+flags+'</span></div>';
 }
 function monthGroups(list,shown){
   const groups=new Map();
