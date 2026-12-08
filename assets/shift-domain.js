@@ -127,6 +127,7 @@ function compactRows(shift){
     for(let i=0;i<ps.length;i++){
       const p=ps[i],line=String(p.line||''),v=consist(p);
       if(line==='Z'){reserve=true;continue;}
+      if(line==='JP'||(!line&&/^jiné práce\s*$/i.test(String(p.note||'').trim())))continue;
       if(line==='MJ'&&((isLine(ps[i-1]||{})&&adjacent(ps[i-1],p)&&consist(ps[i-1])===v&&v)||(isLine(ps[i+1]||{})&&adjacent(p,ps[i+1])&&consist(ps[i+1])===v&&v)))continue;
       const snack=p.isSnack===true&&p.course!=null&&p.course!=='';
       const special=!isLine(p);
