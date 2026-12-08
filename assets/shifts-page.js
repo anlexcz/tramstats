@@ -15,7 +15,7 @@ const iconDepot='<svg class="shift-list-icon" viewBox="0 0 24 24" aria-hidden="t
 const iconKm='<svg class="shift-list-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5c-2 0-3 1.3-3 3s1 3 3 3h12c2 0 3 1.3 3 3s-1 3-3 3H8"/><path d="M8 14l-3 3 3 3"/></svg>';
 const iconClock='<svg class="shift-list-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg>';
 const SEARCH_CACHE=new WeakMap();
-let mobileDraft=null;
+let filtersOpen=false;
 let searchOpen=false;
 
 state.query=state.query||'';
@@ -206,14 +206,14 @@ function shiftPage(ss){
   const list=filterRows(ss);
   const shown=Math.min(Math.max(state.visibleCount,state.pageSize),list.length);
   const active=[state.type,state.depot,state.dateFrom||state.dateTo].filter(Boolean).length;
-  const mobileBody=controls(ss,'mobile-',state);
+  const filterBody=controls(ss,'',state);
   const activeFilters=[state.query&&['query',state.query],state.type&&['type',ss.find(s=>s.actualShift===state.type)?.shiftType?.name||state.type],state.depot&&['depot',ss.find(s=>s.depot===state.depot)?.depotMeta?.name||state.depot],(state.dateFrom||state.dateTo)&&['period',window.TramStatsDateRange.label(state)],state.workOnly&&['workOnly','Pracovní'],state.reviewOnly&&isAdmin()&&['reviewOnly','K doplnění']].filter(Boolean);
   const chips=activeFilters.length?'<div class="shift-active-filters">'+activeFilters.map(([k,v])=>'<button type="button" class="ui-control" data-remove-filter="'+esc(k)+'">'+esc(v)+' ×</button>').join('')+'<button type="button" class="shift-clear-filters">Zrušit vše</button></div>':'';
   return `<div class="shift-filters">
-      <div class="shift-toolbar"><div class="shift-search${searchOpen||state.query?' is-open':''}"><button type="button" class="shift-icon-control" id="shift-search-toggle" aria-label="Hledat ve směnách" title="Hledat" aria-expanded="${!!(searchOpen||state.query)}" aria-controls="shift-search-field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button><div class="shift-search-field" id="shift-search-field"><input class="ui-control" id="shift-search" type="search" placeholder="Linka, vůz, datum…" value="${esc(state.query)}" aria-label="Hledat ve směnách" ${searchOpen||state.query?'':'tabindex="-1"'}><button type="button" class="shift-icon-control" id="shift-search-close" aria-label="Vymazat a zavřít hledání" ${searchOpen||state.query?'':'tabindex="-1"'}>×</button></div></div><button class="shift-icon-control shift-filter-trigger" type="button" id="mobile-filter-open" aria-label="Filtry${active?' ('+active+')':''}" title="Filtry" aria-expanded="false" aria-controls="mobile-filter-sheet" data-active="${active>0}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h5m4 0h7M4 12h10m4 0h2M4 18h3m4 0h9"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>${active?`<b>${active}</b>`:''}</button><div class="shift-view-modes"><button type="button" class="ui-control shift-quick" data-quick="all" aria-pressed="${!state.workOnly&&!state.reviewOnly}">Vše</button><button type="button" class="ui-control shift-quick" data-quick="work" aria-pressed="${state.workOnly}">Pracovní</button>${isAdmin()?`<button type="button" class="ui-control shift-quick" data-quick="review" aria-pressed="${state.reviewOnly}">K doplnění</button>`:''}</div></div>
+      <div class="shift-toolbar"><div class="shift-search${searchOpen||state.query?' is-open':''}"><button type="button" class="shift-icon-control" id="shift-search-toggle" aria-label="Hledat ve směnách" title="Hledat" aria-expanded="${!!(searchOpen||state.query)}" aria-controls="shift-search-field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button><div class="shift-search-field" id="shift-search-field"><input class="ui-control" id="shift-search" type="search" placeholder="Linka, vůz, datum…" value="${esc(state.query)}" aria-label="Hledat ve směnách" ${searchOpen||state.query?'':'tabindex="-1"'}><button type="button" class="shift-icon-control" id="shift-search-close" aria-label="Vymazat a zavřít hledání" ${searchOpen||state.query?'':'tabindex="-1"'}>×</button></div></div><button class="shift-icon-control shift-filter-trigger" type="button" id="mobile-filter-open" aria-label="Filtry${active?' ('+active+')':''}" title="Filtry" aria-expanded="${filtersOpen}" aria-controls="shift-filter-panel" data-active="${active>0}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h5m4 0h7M4 12h10m4 0h2M4 18h3m4 0h9"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>${active?`<b>${active}</b>`:''}</button><div class="shift-view-modes"><button type="button" class="ui-control shift-quick" data-quick="all" aria-pressed="${!state.workOnly&&!state.reviewOnly}">Vše</button><button type="button" class="ui-control shift-quick" data-quick="work" aria-pressed="${state.workOnly}">Pracovní</button>${isAdmin()?`<button type="button" class="ui-control shift-quick" data-quick="review" aria-pressed="${state.reviewOnly}">K doplnění</button>`:''}</div></div>
       
       ${chips}${activeFilters.length?`<div class="shift-count">${list.length.toLocaleString('cs-CZ')} evidovaných dnů</div>`:''}
-      <div class="shift-mobile-sheet" id="mobile-filter-sheet" aria-hidden="true"><button class="shift-sheet-backdrop" type="button" aria-label="Zavřít filtry"></button><div class="shift-sheet-panel" role="dialog" aria-modal="true" aria-labelledby="mobile-filter-title"><div class="shift-sheet-head"><strong id="mobile-filter-title">FILTRY</strong><button class="shift-sheet-close" type="button" aria-label="Zavřít filtry">×</button></div>${mobileBody}<button type="button" class="shift-clear-filters">ZRUŠIT FILTRY</button><button type="button" class="shift-sheet-done">ZOBRAZIT ${list.length} SMĚN</button></div></div>
+      <div class="shift-filter-reveal${filtersOpen?' is-open':''}" id="shift-filter-panel" ${filtersOpen?'':'inert'}><div class="shift-filter-inner"><div class="shift-filter-fields">${filterBody}</div><div class="shift-filter-actions"><button type="button" class="shift-clear-filters">Zrušit filtry</button></div></div></div>
     </div>
     <div id="shift-results">${monthGroups(list,shown)||'<div class="empty">Žádný odpovídající záznam.</div>'}</div>
     ${shown<list.length?`<div class="shift-load-more"><button class="ui-control" type="button" id="shift-load-more">NAČÍST DALŠÍCH ${Math.min(state.pageSize,list.length-shown)}</button><span>${shown} / ${list.length}</span></div>`:''}`;
@@ -233,62 +233,18 @@ function setFilter(target){
   if(id==='work-only-filter'){state.workOnly=target.checked;rerender(true);return true;}
   return false;
 }
-function makeMobileDraft(){return {query:state.query||'',type:state.type||'',depot:state.depot||'',dateFrom:state.dateFrom||'',dateTo:state.dateTo||'',workOnly:!!state.workOnly,reviewOnly:!!state.reviewOnly,pageSize:25};}
-function mobileResultCount(){return mobileDraft?filterRowsWith(state.shifts||[],mobileDraft).length:filterRows(state.shifts||[]).length;}
-function refreshMobileDraftUI(){
-  if(!mobileDraft)return;
-  const type=document.querySelector('#mobile-shift-type-filter'),depot=document.querySelector('#mobile-depot-filter'),work=document.querySelector('#mobile-work-only-filter');
-  if(type)type.value=mobileDraft.type||'';
-  if(depot)depot.value=mobileDraft.depot||'';
-  if(work)work.checked=!!mobileDraft.workOnly;
-  const range=document.querySelector('.shift-sheet-panel .range-field>span');
-  if(range&&window.TramStatsDateRange?.label)range.textContent=window.TramStatsDateRange.label(mobileDraft);
-  const done=document.querySelector('.shift-sheet-done');
-  if(done)done.textContent=`ZOBRAZIT ${mobileResultCount()} SMĚN`;
+function toggleFilters(open=!filtersOpen){
+ filtersOpen=open;
+ const panel=document.querySelector('#shift-filter-panel'),button=document.querySelector('#mobile-filter-open');
+ if(!open)window.TramStatsDateRange?.close({restoreFocus:false});
+ panel?.classList.toggle('is-open',open);
+ if(panel)panel.inert=!open;
+ button?.setAttribute('aria-expanded',String(open));
 }
-window.TramStatsMobileFilterDraft={
-  get:()=>mobileDraft||makeMobileDraft(),
-  setDates:(dateFrom,dateTo)=>{if(!mobileDraft)mobileDraft=makeMobileDraft();mobileDraft.dateFrom=dateFrom||'';mobileDraft.dateTo=dateTo||'';refreshMobileDraftUI();}
-};
-function openMobileFilters(){
-  mobileDraft=makeMobileDraft();
-  const sheet=document.querySelector('.shift-mobile-sheet'),opener=document.querySelector('#mobile-filter-open');
-  document.body.classList.add('shift-filters-open');
-  sheet?.setAttribute('aria-hidden','false');
-  opener?.setAttribute('aria-expanded','true');
-  refreshMobileDraftUI();
-  requestAnimationFrame(()=>document.querySelector('#mobile-shift-type-filter')?.focus());
-}
-function closeMobileFilters({restoreFocus=true}={}){
-  window.TramStatsDateRange?.close({restoreFocus:false});
-  if(restoreFocus)document.querySelector('#mobile-filter-open')?.focus({preventScroll:true});
-  document.body.classList.remove('shift-filters-open');
-  document.querySelector('.shift-mobile-sheet')?.setAttribute('aria-hidden','true');
-  document.querySelector('#mobile-filter-open')?.setAttribute('aria-expanded','false');
-  mobileDraft=null;
-}
-function applyMobileFilters(){
-  if(!mobileDraft){closeMobileFilters();return;}
-  state.type=mobileDraft.type||'';
-  state.depot=mobileDraft.depot||'';
-  state.dateFrom=mobileDraft.dateFrom||'';
-  state.dateTo=mobileDraft.dateTo||'';
-  state.workOnly=!!mobileDraft.workOnly;
-  state.reviewOnly=!!mobileDraft.reviewOnly;
-  state.pageSize=25;
-  state.visibleCount=state.pageSize;
-  closeMobileFilters({restoreFocus:false});
-  render();
-  requestAnimationFrame(()=>document.querySelector('#mobile-filter-open')?.focus());
-}
-function clearMobileDraft(){mobileDraft={...makeMobileDraft(),type:'',depot:'',dateFrom:'',dateTo:''};refreshMobileDraftUI();}
-
 document.addEventListener('input',e=>{if(e.target.id==='shift-search')setFilter(e.target);});
 document.addEventListener('change',e=>{
-  if(e.target.id==='mobile-shift-type-filter'){if(mobileDraft){mobileDraft.type=e.target.value;refreshMobileDraftUI();}return;}
-  if(e.target.id==='mobile-depot-filter'){if(mobileDraft){mobileDraft.depot=e.target.value;refreshMobileDraftUI();}return;}
-  if(e.target.id==='mobile-work-only-filter'){if(mobileDraft){mobileDraft.workOnly=e.target.checked;if(mobileDraft.workOnly)mobileDraft.reviewOnly=false;refreshMobileDraftUI();}return;}
-  setFilter(e.target);
+ const id=e.target.id;
+ if(setFilter(e.target)&&(id==='shift-type-filter'||id==='depot-filter'))document.getElementById(id)?.focus({preventScroll:true});
 });
 document.addEventListener('click',e=>{
   if(e.target.closest('#shift-search-toggle')){
@@ -308,28 +264,19 @@ document.addEventListener('click',e=>{
   if(expand){const d=expand.dataset.expandDate;expandedDates.has(d)?expandedDates.delete(d):expandedDates.add(d);const card=expand.closest('.shift-list-work');const s=state.shifts.find(s=>s.date===d);if(card&&s)card.querySelector('.shift-list-performances').innerHTML=performancesHTML(performanceRows(s),s);return;}
   const quick=e.target.closest('[data-quick]');
   if(quick){state.workOnly=quick.dataset.quick==='work';state.reviewOnly=quick.dataset.quick==='review'&&isAdmin();rerender(true);return;}
-  if(e.target.closest('#mobile-filter-open')){openMobileFilters();return;}
-  if(e.target.closest('.shift-sheet-close,.shift-sheet-backdrop')){closeMobileFilters();return;}
-  if(e.target.closest('.shift-sheet-done')){applyMobileFilters();return;}
+  if(e.target.closest('#mobile-filter-open')){toggleFilters();return;}
   const clear=e.target.closest('.shift-clear-filters');
   if(clear){
-    if(clear.closest('.shift-sheet-panel')){clearMobileDraft();return;}
+    if(clear.closest('#shift-filter-panel')){state.type='';state.depot='';state.dateFrom='';state.dateTo='';rerender(true);document.querySelector('#shift-filter-panel .shift-clear-filters')?.focus();return;}
     state.query='';state.type='';state.depot='';state.dateFrom='';state.dateTo='';state.workOnly=false;state.reviewOnly=false;rerender(true);return;
   }
   const more=e.target.closest('#shift-load-more');
   if(more){state.visibleCount+=state.pageSize;render();}
 });
 document.addEventListener('keydown',e=>{
-  if(!document.body.classList.contains('shift-filters-open')){if(e.key==='Escape'&&e.target.closest('.shift-search')&&!state.query){e.preventDefault();document.querySelector('#shift-search-toggle')?.click();document.querySelector('#shift-search-toggle')?.focus();}return;}
-  if(e.key==='Escape'){e.preventDefault();closeMobileFilters();return;}
-  if(e.key!=='Tab')return;
-  const panel=document.querySelector('.shift-sheet-panel');
-  if(!panel)return;
-  const focusables=[...panel.querySelectorAll('button:not([disabled]),select:not([disabled]),input:not([disabled]),[href],[tabindex]:not([tabindex="-1"])')].filter(el=>el.offsetParent!==null);
-  if(!focusables.length)return;
-  const first=focusables[0],last=focusables.at(-1);
-  if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
-  else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+ if(e.key!=='Escape'||e.defaultPrevented)return;
+ if(e.target.closest('.shift-search')&&!state.query&&searchOpen){e.preventDefault();document.querySelector('#shift-search-toggle')?.click();document.querySelector('#shift-search-toggle')?.focus();return;}
+ if(filtersOpen&&e.target.closest('#shift-filter-panel,#mobile-filter-open')&&!document.querySelector('.range-picker[open]')){toggleFilters(false);document.querySelector('#mobile-filter-open')?.focus();}
 });
 
 let loadObserver=null;
@@ -338,7 +285,7 @@ window.shiftsMounted=()=>{
   const more=document.querySelector('#shift-load-more');
   if(!more||typeof IntersectionObserver!=='function')return;
   loadObserver=new IntersectionObserver(entries=>{
-    if(entries.some(e=>e.isIntersecting)&&more.isConnected&&!document.body.classList.contains('shift-filters-open')){
+    if(entries.some(e=>e.isIntersecting)&&more.isConnected){
       loadObserver.disconnect();state.visibleCount+=state.pageSize;render();
     }
   },{rootMargin:'0px 0px 120px 0px'});
