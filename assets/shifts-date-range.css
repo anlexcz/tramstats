@@ -151,3 +151,6 @@
     padding:8px 11px;
   }
 }
+
+.cal-presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-1);margin-block:var(--space-2)}
+.cal-presets button{font-size:var(--font-meta);padding:var(--space-2);white-space:normal}
