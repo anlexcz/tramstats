@@ -33,7 +33,7 @@
 .ts-audit{background:var(--surface-heading);border:var(--edge);padding:var(--space-3);margin-block:var(--space-3)}
 .ts-audit p{margin:var(--space-1) 0}
 .ts-audit .ts-warning{color:var(--semantic-warning)}
-@media(max-width:767px){
+@media(width < 768px){
  .ts-panel{padding:var(--space-3)}
  .ts-form :is(input,select,textarea):not([type=checkbox]){min-height:var(--touch-height)}
  .ts-day{min-height:4.75rem;padding:var(--space-1)}
