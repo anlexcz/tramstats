@@ -35,7 +35,7 @@
   color:var(--label-muted);
 }
 
-@media(max-width:767px){
+@media(width < 768px){
   .site-footer{
     grid-template-columns:1fr;
     gap:11px;
@@ -197,7 +197,7 @@
 .status-message.status-error{color:var(--text-error)}
 .status-message.status-warning{--state-ink:var(--semantic-warning)}
 
-@media(max-width:767px){
+@media(width < 768px){
   .ui-control,.context-link,.back-link{min-height:var(--touch-height)}
 }
 
@@ -218,7 +218,7 @@
 .ui-table{width:100%;border-collapse:collapse;font-size:var(--font-body)}
 .ui-table :is(th,td){padding:var(--space-2) var(--space-3);border-bottom:var(--edge);text-align:left}
 .ui-table th{color:var(--muted);font-weight:600;background:var(--surface-heading)}
-@media(max-width:767px){.ui-form-grid{grid-template-columns:minmax(0,1fr)}.ui-field :is(input,select,textarea){min-height:var(--touch-height)}.panel-padded{padding:var(--panel-padding,var(--space-3))}}
+@media(width < 768px){.ui-form-grid{grid-template-columns:minmax(0,1fr)}.ui-field :is(input,select,textarea){min-height:var(--touch-height)}.panel-padded{padding:var(--panel-padding,var(--space-3))}}
 
 /* Data labels are not controls. Shared visual hierarchy, independent of layout. */
 .data-performance{color:var(--text-strong);font-weight:600;background:transparent;border-color:transparent}
