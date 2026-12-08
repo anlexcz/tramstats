@@ -14,7 +14,6 @@ const DAY_NAMES=['Neděle','Pondělí','Úterý','Středa','Čtvrtek','Pátek','
 const iconDepot='<svg class="shift-list-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10M10 20v-6h4v6"/></svg>';
 const iconKm='<svg class="shift-list-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5c-2 0-3 1.3-3 3s1 3 3 3h12c2 0 3 1.3 3 3s-1 3-3 3H8"/><path d="M8 14l-3 3 3 3"/></svg>';
 const iconClock='<svg class="shift-list-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg>';
-const iconInterval='<svg class="shift-list-interval-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M8 9l-3 3 3 3M16 9l3 3-3 3"/></svg>';
 const SEARCH_CACHE=new WeakMap();
 let mobileDraft=null;
 
@@ -31,7 +30,6 @@ const norm=value=>String(value??'').toLocaleLowerCase('cs').normalize('NFD').rep
 const fullDay=iso=>DAY_NAMES[new Date(iso+'T12:00:00').getDay()]||'';
 const typeLabel=s=>s.shiftType?.name||s.actualShift||'';
 const depotLabel=s=>s.depotMeta?.name||s.depot||'';
-const hasTimedPart=s=>(s.parts||[]).some(p=>p.start&&p.end);
 const durationLabel=s=>window.TramStatsShared.metricText(Domain.durationMetric(s),'time');
 const performanceRows=s=>Domain.compactRows(s);
 const isAdmin=()=>!!document.querySelector('.add-shift');
@@ -40,6 +38,7 @@ const shortDate=s=>new Date(s.date+'T12:00:00').toLocaleDateString('cs-CZ',{day:
 const shortDay=s=>s.day||fullDay(s.date).slice(0,2);
 const expandedDates=new Set();
 state.reviewOnly=!!state.reviewOnly;
+if(state.reviewOnly)state.workOnly=false;
 
 function workMetrics(s){
   const ps=s.parts||[];
@@ -177,7 +176,7 @@ function filterRowsWith(ss,values){
     if(values.dateFrom&&s.date<values.dateFrom)return false;
     if(values.dateTo&&s.date>values.dateTo)return false;
     if(values.workOnly&&!worked(s))return false;
-    if(values.reviewOnly&&isAdmin()&&!needsReview(s))return false;
+    if(values.reviewOnly&&isAdmin()&&(!worked(s)||!needsReview(s)))return false;
     if(values.query&&!matchesSearch(s,values.query))return false;
     return true;
   }).sort((a,b)=>b.date.localeCompare(a.date));
@@ -240,7 +239,6 @@ function refreshMobileDraftUI(){
   if(type)type.value=mobileDraft.type||'';
   if(depot)depot.value=mobileDraft.depot||'';
   if(work)work.checked=!!mobileDraft.workOnly;
-  document.querySelectorAll('.shift-sheet-panel [data-page-size]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.pageSize)===Number(mobileDraft.pageSize))));
   const range=document.querySelector('.shift-sheet-panel .range-field>span');
   if(range&&window.TramStatsDateRange?.label)range.textContent=window.TramStatsDateRange.label(mobileDraft);
   const done=document.querySelector('.shift-sheet-done');
@@ -287,7 +285,7 @@ document.addEventListener('input',e=>{if(e.target.id==='shift-search')setFilter(
 document.addEventListener('change',e=>{
   if(e.target.id==='mobile-shift-type-filter'){if(mobileDraft){mobileDraft.type=e.target.value;refreshMobileDraftUI();}return;}
   if(e.target.id==='mobile-depot-filter'){if(mobileDraft){mobileDraft.depot=e.target.value;refreshMobileDraftUI();}return;}
-  if(e.target.id==='mobile-work-only-filter'){if(mobileDraft){mobileDraft.workOnly=e.target.checked;refreshMobileDraftUI();}return;}
+  if(e.target.id==='mobile-work-only-filter'){if(mobileDraft){mobileDraft.workOnly=e.target.checked;if(mobileDraft.workOnly)mobileDraft.reviewOnly=false;refreshMobileDraftUI();}return;}
   setFilter(e.target);
 });
 document.addEventListener('click',e=>{
@@ -297,11 +295,6 @@ document.addEventListener('click',e=>{
   if(expand){const d=expand.dataset.expandDate;expandedDates.has(d)?expandedDates.delete(d):expandedDates.add(d);const card=expand.closest('.shift-list-work');const s=state.shifts.find(s=>s.date===d);if(card&&s)card.querySelector('.shift-list-performances').innerHTML=performancesHTML(performanceRows(s),s);return;}
   const quick=e.target.closest('[data-quick]');
   if(quick){state.workOnly=quick.dataset.quick==='work';state.reviewOnly=quick.dataset.quick==='review'&&isAdmin();rerender(true);return;}
-  const size=e.target.closest('[data-page-size]');
-  if(size){
-    if(size.closest('.shift-sheet-panel')){if(mobileDraft){mobileDraft.pageSize=Number(size.dataset.pageSize);refreshMobileDraftUI();}return;}
-    state.pageSize=Number(size.dataset.pageSize);rerender(true);return;
-  }
   if(e.target.closest('#mobile-filter-open')){openMobileFilters();return;}
   if(e.target.closest('.shift-sheet-close,.shift-sheet-backdrop')){closeMobileFilters();return;}
   if(e.target.closest('.shift-sheet-done')){applyMobileFilters();return;}
@@ -324,15 +317,6 @@ document.addEventListener('keydown',e=>{
   const first=focusables[0],last=focusables.at(-1);
   if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
   else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
-});
-
-window.matchMedia('(max-width:767px)').addEventListener('change',event=>{
-  if(event.matches){
-    if(document.querySelector('.shift-desktop-controls .range-popover')){
-      window.TramStatsDateRange.close({restoreFocus:false});
-      document.querySelector('#mobile-filter-open')?.focus();
-    }
-  }
 });
 
 let loadObserver=null;
