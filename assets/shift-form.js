@@ -37,7 +37,7 @@ function syncSS(){
  const result=classify(model.parts);model.shift.shift_type=result?.code??'';model.shift.split_seq=result?.split??null;
  const select=document.querySelector('[data-field="shift_type"] select[data-actual]');
  if(select)select.value=model.shift.shift_type;
- const hint=document.querySelector('#ss-hint');if(hint)hint.textContent=result?'Automaticky určeno':'Nutné ruční určení';
+ const control=document.querySelector('#ss-auto');if(control){control.setAttribute('aria-pressed',String(ssAuto));control.title=result?'Automatické určování SS je aktivní':'SS nelze automaticky určit – vyberte ručně';}
 }
 function mark(){dirty=true;syncSS();updateTotal();}
 function field(parent,obj,key,label,opts={}){
@@ -78,13 +78,14 @@ function redraw(){form.replaceChildren();if(!model)return;
  const h=section('Základní údaje'),g=grid();g.classList.add('shift-header-fields');h.append(g);
  const planDraft={shift_type:model.plan?.shift_type??snapshot.roster_code??''};
  const planInput=field(g,planDraft,'shift_type','PS',{choices:dict.shift_types});planInput.parentElement.dataset.field='ps';
- const ph=e('small',model.plan?'Uložený plán':snapshot.roster_code?'Podle turnusu':'Turnus není dostupný');planInput.parentElement.append(ph);
- planInput.addEventListener('change',()=>{model.plan={...(model.plan??{status:'planned'}),shift_type:planInput.value||null};ph.textContent='Ruční výběr';mark();});
+ planInput.title=model.plan?'Uložený plán':snapshot.roster_code?'Podle turnusu':'Turnus není dostupný';
+ planInput.addEventListener('change',()=>{model.plan={...(model.plan??{status:'planned'}),shift_type:planInput.value||null};planInput.title='Ruční výběr';mark();});
  const actual=field(g,model.shift,'shift_type','SS',{choices:dict.shift_types,required:true,change:()=>{}});
  actual.dataset.actual='1';
  // The generic field handler marks the form before custom listeners; switch mode first.
- actual.addEventListener('input',()=>{ssAuto=false;model.shift.shift_type=actual.value;if(actual.value!=='Š')model.shift.split_seq=null;document.querySelector('#ss-hint').textContent='Ruční výběr';dirty=true;},true);
- const sh=e('small',ssAuto?'Automaticky určeno':'Uložená / ruční hodnota');sh.id='ss-hint';actual.parentElement.append(sh,btn('Automaticky určit',()=>{ssAuto=true;syncSS();mark();redraw();}));
+ actual.addEventListener('input',()=>{ssAuto=false;model.shift.shift_type=actual.value;if(actual.value!=='Š')model.shift.split_seq=null;const auto=document.querySelector('#ss-auto');if(auto){auto.setAttribute('aria-pressed','false');auto.title='Automaticky určit SS';}dirty=true;},true);
+ const actualLabel=actual.parentElement;const inline=e('span');inline.className='shift-ss-inline';actualLabel.append(inline);inline.append(actual);
+ const auto=btn('↻',()=>{ssAuto=true;syncSS();mark();redraw();});auto.id='ss-auto';auto.classList.add('shift-ss-auto');auto.setAttribute('aria-label','Automaticky určit skutečnou směnu');auto.setAttribute('aria-pressed',String(ssAuto));auto.title='Automaticky určit SS';inline.append(auto);
  field(g,model.shift,'depot','Vozovna',{choices:dict.depots});field(g,model.shift,'note','Poznámka',{area:true});form.append(h);
  syncSS();
  const ps=section('Části směny');ps.classList.add('shift-form-parts');

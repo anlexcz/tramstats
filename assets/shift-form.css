@@ -57,3 +57,8 @@ details[open] .shift-summary-number:before{content:'▾'}
 
 .shift-form-section .shift-header-fields{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}.shift-header-fields small{font-size:var(--font-meta);color:var(--text-secondary)}.shift-header-fields button{align-self:start;width:max-content}.shift-header-fields [data-field=note]{grid-column:1/-1}
 @media(width < 768px){.shift-form-section .shift-header-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.shift-header-fields .shift-ss-inline{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;gap:var(--space-1);min-width:0}
+.shift-header-fields .shift-ss-inline select{width:100%;min-width:0}
+.shift-header-fields .shift-ss-auto{width:auto;min-width:32px;align-self:stretch;display:grid;place-items:center;padding:0 var(--space-2);font-size:1.2em;line-height:1}
+.shift-header-fields .shift-ss-auto[aria-pressed=true]{color:var(--accent-primary);border-color:currentColor}
