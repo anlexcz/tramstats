@@ -44,6 +44,8 @@ function editor_save(PDO $db,array $user,array $body): void {
         if(!is_string($body['revision']??null)||!hash_equals($old['revision'],$body['revision'])){
             $db->rollBack();respond(409,['ok'=>false,'error'=>'Směna byla změněna. Načtěte ji znovu.']);
         }
+        $auto=($body['auto_evidence']??false)===true;
+        if($auto){$header['completion_status']=$old['shift']['completion_status']??'unreviewed';$header['closure_reason']=$old['shift']['closure_reason']??null;}
         $h=editor_fields($header,['shift_type','depot','split_seq','note','completion_status','closure_reason'],['shift_type','completion_status']);
         if($h['split_seq']!==null&&((int)$h['split_seq']>=count($parts)||$h['shift_type']!=='Š'))throw new InvalidArgumentException('Invalid split');
         $h['closed_at']=$h['completion_status']==='complete'?($old['shift']['closed_at']??gmdate('Y-m-d H:i:s')):null;
@@ -65,6 +67,7 @@ function editor_save(PDO $db,array $user,array $body): void {
             foreach($courses as $c)editor_insert($db,'shift_courses',['shift_date'=>$date,...editor_fields($c,['course','is_snack'],['course','is_snack'])]);
         }
         $existing=array_column($old['parts'],null,'part_no');$used=[];$normalized=[];
+        $previousStart=null;$day=0;$ranges=[];
         foreach($parts as $i=>$p){
             $source=record_value('part_no',$p['source_part_no']??null,false);
             if($source!==null){
@@ -73,6 +76,22 @@ function editor_save(PDO $db,array $user,array $body): void {
                 $used[$source]=true;
             }
             $v=editor_fields($p,['course','order_no','vehicle_type','front_vehicle','rear_vehicle','start_time','end_time','start_day_offset','km','note'],['start_time','end_time','start_day_offset']);
+            if($auto){
+                $clock=shift_interval([...$v,'start_day_offset'=>0])[0];
+                if($previousStart!==null&&$clock<$previousStart)$day++;
+                $previousStart=$clock;
+                $original=$source!==null?$existing[$source]:null;
+                // Preserve documented offsets for unchanged historical intervals.
+                if($original&&substr($original['start_time'],0,5)===substr($v['start_time'],0,5)&&$original['start_day_offset']>$day)$day=(int)$original['start_day_offset'];
+                $v['start_day_offset']=$day;
+                $ranges[]=shift_interval($v);
+                if($v['front_vehicle']||$v['rear_vehicle']){
+                    $q=$db->prepare('SELECT family,type FROM vehicles WHERE id=?');$families=[];
+                    foreach(array_filter([$v['front_vehicle'],$v['rear_vehicle']]) as $id){$q->execute([$id]);$vehicle=$q->fetch();if(!$vehicle)throw new InvalidArgumentException('Neznámý vůz '.$id);$families[]=$vehicle['family']?:$vehicle['type'];}
+                    if(count(array_unique($families))!==1)throw new InvalidArgumentException('Rozdílné typy vozů.');
+                    if(!$original||$original['front_vehicle']!==$v['front_vehicle']||$original['rear_vehicle']!==$v['rear_vehicle']||!$v['vehicle_type'])$v['vehicle_type']=$families[0];
+                }
+            }
             $rows=editor_list($p['lines']??null);$lines=[];
             foreach($rows as $j=>$l)$lines[]=['seq'=>$j+1,...editor_fields($l,['line','km'],['line'])];
             $normalized[]=['source'=>$source,'part'=>['shift_date'=>$date,'part_no'=>$i+1,...$v],'lines'=>$lines,'tags'=>array_key_exists('tags',$p)?editor_list($p['tags']):null,'photos'=>array_key_exists('photos',$p)?editor_list($p['photos']):null];
@@ -101,7 +120,18 @@ function editor_save(PDO $db,array $user,array $body): void {
             }
         }
         $q=$db->prepare('DELETE FROM breaks WHERE shift_date=?');$q->execute([$date]);
-        foreach($breaks as $i=>$b)editor_insert($db,'breaks',['shift_date'=>$date,'break_no'=>$i+1,...editor_fields($b,['start_time','end_time','start_day_offset','from_place','to_place','note'],['start_time','end_time','start_day_offset'])]);
+        $previousBP=null;
+        foreach($breaks as $i=>$b){
+            $v=editor_fields($b,['start_time','end_time','start_day_offset','from_place','to_place','note'],['start_time','end_time','start_day_offset']);
+            if($auto&&$ranges){
+                $first=min(array_column($ranges,0));$last=max(array_column($ranges,1));$candidates=[];
+                for($d=0;$d<=intdiv($last,86400);$d++){[$a,$z]=shift_interval([...$v,'start_day_offset'=>$d]);if($a>=$first&&$z<=$last&&($previousBP===null||$a>=$previousBP))$candidates[]=$d;}
+                if(count($candidates)===1)$v['start_day_offset']=$candidates[0];
+                elseif(!in_array((int)$v['start_day_offset'],$candidates,true))throw new InvalidArgumentException('BP '.($i+1).': nelze určit návaznost na směnu.');
+                $previousBP=shift_interval($v)[1];
+            }
+            editor_insert($db,'breaks',['shift_date'=>$date,'break_no'=>$i+1,...$v]);
+        }
         if(array_key_exists('photos',$body)){
             $photos=editor_list($body['photos']);
             $q=$db->prepare('DELETE FROM shift_photos WHERE shift_date=?');$q->execute([$date]);
@@ -114,7 +144,15 @@ function editor_save(PDO $db,array $user,array $body): void {
             }
         }
         $audit=shift_audit($db,$date);
-        if($h['completion_status']==='complete'&&$audit['warnings']&&!trim((string)$h['closure_reason']))throw new InvalidArgumentException('Směna má upozornění; doplňte důvod uzavření.');
+        if($auto){
+            $warnings=$audit['warnings'];
+            foreach($normalized as $entry){$p=$entry['part'];$codes=array_column($entry['lines'],'line');if(!$codes)$warnings[]='Část '.$p['part_no'].': chybí linka';if(array_filter($codes,static fn($l)=>ctype_digit($l)&&$l!=='73')&&(!$p['front_vehicle']||!$p['order_no']))$warnings[]='Část '.$p['part_no'].': chybí vůz nebo pořadí';}
+            $state=(!$normalized||$warnings)?'incomplete':'complete';
+            if(($old['shift']['completion_status']??null)==='complete'&&!empty($old['shift']['closure_reason']))$state='complete';
+            $q=$db->prepare('UPDATE shifts SET completion_status=?,closed_at=? WHERE date=?');$q->execute([$state,$state==='complete'?($old['shift']['closed_at']??gmdate('Y-m-d H:i:s')):null,$date]);
+            $audit['warnings']=$warnings;
+        }
+        if(!$auto&&$h['completion_status']==='complete'&&$audit['warnings']&&!trim((string)$h['closure_reason']))throw new InvalidArgumentException('Směna má upozornění; doplňte důvod uzavření.');
         $after=editor_snapshot($db,$date);
         editor_insert($db,'audit_log',['user_id'=>$user['id'],'action'=>'save_shift_editor','entity'=>'shift','entity_key'=>$date,'before_data'=>json_encode($old,JSON_THROW_ON_ERROR),'after_data'=>json_encode($after,JSON_THROW_ON_ERROR)]);
         $db->commit();respond(200,['ok'=>true,'editor'=>$after,'audit'=>$audit]);
