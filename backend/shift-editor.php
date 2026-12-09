@@ -51,6 +51,19 @@ function editor_save(PDO $db,array $user,array $body): void {
             $set=implode(',',array_map(static fn($k)=>"`$k`=?",array_keys($h)));
             $q=$db->prepare("UPDATE shifts SET $set WHERE date=?");$q->execute([...array_values($h),$date]);
         }else editor_insert($db,'shifts',['date'=>$date,...$h]);
+        if(array_key_exists('plan',$body)&&$body['plan']!==null){
+            if(!is_array($body['plan']))throw new InvalidArgumentException('Invalid plan');
+            $plan=editor_fields($body['plan'],['shift_type','depot','course','start_time','end_time','status'],['status']);
+            if($old['plan']){
+                $q=$db->prepare('UPDATE planned_shifts SET shift_type=?,depot=?,course=?,start_time=?,end_time=?,status=? WHERE date=?');
+                $q->execute([...array_values($plan),$date]);
+            }else editor_insert($db,'planned_shifts',['date'=>$date,...$plan,'source'=>'manual']);
+        }
+        if(array_key_exists('courses',$body)){
+            $courses=editor_list($body['courses']);
+            $q=$db->prepare('DELETE FROM shift_courses WHERE shift_date=?');$q->execute([$date]);
+            foreach($courses as $c)editor_insert($db,'shift_courses',['shift_date'=>$date,...editor_fields($c,['course','is_snack'],['course','is_snack'])]);
+        }
         $existing=array_column($old['parts'],null,'part_no');$used=[];$normalized=[];
         foreach($parts as $i=>$p){
             $source=record_value('part_no',$p['source_part_no']??null,false);
@@ -62,7 +75,7 @@ function editor_save(PDO $db,array $user,array $body): void {
             $v=editor_fields($p,['course','order_no','vehicle_type','front_vehicle','rear_vehicle','start_time','end_time','start_day_offset','km','note'],['start_time','end_time','start_day_offset']);
             $rows=editor_list($p['lines']??null);$lines=[];
             foreach($rows as $j=>$l)$lines[]=['seq'=>$j+1,...editor_fields($l,['line','km'],['line'])];
-            $normalized[]=['source'=>$source,'part'=>['shift_date'=>$date,'part_no'=>$i+1,...$v],'lines'=>$lines];
+            $normalized[]=['source'=>$source,'part'=>['shift_date'=>$date,'part_no'=>$i+1,...$v],'lines'=>$lines,'tags'=>array_key_exists('tags',$p)?editor_list($p['tags']):null];
         }
         $removed=array_diff_key($existing,$used);
         if($removed&&($body['confirm_remove_parts']??false)!==true)throw new InvalidArgumentException('Confirm removal of existing parts');
@@ -72,8 +85,16 @@ function editor_save(PDO $db,array $user,array $body): void {
             $p=$entry['part'];editor_insert($db,'shift_parts',$p);
             $key=['shift_date'=>$date,'part_no'=>$p['part_no']];
             foreach($entry['lines'] as $l)editor_insert($db,'shift_part_lines',[...$key,...$l]);
+            if($entry['tags']!==null){
+                foreach($entry['tags'] as $t){
+                    $id=record_value('tag_id',$t['tag_id']??null,true);
+                    if(!ctype_digit($id))throw new InvalidArgumentException('Invalid tag');
+                    editor_insert($db,'shift_part_tags',[...$key,'tag_id'=>$id]);
+                }
+            }elseif($entry['source']!==null){
+                foreach($old['tags'] as $t)if((int)$t['part_no']===$entry['source'])editor_insert($db,'shift_part_tags',[...$key,'tag_id'=>$t['tag_id']]);
+            }
             if($entry['source']===null)continue;
-            foreach($old['tags'] as $t)if((int)$t['part_no']===$entry['source'])editor_insert($db,'shift_part_tags',[...$key,'tag_id'=>$t['tag_id']]);
             foreach($old['part_photos'] as $t)if((int)$t['part_no']===$entry['source'])editor_insert($db,'shift_part_photos',[...$key,'photo_id'=>$t['photo_id']]);
         }
         $q=$db->prepare('DELETE FROM breaks WHERE shift_date=?');$q->execute([$date]);

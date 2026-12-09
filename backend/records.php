@@ -3,6 +3,7 @@ declare(strict_types=1);
 // Explicit allowlist; never accept table or column names directly from clients.
 function record_specs(): array {
     return [
+        'tags'=>['tags',['id'],['code','name'],['code','name']],
         'parts'=>['shift_parts',['shift_date','part_no'],['course','order_no','vehicle_type','front_vehicle','rear_vehicle','start_time','end_time','start_day_offset','km','note'],['start_time','end_time','start_day_offset']],
         'part_lines'=>['shift_part_lines',['shift_date','part_no','seq'],['line','km'],['line']],
         'breaks'=>['breaks',['shift_date','break_no'],['start_time','end_time','start_day_offset','from_place','to_place','note'],['start_time','end_time','start_day_offset']],
@@ -59,7 +60,7 @@ function record_action(PDO $db,string $action,array $body): void {
         $keyValues=[];foreach($keys as $k)$keyValues[]=record_value($k,$data[$k]??null,true);
         if($action==='delete_record'){
             if(($body['confirm']??false)!==true)throw new InvalidArgumentException('Confirmation required');
-            if(in_array($entity,['vehicles','vehicle_types','lines','depots','shift_types','photos'],true))throw new InvalidArgumentException('Dictionary/photo deletion is disabled');
+            if(in_array($entity,['vehicles','vehicle_types','lines','depots','shift_types','photos','tags'],true))throw new InvalidArgumentException('Dictionary/photo deletion is disabled');
             $q=$db->prepare("DELETE FROM $name WHERE $where");$q->execute($keyValues);
             respond(200,['ok'=>true,'deleted'=>$q->rowCount()]);
         }
