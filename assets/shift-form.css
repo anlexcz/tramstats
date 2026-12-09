@@ -1,20 +1,45 @@
 .page-shift-form main{max-width:var(--content-detail)}
+.page-shift-form #editor-status:empty{display:none}
+.page-shift-form .page-head{margin-bottom:var(--space-4)}
 #whole-shift-form{display:grid;gap:var(--space-4)}
-.shift-form-section{padding:var(--space-4);min-width:0}
-.shift-form-section h2{margin-bottom:var(--space-3)}
-.shift-form-section details{border-top:var(--edge);padding-block:var(--space-3)}
+.shift-form-header,.shift-form-secondary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-5)}
+.shift-form-secondary{grid-template-columns:repeat(3,minmax(0,1fr))}
+.shift-form-section{min-width:0;padding:var(--space-2) 0;background:none;border:0;border-top:var(--edge)}
+.shift-form-section h2{font-size:var(--font-component);margin:0 0 var(--space-3)}
+.shift-form-section h3{font-size:var(--font-meta);margin:0 0 var(--space-2);color:var(--text-secondary)}
+.shift-form-section .ts-form{grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:var(--space-2)}
+.shift-form-section .ts-form label{font-weight:500;gap:var(--space-1)}
+.page-shift-form .ui-control,.shift-form-section .ts-form :is(input,select,textarea):not([type=checkbox]){min-height:32px;padding:var(--space-1) var(--space-2)}
+.shift-form-section .ts-form textarea{min-height:38px;resize:vertical}
+.shift-form-section details{border-top:var(--edge);padding:var(--space-2) 0}
 .shift-form-section summary{cursor:pointer;font-weight:600;overflow-wrap:anywhere}
+.shift-form-parts summary{display:grid;grid-template-columns:auto minmax(100px,1fr) minmax(100px,1fr) minmax(80px,1fr) auto;align-items:center;gap:var(--space-3);padding:var(--space-1) var(--space-2);background:var(--surface)}
+.shift-form-parts summary::-webkit-details-marker{display:none}
+.shift-summary-number{font-size:var(--font-meta);color:var(--muted)}
+.shift-summary-number:before{content:'▸';margin-right:var(--space-2)}
+details[open] .shift-summary-number:before{content:'▾'}
+.shift-summary-time,.shift-summary-vehicle,.shift-summary-km{font-weight:500;color:var(--text-secondary)}
 .shift-form-section details[open] summary{margin-bottom:var(--space-3)}
-.shift-form-actions{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-top:var(--space-3)}
+.shift-form-section .shift-part-fields{grid-template-columns:repeat(4,minmax(0,1fr))}
+.shift-form-section .shift-part-fields [data-field="vehicle_type"]{grid-column:span 2}
+.shift-form-actions{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-2);margin-top:var(--space-2)}
 .shift-form-actions .ui-control{display:inline-flex;align-items:center}
-.shift-form-line{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:var(--space-2);align-items:end;margin-block:var(--space-2)}
-.shift-form-line label{min-width:0}
+.shift-part-extra{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--space-4);margin-top:var(--space-3)}
+.shift-form-line{display:grid;grid-template-columns:minmax(0,1fr) minmax(70px,100px) auto;gap:var(--space-2);align-items:end;margin-block:var(--space-1)}
+.shift-form-line label{display:grid;gap:var(--space-1);font-size:var(--font-meta);color:var(--text-secondary);min-width:0}
 .shift-form-line input,.shift-form-line select{width:100%;min-width:0}
-.shift-form-divider{border-top:var(--edge);padding-top:var(--space-3);color:var(--text-secondary)}
-.shift-form-meta{color:var(--muted);font-size:var(--font-meta)}
-.shift-form-bottom{display:flex;justify-content:space-between;align-items:center;gap:var(--space-3);flex-wrap:wrap}
-@media(width < 768px){.shift-form-section{padding:var(--space-3)}.shift-form-section .ts-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
-
+.shift-tag-list label{display:inline-flex;align-items:center;gap:var(--space-1);font-size:var(--font-meta)}
+.shift-tag-list input{margin:0;accent-color:var(--accent-primary)}
+.shift-form-divider{border-top:var(--edge);padding-top:var(--space-2);color:var(--text-secondary)}
+.shift-form-bottom{display:flex;justify-content:space-between;align-items:center;gap:var(--space-3);flex-wrap:wrap;border-top:var(--edge);padding-top:var(--space-3)}
+@media(width < 768px){
+.shift-form-header,.shift-form-secondary,.shift-part-extra{grid-template-columns:minmax(0,1fr);gap:var(--space-3)}
+.shift-form-section .ts-form,.shift-form-section .shift-part-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.shift-form-section .shift-part-fields [data-field="vehicle_type"]{grid-column:auto}
+.page-shift-form .ui-control,.shift-form-section .ts-form :is(input,select,textarea):not([type=checkbox]){min-height:var(--touch-height)}
+.shift-form-parts summary{grid-template-columns:auto 1fr auto;gap:var(--space-2)}
+.shift-summary-time{grid-column:2;grid-row:2}.shift-summary-vehicle{grid-column:3;grid-row:2}.shift-summary-km{grid-column:3;grid-row:1}
+}
 .shift-photo-picker{width:min(96vw,900px);max-height:90vh;overflow:auto;background:var(--surface);color:var(--ink);border:var(--edge);padding:var(--space-4)}
 .shift-photo-picker::backdrop{background:#0009}
 .shift-photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:var(--space-2);margin-block:var(--space-3)}
