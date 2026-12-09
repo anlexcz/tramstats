@@ -5,14 +5,41 @@ const btn=(text,fn)=>{const n=e('button',text);n.type='button';n.className='ui-c
 const section=t=>{const n=e('section');n.className='data-panel shift-form-section';n.append(e('h2',t));return n;};
 const grid=()=>{const n=e('div');n.className='ts-form';return n;};
 const actions=()=>{const n=e('div');n.className='shift-form-actions';return n;};
-let dict={},snapshot=null,model=null,date='',dirty=false,busy=false;
+let dict={},snapshot=null,model=null,date='',dirty=false,busy=false,ssAuto=false;
 const path=location.pathname.match(/\/smena\/(\d{8})\/upravit\/?$/);
 const iso=raw=>raw.slice(0,4)+'-'+raw.slice(4,6)+'-'+raw.slice(6,8);
 const detailURL=d=>'smena/'+d.replaceAll('-','')+'/';
 async function api(q,body){const r=await fetch('api/?'+q,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error??'HTTP '+r.status);return d;}
 const shortTime=v=>String(v??'').replace(/^(\d{2}:\d{2}):00$/,'$1');
 const kmText=v=>v==null||v===''?'—':new Intl.NumberFormat('cs-CZ',{maximumFractionDigits:3}).format(Number(String(v).replace(',','.')));
-function mark(){dirty=true;updateTotal();}
+function classify(parts){
+ const sec=v=>{const m=String(v??'').match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);return m&&+m[1]<24&&+m[2]<60&&+(m[3]||0)<60?+m[1]*3600+ +m[2]*60+ +(m[3]||0):null;};
+ if(!parts.length)return null;
+ let day=0,prev=null,blocks=[];
+ for(let i=0;i<parts.length;i++){
+  const p=parts[i],s=sec(p.start_time),z=sec(p.end_time);if(s===null||z===null)return null;
+  if(prev!==null&&s<prev)day++;prev=s;
+  const a=s+day*86400,b=z+day*86400+(z<s?86400:0);
+  const last=blocks.at(-1);if(last&&a<last.end)return null;
+  if(last&&a-last.end<7200){last.end=b;}else blocks.push({start:a,end:b,index:i});
+ }
+ if(blocks.length===2)return {code:'Š',split:blocks[1].index};
+ if(blocks.length!==1)return null;
+ const {start,end}=blocks[0],length=end-start,mid=(start+end)/2;
+ if(end>=28*3600)return {code:'N',split:null};
+ if(length>=12*3600)return {code:'CD',split:null};
+ // Intermediate CD rules are not fully verified: do not silently classify them.
+ if(length>10*3600)return null;
+ return {code:start<10.5*3600&&mid<14*3600?'R':'O',split:null};
+}
+function syncSS(){
+ if(!model||!ssAuto)return;
+ const result=classify(model.parts);model.shift.shift_type=result?.code??'';model.shift.split_seq=result?.split??null;
+ const select=document.querySelector('[data-field="shift_type"] select[data-actual]');
+ if(select)select.value=model.shift.shift_type;
+ const hint=document.querySelector('#ss-hint');if(hint)hint.textContent=result?'Automaticky určeno':'Nutné ruční určení';
+}
+function mark(){dirty=true;syncSS();updateTotal();}
 function field(parent,obj,key,label,opts={}){
  const l=e('label',label),n=e(opts.choices?'select':opts.area?'textarea':'input');n.className='ui-control';l.dataset.field=key;
  if(opts.choices){n.add(new Option('—',''));for(const r of opts.choices){const id=String(r.code??r.id);n.add(new Option(r.name||id,id));}if(obj[key]!=null&&!Array.from(n.options).some(o=>o.value===String(obj[key])))n.add(new Option(String(obj[key]),String(obj[key])));}
@@ -48,15 +75,18 @@ function photoControls(links,change,vehicles=[]){
  return box;
 }
 function redraw(){form.replaceChildren();if(!model)return;
- const header=e('div');header.className='shift-form-header';const h=section('Skutečná směna'),g=grid();h.append(g);
- 
- field(g,model.shift,'shift_type','Skutečná směna',{choices:dict.shift_types,required:true,change:()=>{if(model.shift.shift_type!=='Š')model.shift.split_seq=null;redraw();}});
- field(g,model.shift,'depot','Vozovna',{choices:dict.depots});
- field(g,model.shift,'note','Poznámka',{area:true});header.append(h);
- const plan=section('Plánovaná směna');
- if(!model.plan)plan.append(btn('+ Přidat plán',()=>{model.plan={status:'planned'};mark();redraw();}));
- else{const pg=grid();field(pg,model.plan,'shift_type','Typ směny',{choices:dict.shift_types});field(pg,model.plan,'depot','Vozovna',{choices:dict.depots});field(pg,model.plan,'course','Kurz');field(pg,model.plan,'start_time','Od',{time:true});field(pg,model.plan,'end_time','Do',{time:true});field(pg,model.plan,'status','Stav',{choices:[{code:'planned',name:'Platný'},{code:'cancelled',name:'Zrušený'}],required:true});plan.append(pg);}
- header.append(plan);form.append(header);
+ const h=section('Základní údaje'),g=grid();g.classList.add('shift-header-fields');h.append(g);
+ const planDraft={shift_type:model.plan?.shift_type??snapshot.roster_code??''};
+ const planInput=field(g,planDraft,'shift_type','PS',{choices:dict.shift_types});planInput.parentElement.dataset.field='ps';
+ const ph=e('small',model.plan?'Uložený plán':snapshot.roster_code?'Podle turnusu':'Turnus není dostupný');planInput.parentElement.append(ph);
+ planInput.addEventListener('change',()=>{model.plan={...(model.plan??{status:'planned'}),shift_type:planInput.value||null};ph.textContent='Ruční výběr';mark();});
+ const actual=field(g,model.shift,'shift_type','SS',{choices:dict.shift_types,required:true,change:()=>{}});
+ actual.dataset.actual='1';
+ // The generic field handler marks the form before custom listeners; switch mode first.
+ actual.addEventListener('input',()=>{ssAuto=false;model.shift.shift_type=actual.value;if(actual.value!=='Š')model.shift.split_seq=null;document.querySelector('#ss-hint').textContent='Ruční výběr';dirty=true;},true);
+ const sh=e('small',ssAuto?'Automaticky určeno':'Uložená / ruční hodnota');sh.id='ss-hint';actual.parentElement.append(sh,btn('Automaticky určit',()=>{ssAuto=true;syncSS();mark();redraw();}));
+ field(g,model.shift,'depot','Vozovna',{choices:dict.depots});field(g,model.shift,'note','Poznámka',{area:true});form.append(h);
+ syncSS();
  const ps=section('Části směny');ps.classList.add('shift-form-parts');
  model.parts.forEach((p,i)=>{
  if(model.shift.shift_type==='Š'&&Number(model.shift.split_seq)===i&&i>0){const divider=e('p','Odpolední část šejdru');divider.className='shift-form-divider';ps.append(divider);}
@@ -92,8 +122,8 @@ function redraw(){form.replaceChildren();if(!model)return;
  const photos=section('Fotografie směny');photos.append(photoControls(model.photos,links=>model.photos=links));secondary.append(photos);form.append(secondary);
  const bottom=e('div');bottom.className='shift-form-bottom';const total=e('output');total.id='editor-total';const save=e('button','Uložit změny');save.type='submit';save.className='ui-control is-primary';bottom.append(total,save);form.append(bottom);updateTotal();
 }
-async function load(d){status.textContent='Načítám směnu…';const {editor:s}=await api('action=shift_editor&date='+encodeURIComponent(d));date=d;snapshot=s;model={photos:s.photos.map(p=>({photo_id:p.photo_id})),vehicle_photo_links:[],plan:s.plan?{...s.plan}:null,courses:s.courses.map(c=>({...c})),shift:{...(s.shift??{shift_type:'',completion_status:'unreviewed'})},parts:s.parts.map(p=>({...p,source_part_no:p.part_no,photos:s.part_photos.filter(t=>String(t.part_no)===String(p.part_no)).map(t=>({photo_id:t.photo_id})),tags:s.tags.filter(t=>String(t.part_no)===String(p.part_no)).map(t=>({tag_id:t.tag_id})),lines:s.lines.filter(l=>String(l.part_no)===String(p.part_no)).map(l=>({...l})),open:s.parts.length===1})),breaks:s.breaks.map(b=>({...b,open:false}))};dirty=false;title.textContent=(s.shift?'Upravit směnu':'Nová směna')+' · '+new Date(date+'T12:00:00').toLocaleDateString('cs-CZ');back.href=s.shift?detailURL(date):'smeny/';status.textContent='';redraw();}
-form.onsubmit=async ev=>{ev.preventDefault();if(!model||busy)return;const removed=snapshot.parts.some(p=>!model.parts.some(m=>String(m.source_part_no)===String(p.part_no)));if(removed&&!confirm('Uložit změny včetně odstranění částí a jejich vazeb?'))return;busy=true;const save=form.querySelector('button[type=submit]');save.disabled=true;try{const result=await api('action=save_shift_editor',{auto_evidence:true,date,revision:snapshot.revision,shift:model.shift,plan:model.plan,courses:model.courses,photos:model.photos,vehicle_photo_links:model.vehicle_photo_links,parts:model.parts,breaks:model.breaks,confirm_remove_parts:removed});dirty=false;await load(date);status.textContent='Uloženo.'+(result.audit.warnings.length?' '+result.audit.warnings.join(' · '):'');}catch(x){status.textContent=x.message;}finally{busy=false;save.disabled=false;}};
+async function load(d){status.textContent='Načítám směnu…';const {editor:s}=await api('action=shift_editor&date='+encodeURIComponent(d));date=d;snapshot=s;model={photos:s.photos.map(p=>({photo_id:p.photo_id})),vehicle_photo_links:[],plan:s.plan?{...s.plan}:null,courses:s.courses.map(c=>({...c})),shift:{...(s.shift??{shift_type:'',completion_status:'unreviewed'})},parts:s.parts.map(p=>({...p,source_part_no:p.part_no,photos:s.part_photos.filter(t=>String(t.part_no)===String(p.part_no)).map(t=>({photo_id:t.photo_id})),tags:s.tags.filter(t=>String(t.part_no)===String(p.part_no)).map(t=>({tag_id:t.tag_id})),lines:s.lines.filter(l=>String(l.part_no)===String(p.part_no)).map(l=>({...l})),open:s.parts.length===1})),breaks:s.breaks.map(b=>({...b,open:false}))};ssAuto=!s.shift;dirty=false;title.textContent=(s.shift?'Upravit směnu':'Nová směna')+' · '+new Date(date+'T12:00:00').toLocaleDateString('cs-CZ');back.href=s.shift?detailURL(date):'smeny/';status.textContent='';redraw();}
+form.onsubmit=async ev=>{ev.preventDefault();if(!model||busy)return;const removed=snapshot.parts.some(p=>!model.parts.some(m=>String(m.source_part_no)===String(p.part_no)));if(removed&&!confirm('Uložit změny včetně odstranění částí a jejich vazeb?'))return;busy=true;const save=form.querySelector('button[type=submit]');save.disabled=true;try{if(!model.plan&&snapshot.roster_code)model.plan={shift_type:snapshot.roster_code,status:'planned',source:'roster'};const result=await api('action=save_shift_editor',{auto_evidence:true,date,revision:snapshot.revision,shift:model.shift,plan:model.plan,courses:model.courses,photos:model.photos,vehicle_photo_links:model.vehicle_photo_links,parts:model.parts,breaks:model.breaks,confirm_remove_parts:removed});dirty=false;await load(date);status.textContent='Uloženo.'+(result.audit.warnings.length?' '+result.audit.warnings.join(' · '):'');}catch(x){status.textContent=x.message;}finally{busy=false;save.disabled=false;}};
 window.addEventListener('beforeunload',ev=>{if(dirty){ev.preventDefault();ev.returnValue='';}});
 async function boot(){try{await Promise.all(['shift_types','depots','vehicle_types','lines','tags','vehicles'].map(async k=>dict[k]=(await api('action=records&entity='+k)).rows));await window.TramStatsShiftPhotos.refresh().catch(()=>{});if(path){await load(iso(path[1]));return;}title.textContent='Nová směna';const pick=e('input');pick.type='date';pick.className='ui-control';pick.setAttribute('aria-label','Datum směny');const now=new Date();pick.value=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');const bar=actions();bar.append(pick,btn('Načíst datum',async()=>{if(!pick.value)return;try{await load(pick.value);}catch(x){status.textContent=x.message;}}));form.append(bar);}catch(x){status.textContent=x.message;}}boot();
 })();

@@ -14,6 +14,8 @@ function editor_snapshot(PDO $db,string $date,bool $lock=false): array {
         $q->execute([$date]);$rows=$q->fetchAll(PDO::FETCH_ASSOC);
         $out[$key]=in_array($key,['shift','plan'],true)?($rows[0]??null):$rows;
     }
+    $q=$db->prepare('SELECT d.roster_code FROM rosters r JOIN roster_days d ON d.roster_id=r.id AND d.day_no=MOD(MOD(DATEDIFF(?,r.anchor_date),r.cycle_length)+r.cycle_length,r.cycle_length)+1 WHERE r.valid_from<=? AND (r.valid_to IS NULL OR r.valid_to>=?) ORDER BY r.valid_from DESC LIMIT 1');
+    $q->execute([$date,$date,$date]);$out['roster_code']=$q->fetchColumn()?:null;
     $out['revision']=hash('sha256',json_encode($out,JSON_THROW_ON_ERROR));
     return $out;
 }
@@ -60,7 +62,7 @@ function editor_save(PDO $db,array $user,array $body): void {
             if($old['plan']){
                 $q=$db->prepare('UPDATE planned_shifts SET shift_type=?,depot=?,course=?,start_time=?,end_time=?,status=? WHERE date=?');
                 $q->execute([...array_values($plan),$date]);
-            }else editor_insert($db,'planned_shifts',['date'=>$date,...$plan,'source'=>'manual']);
+            }else editor_insert($db,'planned_shifts',['date'=>$date,...$plan,'source'=>($body['plan']['source']??'')==='roster'?'roster':'manual']);
         }
         if(array_key_exists('courses',$body)){
             $courses=editor_list($body['courses']);
