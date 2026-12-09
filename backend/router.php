@@ -24,6 +24,15 @@ if(!$isPublicStyle){
     try {$user=session_user(tramstats_db());}catch(Throwable $e){error_log($e->getMessage());http_response_code(503);exit;}
     if(!$user){if($isAsset){http_response_code(401);exit;}header('Location: /tramstats/login/');return;}
 }
+if(preg_match('~^media/photos/([a-f0-9]{32})/(original\.(jpg|png|webp)|web\.jpg|thumb\.jpg)$~D',$relative,$m)){
+    require_once __DIR__.'/photo-upload.php';
+    $file=photo_file($m[1],$m[2]);
+    if(!is_file($file)){http_response_code(404);exit;}
+    $types=['jpg'=>'image/jpeg','png'=>'image/png','webp'=>'image/webp'];
+    header('Content-Type: '.$types[pathinfo($file,PATHINFO_EXTENSION)]);
+    header('Cache-Control: private, no-store');header('X-Content-Type-Options: nosniff');
+    readfile($file);return;
+}
 if(preg_match('~^smena/(nova|[0-9]{8}/upravit)/?$~D',$relative)){
     if($user['role']!=='admin'){http_response_code(403);exit;}
     header('Content-Type: text/html; charset=utf-8');header('Cache-Control: no-store');

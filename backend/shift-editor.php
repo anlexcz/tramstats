@@ -75,7 +75,7 @@ function editor_save(PDO $db,array $user,array $body): void {
             $v=editor_fields($p,['course','order_no','vehicle_type','front_vehicle','rear_vehicle','start_time','end_time','start_day_offset','km','note'],['start_time','end_time','start_day_offset']);
             $rows=editor_list($p['lines']??null);$lines=[];
             foreach($rows as $j=>$l)$lines[]=['seq'=>$j+1,...editor_fields($l,['line','km'],['line'])];
-            $normalized[]=['source'=>$source,'part'=>['shift_date'=>$date,'part_no'=>$i+1,...$v],'lines'=>$lines,'tags'=>array_key_exists('tags',$p)?editor_list($p['tags']):null];
+            $normalized[]=['source'=>$source,'part'=>['shift_date'=>$date,'part_no'=>$i+1,...$v],'lines'=>$lines,'tags'=>array_key_exists('tags',$p)?editor_list($p['tags']):null,'photos'=>array_key_exists('photos',$p)?editor_list($p['photos']):null];
         }
         $removed=array_diff_key($existing,$used);
         if($removed&&($body['confirm_remove_parts']??false)!==true)throw new InvalidArgumentException('Confirm removal of existing parts');
@@ -94,11 +94,25 @@ function editor_save(PDO $db,array $user,array $body): void {
             }elseif($entry['source']!==null){
                 foreach($old['tags'] as $t)if((int)$t['part_no']===$entry['source'])editor_insert($db,'shift_part_tags',[...$key,'tag_id'=>$t['tag_id']]);
             }
-            if($entry['source']===null)continue;
-            foreach($old['part_photos'] as $t)if((int)$t['part_no']===$entry['source'])editor_insert($db,'shift_part_photos',[...$key,'photo_id'=>$t['photo_id']]);
+            if($entry['photos']!==null){
+                foreach($entry['photos'] as $t)editor_insert($db,'shift_part_photos',[...$key,'photo_id'=>record_value('photo_id',$t['photo_id']??null,true)]);
+            }elseif($entry['source']!==null){
+                foreach($old['part_photos'] as $t)if((int)$t['part_no']===$entry['source'])editor_insert($db,'shift_part_photos',[...$key,'photo_id'=>$t['photo_id']]);
+            }
         }
         $q=$db->prepare('DELETE FROM breaks WHERE shift_date=?');$q->execute([$date]);
         foreach($breaks as $i=>$b)editor_insert($db,'breaks',['shift_date'=>$date,'break_no'=>$i+1,...editor_fields($b,['start_time','end_time','start_day_offset','from_place','to_place','note'],['start_time','end_time','start_day_offset'])]);
+        if(array_key_exists('photos',$body)){
+            $photos=editor_list($body['photos']);
+            $q=$db->prepare('DELETE FROM shift_photos WHERE shift_date=?');$q->execute([$date]);
+            foreach($photos as $i=>$p)editor_insert($db,'shift_photos',['shift_date'=>$date,'photo_id'=>record_value('photo_id',$p['photo_id']??null,true),'sort_order'=>$i]);
+        }
+        if(array_key_exists('vehicle_photo_links',$body)){
+            foreach(editor_list($body['vehicle_photo_links']) as $v){
+                $vehicle=record_value('vehicle_id',$v['vehicle_id']??null,true);$photo=record_value('photo_id',$v['photo_id']??null,true);
+                $q=$db->prepare('INSERT INTO vehicle_photos(vehicle_id,photo_id) VALUES(?,?) ON DUPLICATE KEY UPDATE photo_id=VALUES(photo_id)');$q->execute([$vehicle,$photo]);
+            }
+        }
         $audit=shift_audit($db,$date);
         if($h['completion_status']==='complete'&&$audit['warnings']&&!trim((string)$h['closure_reason']))throw new InvalidArgumentException('Směna má upozornění; doplňte důvod uzavření.');
         $after=editor_snapshot($db,$date);

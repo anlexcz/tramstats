@@ -3,8 +3,14 @@ declare(strict_types=1);
 require_once __DIR__.'/records.php';
 require_once __DIR__.'/shift-audit.php';
 require_once __DIR__.'/shift-editor.php';
+require_once __DIR__.'/photo-upload.php';
 function admin_action(PDO $db,array $user,string $action): void {
     if($user['role']!=='admin')respond(403,['ok'=>false,'error'=>'Admin required']);
+    if($action==='photo_library'){
+        if(($_SERVER['REQUEST_METHOD']??'')!=='GET')respond(405,['ok'=>false,'error'=>'GET required']);
+        $q=$db->query("SELECT p.id,p.taken_at,p.description,COALESCE(t.file,w.file) AS thumb FROM photos p LEFT JOIN photo_variants t ON t.photo_id=p.id AND t.variant='thumb' LEFT JOIN photo_variants w ON w.photo_id=p.id AND w.variant='web' ORDER BY p.taken_at DESC,p.id");
+        respond(200,['ok'=>true,'photos'=>$q->fetchAll()]);
+    }
     if($action==='shift_editor'){
         if(($_SERVER['REQUEST_METHOD']??'')!=='GET')respond(405,['ok'=>false,'error'=>'GET required']);
         try{$date=record_value('date',$_GET['date']??null,true);}catch(InvalidArgumentException $e){respond(400,['ok'=>false,'error'=>$e->getMessage()]);}
@@ -30,6 +36,7 @@ function admin_action(PDO $db,array $user,string $action): void {
     }
     require_same_origin();
     if(($_SERVER['REQUEST_METHOD']??'')!=='POST')respond(405,['ok'=>false,'error'=>'POST required']);
+    if($action==='upload_photo')upload_photo($db,$user);
     $body=json_decode(file_get_contents('php://input'),true);
     if(!is_array($body))respond(400,['ok'=>false,'error'=>'Invalid JSON']);
     if($action==='save_shift_editor')editor_save($db,$user,$body);

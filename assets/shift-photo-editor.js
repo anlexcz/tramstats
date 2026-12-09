@@ -1,0 +1,23 @@
+(()=>{'use strict';
+const e=(tag,t)=>{const n=document.createElement(tag);if(t!=null)n.textContent=t;return n;};
+const button=(t,fn)=>{const b=e('button',t);b.type='button';b.className='ui-control';b.onclick=fn;return b;};
+let library=[];
+async function refresh(){const r=await fetch('api/?action=photo_library',{cache:'no-store'});const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error??'Knihovna není dostupná');library=d.photos;return library;}
+function thumb(p){const img=e('img');img.alt=p.description||'Fotografie';img.loading='lazy';if(p.thumb&&/^(https:\/\/|\/tramstats\/|assets\/)/.test(p.thumb))img.src=p.thumb;return img;}
+async function variant(bitmap,max){const scale=Math.min(1,max/Math.max(bitmap.width,bitmap.height));const c=e('canvas');c.width=Math.max(1,Math.round(bitmap.width*scale));c.height=Math.max(1,Math.round(bitmap.height*scale));const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(bitmap,0,0,c.width,c.height);return new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(Error('Nelze vytvořit náhled')),'image/jpeg',0.85));}
+async function upload(file,taken,desc){if(file.size>25*1024*1024)throw Error('Soubor je větší než 25 MB');const bmp=await createImageBitmap(file,{imageOrientation:'from-image'});try{const data=new FormData();data.append('original',file);data.append('web',await variant(bmp,1800),'web.jpg');data.append('thumb',await variant(bmp,400),'thumb.jpg');data.append('taken_at',taken);data.append('description',desc);const r=await fetch('api/?action=upload_photo',{method:'POST',body:data});const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error??'Nahrání selhalo');library.unshift(d.photo);return d.photo;}finally{bmp.close();}}
+function picker(date,links,changed,vehicles,onVehicles){
+ const dialog=e('dialog');dialog.className='shift-photo-picker';const heading=e('h2','Fotografie');const status=e('p');status.setAttribute('role','status');const list=e('div');list.className='shift-photo-grid';const filter=e('input');filter.type='search';filter.placeholder='Hledat datum nebo popis';filter.className='ui-control';const all=e('input');all.type='checkbox';const allLabel=e('label',' Všechna data');allLabel.prepend(all);
+ const files=e('input');files.type='file';files.accept='image/jpeg,image/png,image/webp';files.multiple=true;files.className='ui-control';
+ const taken=e('input');taken.type='datetime-local';taken.className='ui-control';const desc=e('input');desc.placeholder='Popis fotografie';desc.className='ui-control';
+ const selected=new Set(links.map(p=>String(p.photo_id)));
+ function draw(){list.replaceChildren();const q=filter.value.toLowerCase();const found=library.filter(p=>(all.checked||selected.has(String(p.id))||String(p.taken_at??'').startsWith(date)||!p.taken_at)&&[p.id,p.taken_at,p.description].join(' ').toLowerCase().includes(q));for(const p of found.slice(0,300)){const b=button('',()=>{const id=String(p.id);if(selected.has(id))selected.delete(id);else selected.add(id);draw();});b.setAttribute('aria-pressed',String(selected.has(String(p.id))));b.append(thumb(p),e('span',p.taken_at||p.description||p.id));list.append(b);}}
+ const uploadBtn=button('Nahrát vybrané',async()=>{if(!files.files.length)return;uploadBtn.disabled=true;let done=0;const errors=[];for(const f of files.files){try{const p=await upload(f,taken.value,desc.value);selected.add(String(p.id));done++;}catch(x){errors.push(f.name+': '+x.message);}}status.textContent='Nahráno '+done+'. '+errors.join(' · ');files.value='';draw();uploadBtn.disabled=false;});
+ const vcheck=e('input');vcheck.type='checkbox';const vl=e('label',' Připojit vybrané fotografie také k vozům '+vehicles.join(' + '));vl.prepend(vcheck);vl.hidden=!vehicles.length;
+ const apply=button('Použít výběr',()=>{if(uploadBtn.disabled)return;changed([...selected].map(photo_id=>({photo_id})));if(vcheck.checked)onVehicles([...selected],vehicles);dialog.close();});
+ const close=button('Zavřít',()=>{if(!uploadBtn.disabled)dialog.close();});
+ const uploadBox=e('div');uploadBox.className='shift-form-actions';uploadBox.append(files,taken,desc,uploadBtn);
+ dialog.append(heading,e('p','Datum pořízení: prázdné pole použije EXIF, pokud je dostupný. Nahrané soubory zůstanou v knihovně i bez přiřazení.'),uploadBox,status,filter,allLabel,list,vl,apply,close);document.body.append(dialog);dialog.addEventListener('cancel',ev=>{if(uploadBtn.disabled)ev.preventDefault();});dialog.addEventListener('close',()=>dialog.remove());filter.oninput=all.onchange=draw;dialog.showModal();refresh().then(draw).catch(x=>status.textContent=x.message);
+}
+window.TramStatsShiftPhotos={picker,refresh,thumb,lookup:id=>library.find(p=>String(p.id)===String(id))};
+})();
