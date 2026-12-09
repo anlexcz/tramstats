@@ -6,6 +6,13 @@ require_once __DIR__.'/shift-editor.php';
 require_once __DIR__.'/photo-upload.php';
 function admin_action(PDO $db,array $user,string $action): void {
     if($user['role']!=='admin')respond(403,['ok'=>false,'error'=>'Admin required']);
+    if($action==='km_audit'){
+        if(($_SERVER['REQUEST_METHOD']??'')!=='GET')respond(405,['ok'=>false,'error'=>'GET required']);
+        $sql="SELECT p.shift_date,p.part_no,p.order_no,p.course,p.km AS total_km,GROUP_CONCAT(l.line ORDER BY l.seq SEPARATOR '+') AS lines,GROUP_CONCAT(IF(l.km IS NULL,l.line,NULL) ORDER BY l.seq SEPARATOR '+') AS missing_lines,COUNT(CASE WHEN l.km IS NULL THEN 1 END) AS missing_count,COALESCE(SUM(l.km),0) AS known_km FROM shift_parts p JOIN shift_part_lines l ON l.shift_date=p.shift_date AND l.part_no=p.part_no GROUP BY p.shift_date,p.part_no,p.order_no,p.course,p.km HAVING missing_count>0 ORDER BY p.shift_date DESC,p.part_no";
+        $rows=$db->query($sql)->fetchAll();
+        $unknown=$db->query("SELECT shift_date,part_no,order_no FROM shift_parts WHERE km IS NULL ORDER BY shift_date DESC,part_no")->fetchAll();
+        respond(200,['ok'=>true,'rows'=>$rows,'unknown_totals'=>$unknown]);
+    }
     if($action==='photo_library'){
         if(($_SERVER['REQUEST_METHOD']??'')!=='GET')respond(405,['ok'=>false,'error'=>'GET required']);
         $q=$db->query("SELECT p.id,p.taken_at,p.description,COALESCE(t.file,w.file) AS thumb FROM photos p LEFT JOIN photo_variants t ON t.photo_id=p.id AND t.variant='thumb' LEFT JOIN photo_variants w ON w.photo_id=p.id AND w.variant='web' ORDER BY p.taken_at DESC,p.id");

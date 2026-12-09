@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/shift-km.php';
 // Whole-shift editor. Existing part numbers are source identities for this save.
 function editor_snapshot(PDO $db,string $date,bool $lock=false): array {
     $spec=['shift'=>['shifts','date','date'],'plan'=>['planned_shifts','date','date'],
@@ -94,6 +95,13 @@ function editor_save(PDO $db,array $user,array $body): void {
             }
             $rows=editor_list($p['lines']??null);$lines=[];
             foreach($rows as $j=>$l)$lines[]=['seq'=>$j+1,...editor_fields($l,['line','km'],['line'])];
+            if(array_key_exists('km_expression',$p)){
+                if(!is_string($p['km_expression']))throw new InvalidArgumentException('Neplatné kilometry.');
+                $parsed=editor_km_parse($p['km_expression'],count($lines));
+                $v['km']=$parsed['km'];
+                foreach($lines as $j=>&$line)$line['km']=$parsed['lines'][$j];
+                unset($line);
+            }
             $normalized[]=['source'=>$source,'part'=>['shift_date'=>$date,'part_no'=>$i+1,...$v],'lines'=>$lines,'tags'=>array_key_exists('tags',$p)?editor_list($p['tags']):null,'photos'=>array_key_exists('photos',$p)?editor_list($p['photos']):null];
         }
         $removed=array_diff_key($existing,$used);

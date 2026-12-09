@@ -1,0 +1,13 @@
+(()=>{'use strict';
+const host=document.querySelector('#km-audit-content'),count=document.querySelector('#km-count');if(!host)return;
+const e=(tag,t)=>{const n=document.createElement(tag);if(t!=null)n.textContent=t;return n;};
+let rows=[],unknown=[];
+const year=e('select');year.className='ui-control';year.setAttribute('aria-label','Rok');const search=e('input');search.type='search';search.placeholder='Datum nebo linka';search.className='ui-control';const reload=e('button','Obnovit');reload.className='ui-control';const info=e('p');info.setAttribute('role','status');const list=e('div');list.className='ts-record-list';const controls=e('div');controls.className='ts-controls';controls.append(year,search,reload);host.append(controls,info,list);
+const match=r=>(!year.value||r.shift_date.startsWith(year.value))&&[r.shift_date,r.lines,r.missing_lines,r.order_no].join(' ').toLowerCase().includes(search.value.toLowerCase());
+function draw(){list.replaceChildren();const found=rows.filter(match),legacy=unknown.filter(match);info.textContent=found.length+' částí s neznámým rozpadem · '+found.reduce((s,r)=>s+Number(r.missing_count),0)+' řádků NULL · '+legacy.length+' historických částí bez celkových km';
+ for(const r of found){const a=e('a',r.shift_date+' · část '+r.part_no+' · '+r.lines+(r.order_no?'/'+r.order_no:'')+' · chybí '+r.missing_lines+' · '+(r.total_km==null?'celkem neznámé':r.total_km+' km celkem')+' · '+(r.total_km==null?'':(Number(r.total_km)-Number(r.known_km)).toFixed(3)+' km nepřiřazeno'));a.className='ui-control';a.href='smena/'+r.shift_date.replaceAll('-','')+'/upravit/';list.append(a);}
+ if(legacy.length){list.append(e('p','Historické části s NULL v celkových km'));for(const r of legacy){const a=e('a',r.shift_date+' · část '+r.part_no);a.className='ui-control';a.href='smena/'+r.shift_date.replaceAll('-','')+'/upravit/';list.append(a);}}
+}
+async function load(){reload.disabled=true;try{const r=await fetch('api/?action=km_audit',{cache:'no-store'}),d=await r.json();if(!r.ok||!d.ok)throw Error(d.error??'Kontrola selhala');rows=d.rows;unknown=d.unknown_totals;count.textContent='('+rows.length+' částí)';const old=year.value;year.replaceChildren(new Option('Všechny roky',''));for(const y of [...new Set([...rows,...unknown].map(r=>r.shift_date.slice(0,4)))].sort().reverse())year.add(new Option(y,y));year.value=old;draw();}catch(x){info.textContent=x.message;}finally{reload.disabled=false;}}
+year.onchange=search.oninput=draw;reload.onclick=load;load();
+})();

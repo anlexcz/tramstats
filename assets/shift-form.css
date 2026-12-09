@@ -50,3 +50,7 @@ details[open] .shift-summary-number:before{content:'▾'}
 @media(width >= 768px){.shift-form-section .shift-part-fields{grid-template-columns: minmax(85px,1.1fr) minmax(65px,.65fr) minmax(65px,.65fr) minmax(140px,1.6fr) minmax(65px,.7fr) minmax(75px,.8fr) minmax(75px,.8fr) minmax(85px,.9fr)}.shift-form-section .shift-part-fields [data-field="vehicle_type"]{grid-column:auto}}
 .shift-part-fields output{display:flex;align-items:center;min-height:32px;color:var(--text-secondary)}
 .shift-form-line{grid-template-columns:minmax(45px,auto) minmax(70px,100px)}
+
+.shift-km-hint{margin:var(--space-1) 0;color:var(--text-secondary);font-size:var(--font-meta)}
+.shift-part-extra{grid-template-columns:minmax(0,1fr)}
+@media(width >= 768px){.shift-form-section .shift-part-fields{grid-template-columns:minmax(80px,1fr) minmax(60px,.6fr) minmax(60px,.6fr) minmax(125px,1.3fr) minmax(65px,.65fr) minmax(70px,.7fr) minmax(70px,.7fr) minmax(140px,1.5fr)}}
