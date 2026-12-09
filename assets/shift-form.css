@@ -102,3 +102,12 @@ details[open] .shift-summary-number:before{content:'▾'}
 .shift-tags-popover label:hover{background:#ffffff0b}
 .shift-tags-popover label input{margin:0}
 .shift-tags-anchor .shift-icon-button[aria-expanded=true]{border-color:currentColor}
+
+/* Keep the note and its tools on a single row; selected tags can wrap below. */
+.shift-form-parts .shift-part-fields .shift-note-row{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:var(--space-2);align-items:end;min-width:0}
+.shift-note-row>label{min-width:0}
+.shift-note-row>label textarea{width:100%;box-sizing:border-box}
+.shift-note-row .shift-part-toolbar{margin:0;flex-wrap:nowrap;align-self:end;min-height:32px}
+.shift-note-row>.shift-selected-tags{grid-column:1/-1}
+.shift-note-row>.shift-selected-tags:not(:empty){margin-top:var(--space-1)}
+@media(width < 768px){.shift-note-row .shift-part-toolbar{min-height:36px;gap:2px}}
