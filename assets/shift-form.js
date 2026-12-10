@@ -200,12 +200,11 @@ function showDateCalendar(){
  const nav=e('div');nav.className='shift-date-nav';const prev=btn('‹',()=>move(-1)),next=btn('›',()=>move(1));prev.setAttribute('aria-label','Předchozí měsíc');next.setAttribute('aria-label','Další měsíc');
  const jump=e('input');jump.type='month';jump.className='ui-control';jump.min='1000-01';jump.max='9998-12';jump.setAttribute('aria-label','Vybrat měsíc a rok');nav.append(prev,jump,next);
  const grid=e('div');grid.className='ts-calendar shift-date-grid';const legend=e('div');legend.className='shift-date-legend';
- for(const [kind,label] of [['actual','Evidováno'],['planned','Plánovaná směna'],['rest','Turnusové volno']]){const item=e('span');item.className='shift-date-key';const dot=e('i');dot.className='shift-date-dot '+kind;dot.setAttribute('aria-hidden','true');item.append(dot,e('span',label));legend.append(item);}
- const footer=e('div');footer.className='shift-date-footer';const info=e('span');info.setAttribute('role','status');const todayBtn=btn('Dnes',()=>{month=new Date(now.getFullYear(),now.getMonth(),1);render();});footer.append(todayBtn,info);host.append(nav,grid,legend,footer);
+ for(const [kind,label] of [['actual','Evidováno'],['planned','Plánováno']]){const item=e('span');item.className='shift-date-key';const dot=e('i');dot.className='shift-date-dot '+kind;dot.setAttribute('aria-hidden','true');item.append(dot,e('span',label));legend.append(item);}
+ const footer=e('div');footer.className='shift-date-footer';const info=e('span');info.setAttribute('role','status');const todayBtn=btn('Dnes',()=>{month=new Date(now.getFullYear(),now.getMonth(),1);render();});footer.append(legend,todayBtn);host.append(nav,grid,footer,info);info.className='shift-date-status';
  function move(n){const candidate=new Date(month.getFullYear(),month.getMonth()+n,1);if(candidate.getFullYear()<1000||candidate.getFullYear()>9998)return;month=candidate;render();}
  jump.onchange=()=>{if(!jump.value||!jump.validity.valid)return;const [y,m]=jump.value.split('-').map(Number);month=new Date(y,m-1,1);render();};
  const typeName=code=>dict.shift_types.find(t=>t.code===code)?.name||code||'';
- const restCode=code=>code==='V'||/^volno$/i.test(typeName(code));
  async function choose(key){
   if(opening)return;opening=true;host.inert=true;try{await load(key);const target='smena/'+key.replaceAll('-','')+'/upravit/';history.replaceState(null,'',new URL(target,document.baseURI));}catch(x){reportError(x.message);host.inert=false;opening=false;}
  }
@@ -218,15 +217,15 @@ function showDateCalendar(){
    const key=calendarISO(new Date(y,m,n)),row=map.get(key),cell=btn(String(n),()=>choose(key));cell.className='ts-day shift-date-cell';
    if(i%7>=5)cell.classList.add('ts-weekend');if(key===today){cell.classList.add('ts-today');cell.setAttribute('aria-current','date');}
    const planned=row?.plan_status==='planned'&&row.planned&&!isNonwork(row.planned);
-   const kind=row?.actual?'actual':planned?'planned':restCode(row?.roster)?'rest':null;
-   if(kind){cell.classList.add('is-'+kind);if(kind!=='rest'){const dot=e('i');dot.className='shift-date-dot '+kind;dot.setAttribute('aria-hidden','true');cell.append(dot);}}
+   const kind=row?.actual?'actual':planned?'planned':null;
+   if(kind){cell.classList.add('is-'+kind);const dot=e('i');dot.className='shift-date-dot '+kind;dot.setAttribute('aria-hidden','true');cell.append(dot);}
    const description=row?.actual?'Evidováno: '+typeName(row.actual):planned?'Plán: '+typeName(row.planned):row?.plan_status==='cancelled'?'Plán zrušen':row?.roster?'Turnus: '+typeName(row.roster):'';
    cell.title=new Date(y,m,n).toLocaleDateString('cs-CZ',{dateStyle:'full'})+(description?' · '+description:'');cell.setAttribute('aria-label',cell.title);grid.append(cell);
   }
  }
  async function render(){
-  const token=++request;const key=calendarISO(month).slice(0,7);jump.value=key;prev.disabled=key==='1000-01';next.disabled=key==='9998-12';draw([]);info.textContent='Načítám přehled…';
-  try{const data=await api('action=shift_calendar&month='+encodeURIComponent(key));if(token!==request||!host.isConnected)return;draw(data.days);info.textContent='';}catch(x){if(token!==request||!host.isConnected)return;info.textContent='Stav dnů se nepodařilo načíst.';reportError(x.message);}
+  const token=++request;const key=calendarISO(month).slice(0,7);jump.value=key;prev.disabled=key==='1000-01';next.disabled=key==='9998-12';draw([]);grid.setAttribute('aria-busy','true');info.textContent='';
+  try{const data=await api('action=shift_calendar&month='+encodeURIComponent(key));if(token!==request||!host.isConnected)return;draw(data.days);grid.removeAttribute('aria-busy');info.textContent='';}catch(x){if(token!==request||!host.isConnected)return;grid.removeAttribute('aria-busy');info.textContent='Stav dnů se nepodařilo načíst.';reportError(x.message);}
  }
  render();
 }

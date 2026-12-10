@@ -220,22 +220,31 @@ details[open] .shift-summary-number:before{content:'▾'}
 }
 @media(prefers-reduced-motion:reduce){.shift-editor-toast.is-entering,.shift-editor-toast.is-leaving{animation:none}.shift-toast-progress span{animation-timing-function:steps(5,end)}}
 
-/* Compact date picker for creating or editing a shift. */
-.shift-date-calendar{width:min(100%,390px);min-width:0;display:grid;gap:var(--space-3)}
-.shift-date-nav{display:grid;grid-template-columns:36px minmax(0,1fr) 36px;gap:var(--space-2);align-items:stretch}
-.shift-date-nav button{font-size:1.4rem;line-height:1;padding:0}
-.shift-date-nav input{width:100%;min-width:0;text-align:center}
-.shift-date-grid{grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;background:transparent;border:0}
-.shift-date-grid>strong{background:transparent;padding:var(--space-1);font-weight:500}
-.shift-date-grid .shift-date-cell{position:relative;display:grid;place-items:center;min-height:0;aspect-ratio:1/1;padding:4px 4px 9px;border:1px solid transparent;color:var(--ink);font:500 var(--font-control)/1 var(--font-ui);cursor:pointer}
+/* Compact, centered date picker, using the shared calendar and control tokens. */
+.shift-date-calendar{width:min(100%,520px);justify-self:center;min-width:0;display:grid;gap:var(--space-3);padding:var(--space-4);border:var(--edge);background:var(--surface)}
+.shift-date-nav{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;gap:var(--space-2);align-items:stretch}
+.shift-date-nav button{font-size:1.5rem;line-height:1;padding:0}
+.shift-date-nav input{width:100%;min-width:0;text-align:center;font-weight:600}
+.shift-date-grid{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;background:transparent;border:0}
+.shift-date-grid>strong{background:transparent;padding:var(--space-2) 0;font-weight:500}
+.shift-date-grid .shift-date-cell{position:relative;display:grid;place-items:center;min-height:0;aspect-ratio:1.18/1;padding:4px 4px 9px;border:var(--edge);background:var(--control-bg);color:var(--ink);font:500 var(--font-control)/1 var(--font-ui);cursor:pointer}
+.shift-date-grid .shift-date-cell.ts-weekend{background:var(--surface-heading)}
 .shift-date-grid .shift-date-cell:hover,.shift-date-grid .shift-date-cell:focus-visible{background:var(--surface-hover);border-color:var(--interactive-active)}
-.shift-date-grid .shift-date-cell.is-rest{color:var(--muted)}
-.shift-date-grid .shift-date-empty{aspect-ratio:1/1}
-.shift-date-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--muted);flex:none}
+.shift-date-grid .shift-date-cell.ts-today{border-color:var(--interactive-active);box-shadow:none}
+.shift-date-grid .shift-date-empty{aspect-ratio:1.18/1}
+.shift-date-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--muted);flex:none}
 .shift-date-dot.actual{background:var(--semantic-positive)}
 .shift-date-dot.planned{background:var(--semantic-warning)}
-.shift-date-cell .shift-date-dot{position:absolute;bottom:5px;left:calc(50% - 3px)}
-.shift-date-legend{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-3);color:var(--text-secondary);font-size:var(--font-meta)}
-.shift-date-key{display:inline-flex;align-items:center;gap:5px}
-.shift-date-footer{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);font-size:var(--font-meta);color:var(--muted)}
-@media(max-width:599px){.shift-date-calendar{width:100%;max-width:390px}.shift-date-nav{grid-template-columns:44px minmax(0,1fr) 44px}}
+.shift-date-cell .shift-date-dot{position:absolute;bottom:7px;left:calc(50% - 3.5px)}
+.shift-date-legend{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-4);color:var(--text-secondary);font-size:var(--font-meta)}
+.shift-date-key{display:inline-flex;align-items:center;gap:6px}
+.shift-date-footer{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);border-top:var(--edge);padding-top:var(--space-3)}
+.shift-date-status{font-size:var(--font-meta);color:var(--muted)}
+.shift-date-status:empty{display:none}
+@media(max-width:599px){
+.shift-date-calendar{width:100%;max-width:520px;padding:0;border:0;background:transparent}
+.shift-date-nav{grid-template-columns:44px minmax(0,1fr) 44px}
+.shift-date-grid{gap:3px}
+.shift-date-grid .shift-date-cell,.shift-date-grid .shift-date-empty{aspect-ratio:1/1}
+.shift-date-cell .shift-date-dot{bottom:5px}
+}
