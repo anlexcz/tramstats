@@ -91,8 +91,9 @@ function syncSS(){
  const control=document.querySelector('#ss-auto');if(control){control.setAttribute('aria-pressed',String(ssAuto));control.title=result?'Automatické určování SS je aktivní':'SS nelze automaticky určit – vyberte ručně';}
 }
 function mark(){dirty=true;updateDirty();updateTotal();}
+let refreshCourses=null,refreshBreaks=null;
 function updateDirty(){const node=document.querySelector('#editor-dirty');if(node)node.hidden=!dirty;}
-function classifyAndLayout(){if(ssAuto)syncSS();queueMicrotask(refreshPartLayout);}
+function classifyAndLayout(){if(ssAuto)syncSS();queueMicrotask(()=>{refreshPartLayout();refreshBreaks?.();});}
 function splitIndex(){const n=Number(model.shift.split_seq);return model.shift.shift_type==='Š'&&Number.isInteger(n)&&n>0&&n<model.parts.length?n:null;}
 let partLayout=null;
 function refreshPartLayout(){if(partLayout)partLayout();}
@@ -123,6 +124,7 @@ function parseKm(raw,count){
  const split=count===0?[]:count===1?[total]:total===0?Array(count).fill(0):values.length===count?values:Array(count).fill(null);
  return {total:(total/1000).toFixed(3),split:split.map(v=>v==null?null:(v/1000).toFixed(3))};
 }
+function mergedCourses(parts,courses){const out=new Map();for(const c of courses){const code=String(c.course??'').trim();if(code)out.set(code,{course:code,is_snack:Number(c.is_snack)===1?'1':'0'});}for(const p of parts){const code=String(p.course??'').trim();if(code&&!out.has(code))out.set(code,{course:code,is_snack:'0'});}return [...out.values()];}
 function durationText(seconds){const m=Math.floor(seconds/60);return Math.floor(m/60)+':'+String(m%60).padStart(2,'0');}
 function intervalRanges(rows){let day=0,prev=null;const out=[];for(const r of rows){const sec=t=>{const m=String(t??'').match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);return m&&+m[1]<24&&+m[2]<60&&+(m[3]||0)<60?+m[1]*3600+ +m[2]*60+ +(m[3]||0):null;};const s=sec(r.start_time),z=sec(r.end_time);if(s===null||z===null)return null;if(prev!==null&&s<prev)day++;prev=s;out.push([s+day*86400,z+day*86400+(z<s?86400:0)]);}return out;}
 function updateTotal(){const n=document.querySelector('#editor-total');if(!n||!model)return;let sum=0,known=0;for(const p of model.parts){const v=String(p.km??'').trim().replace(',','.');if(/^\d+(?:\.\d{1,3})?$/.test(v)){sum+=Math.round(Number(v)*1000);known++;}}
@@ -136,7 +138,7 @@ function photoControls(links,change,vehicles=[]){
  return box;
 }
 window.addEventListener('resize',()=>{document.querySelectorAll('.shift-tags-popover:popover-open,.shift-mobile-actions-popover:popover-open').forEach(p=>p.hidePopover());});window.addEventListener('scroll',ev=>{if(ev.target instanceof Element&&ev.target.closest('.shift-tags-popover'))return;document.querySelectorAll('.shift-tags-popover:popover-open,.shift-mobile-actions-popover:popover-open').forEach(p=>p.hidePopover());},true);
-function redraw(){partLayout=null;form.replaceChildren();if(!model)return; if(ssAuto)syncSS();
+function redraw(){partLayout=null;refreshCourses=null;refreshBreaks=null;form.replaceChildren();if(!model)return; if(ssAuto)syncSS();
  const h=section('Základní údaje'),g=grid();h.classList.add('shift-basic-section');h.querySelector('h2').classList.add('shift-visually-hidden');g.classList.add('shift-header-fields');h.append(g);
  const planDraft={shift_type:model.plan?.shift_type??snapshot.roster_code??''};
  const planChoices=[...dict.shift_types.filter(t=>t.code!=='MD'),{code:'MD',name:'Manipulační den'}];
@@ -161,7 +163,7 @@ function redraw(){partLayout=null;form.replaceChildren();if(!model)return; if(ss
  const updateLines=()=>{p.line_draft=lineInput.value;const raw=lineInput.value.trim();const codes=raw?raw.split('+').map(x=>x.trim()):[];const invalid=codes.some(c=>!dict.lines.some(l=>String(l.code)===c))||new Set(codes).size!==codes.length;lineInput.setCustomValidity(invalid?'Neplatný kód linky.':'');if(invalid)return;if(codes.join('+')!==p.lines.map(l=>l.line).join('+')){if(!Object.hasOwn(p,'km_expression'))p.km_expression=kmExpression(p);p.lines=codes.map(line=>({line,km:null}));}updateKm();refresh();mark();};
  lineInput.addEventListener('input',updateLines);
 
- for(const [k,l] of partFields.slice(0,2))field(pg,p,k,l,{change:refresh});
+ for(const [k,l] of partFields.slice(0,2)){const input=field(pg,p,k,l,{change:refresh});if(k==='course')input.addEventListener('change',()=>refreshCourses?.());}
  const vehicleDraft={value:[p.front_vehicle,p.rear_vehicle].filter(Boolean).join('+')};const vehicleInput=field(pg,vehicleDraft,'value','Číslo vozu');vehicleInput.parentElement.dataset.field='consist';vehicleInput.placeholder='';
  const type=e('span',p.vehicle_type?' · '+p.vehicle_type:'');type.className='shift-inline-type';vehicleInput.parentElement.insertBefore(type,vehicleInput);
  vehicleInput.addEventListener('input',()=>{const raw=vehicleInput.value.trim();const ids=raw?raw.split('+').map(x=>x.trim()):[];const vs=ids.map(id=>dict.vehicles.find(v=>String(v.id)===id));const valid=ids.length<=2&&new Set(ids).size===ids.length&&vs.every(Boolean);const families=[...new Set(vs.filter(Boolean).map(v=>v.family||v.type))];vehicleInput.setCustomValidity(!valid?'Neznámé nebo neplatné evidenční číslo.':families.length>1?'Vozy mají rozdílné typy.':'');if(!valid||families.length>1){type.textContent='';return;}p.front_vehicle=ids[0]??null;p.rear_vehicle=ids[1]??null;p.vehicle_type=families[0]??null;type.textContent=p.vehicle_type?' · '+p.vehicle_type:'';refresh();mark();});
@@ -203,13 +205,56 @@ function redraw(){partLayout=null;form.replaceChildren();if(!model)return; if(ss
  partLayout=()=>{const split=splitIndex(),isSplit=model.shift.shift_type==='Š',key=String(isSplit)+'/'+split;if(key!==renderedKey){renderedKey=key;layout.replaceChildren();if(isSplit&&split!==null){layout.append(makeBlock('Ranní blok',0,split,true),makeBlock('Odpolední blok',split,cards.length));}else{if(isSplit){const msg=e('p','Určete hranici šejdru pomocí ikony rozdělení mezi částmi.');msg.className='shift-editor-warning';layout.append(msg);}layout.append(makeBlock('',0,cards.length));}}
  cards.forEach(({card,splitButton,menu},i)=>{const enabled=isSplit&&i<cards.length-1;card.classList.toggle('has-split-control',enabled);splitButton.hidden=!enabled;splitButton.setAttribute('aria-pressed',String(split===i+1));const m=menu.querySelector('.shift-split-control');if(m){m.hidden=!enabled;m.setAttribute('aria-pressed',String(split===i+1));}});};
  refreshPartLayout();form.append(ps);
- const secondary=e('div');secondary.className='shift-form-secondary';const bs=section('Bezpečnostní přestávky');model.breaks.forEach((b,i)=>{const box=e('details');box.open=!!b.open;box.ontoggle=()=>b.open=box.open;const s=e('summary','BP '+(i+1)+' · '+(shortTime(b.start_time)||'—')+'–'+(shortTime(b.end_time)||'—'));box.append(s);const bg=grid();intervalFields(bg,b);field(bg,b,'from_place','Od místa');field(bg,b,'to_place','Do místa');field(bg,b,'note','Poznámka',{area:true});box.append(bg,btn('Odstranit BP',()=>{if(confirm('Odstranit BP?')){model.breaks.splice(i,1);mark();redraw();}}));bs.append(box);});bs.append(btn('+ Přidat BP',()=>{model.breaks.push(freshBP());mark();redraw();}));secondary.append(bs);
- const cs=section('Kurzy a svačináři');model.courses.forEach((c,i)=>{const cg=grid();field(cg,c,'course','Kurz',{required:true});field(cg,c,'is_snack','Svačinář',{choices:[{code:'1',name:'Ano'},{code:'0',name:'Ne'}],required:true});cg.append(btn('Odebrat',()=>{model.courses.splice(i,1);mark();redraw();}));cs.append(cg);});cs.append(btn('+ Přidat kurz',()=>{model.courses.push({course:'',is_snack:'1'});mark();redraw();}));secondary.append(cs);
+ const secondary=e('div');secondary.className='shift-form-secondary shift-secondary-stack';
+ const bs=section('Bezpečnostní přestávky');bs.classList.add('shift-break-section');
+ const bh=bs.querySelector('h2'),bc=e('span');bc.className='shift-section-count';bh.append(bc);
+ const bpCards=[];
+ const places=e('datalist');places.id='shift-bp-places';for(const name of dict.bp_places??[]){const o=e('option');o.value=name;places.append(o);}bs.append(places);
+ model.breaks.forEach((b,i)=>{
+  const card=e('div');card.className='shift-bp-card';const box=e('details');box.open=!!b.open;box.ontoggle=()=>{b.open=box.open;};const summary=e('summary');summary.className='shift-bp-summary';
+  const number=e('span',String(i+1));number.className='shift-summary-number';const time=e('span');const place=e('span');place.className='shift-bp-place';const duration=e('span');duration.className='shift-bp-duration';summary.append(number,time,place,duration);box.append(summary);
+  const bg=grid();bg.classList.add('shift-bp-fields');
+  const start=field(bg,b,'start_time','Od',{time:true,required:true,change:()=>refreshBreaks?.()});
+  const end=field(bg,b,'end_time','Do',{time:true,required:true,change:()=>refreshBreaks?.()});
+  const from=field(bg,b,'from_place','Od místa');const to=field(bg,b,'to_place','Do místa');from.setAttribute('list',places.id);to.setAttribute('list',places.id);
+  let follows=!b.to_place||b.to_place===b.from_place;
+  from.addEventListener('input',()=>{if(follows){b.to_place=from.value;to.value=from.value;}refreshBreaks?.();});
+  to.addEventListener('input',()=>{follows=to.value===from.value;refreshBreaks?.();});
+  const note=field(bg,b,'note','Poznámka',{area:true});note.rows=1;
+  const fit=()=>{if(!box.open)return;note.style.height='auto';note.style.height=Math.max(32,note.scrollHeight)+'px';};note.addEventListener('input',fit);box.addEventListener('toggle',fit);if(box.open)requestAnimationFrame(fit);
+  box.append(bg);
+  const tools=e('div');tools.className='shift-bp-actions';const up=iconButton('up','Posunout BP nahoru',()=>move(-1)),down=iconButton('down','Posunout BP dolů',()=>move(1));function move(delta){const j=i+delta;[model.breaks[i],model.breaks[j]]=[model.breaks[j],model.breaks[i]];mark();redraw();}up.disabled=i===0;down.disabled=i===model.breaks.length-1;
+  tools.append(up,down,iconButton('trash','Odstranit BP',()=>{if(confirm('Odstranit BP?')){model.breaks.splice(i,1);mark();redraw();}}));card.append(box,tools);bs.append(card);bpCards.push({b,time,place,duration,start,end});
+ });
+ refreshBreaks=()=>{
+  const parts=intervalRanges(model.parts),breaks=intervalRanges(model.breaks);let total=0;
+  let previous=null;const first=parts?.length?Math.min(...parts.map(r=>r[0])):null,last=parts?.length?Math.max(...parts.map(r=>r[1])):null;
+  for(const {b,time,place,duration,start,end} of bpCards){
+   time.textContent=(shortTime(b.start_time)||'—')+'–'+(shortTime(b.end_time)||'—');place.textContent=[b.from_place,b.to_place&&b.to_place!==b.from_place?b.to_place:null].filter(Boolean).join(' → ');
+   const r=intervalRanges([b]);let error='';if(r){const [a,z]=r[0];total+=z-a;duration.textContent=durationText(z-a);if(z===a)error='BP musí mít kladnou délku.';
+    if(!error&&first!==null){const candidates=[];for(let d=0;d<=Math.floor(last/86400);d++){const x=a+d*86400,y=z+d*86400;if(x>=first&&y<=last&&(previous===null||x>=previous))candidates.push([x,y]);}if(!candidates.length)error='BP je mimo směnu nebo se překrývá s předchozí BP.';else previous=candidates[0][1];}
+   }else duration.textContent='—';
+   end.setCustomValidity(error);if(error)end.setAttribute('aria-invalid','true');else if(end.validity.valid)end.removeAttribute('aria-invalid');
+  }
+  bc.textContent=model.breaks.length?model.breaks.length+' BP · '+(breaks?durationText(total):'—')+' h':'';updateTotal();
+ };
+ bs.append(btn('+ Přidat BP',()=>{model.breaks.push(freshBP());mark();redraw();}));secondary.append(bs);refreshBreaks();
+ const cs=section('Svačináři');cs.classList.add('shift-snack-section');const courseRows=e('div');courseRows.className='shift-snack-rows';cs.append(courseRows);
+ refreshCourses=()=>{
+  const counts=new Map();for(const p of model.parts){const code=String(p.course??'').trim();if(code)counts.set(code,(counts.get(code)??0)+1);}
+  courseRows.replaceChildren();const codes=[...new Set([...counts.keys(),...model.courses.map(c=>String(c.course??'').trim()).filter(Boolean)])];
+  cs.hidden=!codes.length;
+  for(const code of codes){const existing=model.courses.find(c=>String(c.course)===code);const row=e('div');row.className='shift-snack-row';row.append(e('strong','Kurz '+code));const n=counts.get(code)??0;const description=e('span',n?n+' '+(n===1?'část':n<=4?'části':'částí'):'Historický kurz bez části');description.className='shift-snack-description';row.append(description);
+   const label=e('label');const check=e('input');check.type='checkbox';check.checked=Number(existing?.is_snack)===1;label.append(check,e('span','Svačinář'));check.onchange=()=>{let c=model.courses.find(c=>String(c.course)===code);if(!c){c={course:code,is_snack:'0'};model.courses.push(c);}c.is_snack=check.checked?'1':'0';mark();};row.append(label);
+   if(!n){row.append(iconButton('trash','Odebrat historický kurz',()=>{if(!confirm('Odebrat kurz '+code+' ze směny?'))return;model.courses=model.courses.filter(c=>String(c.course)!==code);mark();refreshCourses();}));}courseRows.append(row);
+  }
+ };
+ secondary.append(cs);refreshCourses();
  const photos=section('Fotografie směny');photos.append(photoControls(model.photos,links=>model.photos=links));secondary.append(photos);form.append(secondary);if(nonwork&&!hasData){ps.hidden=true;secondary.hidden=true;}
  const bottom=e('div');bottom.className='shift-form-bottom';const total=e('output');total.id='editor-total';const save=e('button','Uložit směnu');save.type='submit';save.className='ui-control is-primary';bottom.append(total,save);form.append(bottom);updateTotal();
 }
 async function load(d){const {editor:s}=await api('action=shift_editor&date='+encodeURIComponent(d));date=d;snapshot=s;model={photos:s.photos.map(p=>({photo_id:p.photo_id})),vehicle_photo_links:[],plan:s.plan?{...s.plan}:null,courses:s.courses.map(c=>({...c})),shift:{...(s.shift??{shift_type:'',completion_status:'unreviewed'})},parts:s.parts.map(p=>({...p,source_part_no:p.part_no,photos:s.part_photos.filter(t=>String(t.part_no)===String(p.part_no)).map(t=>({photo_id:t.photo_id})),tags:s.tags.filter(t=>String(t.part_no)===String(p.part_no)).map(t=>({tag_id:t.tag_id})),lines:s.lines.filter(l=>String(l.part_no)===String(p.part_no)).map(l=>({...l})),open:s.parts.length===1})),breaks:s.breaks.map(b=>({...b,open:false}))};ssAuto=!s.shift;dirty=false;const day=new Date(date+'T12:00:00');title.textContent=day.toLocaleDateString('cs-CZ');const weekday=day.toLocaleDateString('cs-CZ',{weekday:'long'});document.querySelector('#editor-weekday').textContent=weekday.charAt(0).toUpperCase()+weekday.slice(1);document.querySelector('#editor-mode').textContent=s.shift?'Editace':'Nová směna';updateBack(s.shift?detailURL(date):'smena/nova/',s.shift?'Zpět na detail směny':'Zpět na výběr data');updateDirty();redraw();}
-form.onsubmit=async ev=>{ev.preventDefault();if(!model||busy)return;if(ssAuto)syncSS();if(!model.shift.shift_type){reportError('Určete skutečnou směnu ručně.');const actual=form.querySelector('select[data-actual]');if(actual)revealInvalid(actual);return;}if(model.shift.shift_type==='Š'&&!splitIndex()){reportError('Určete hranici ranního a odpoledního bloku.');return;}const removed=snapshot.parts.some(p=>!model.parts.some(m=>String(m.source_part_no)===String(p.part_no)));if(removed&&!confirm('Uložit změny včetně odstranění částí a jejich vazeb?'))return;busy=true;const save=form.querySelector('button[type=submit]');save.disabled=true;save.textContent='Ukládám…';form.inert=true;let committed=false;try{if(!model.plan&&snapshot.roster_code)model.plan={shift_type:snapshot.roster_code,status:'planned',source:'roster'};const result=await api('action=save_shift_editor',{auto_evidence:true,date,revision:snapshot.revision,shift:model.shift,plan:model.plan,courses:model.courses,photos:model.photos,vehicle_photo_links:model.vehicle_photo_links,parts:model.parts,breaks:model.breaks,confirm_remove_parts:removed});committed=true;dirty=false;updateDirty();const scrollYBefore=window.scrollY;const openParts=model.parts.map(p=>!!p.open),openBreaks=model.breaks.map(b=>!!b.open),autoBefore=ssAuto;await load(date);model.parts.forEach((p,i)=>p.open=openParts[i]??false);model.breaks.forEach((b,i)=>b.open=openBreaks[i]??false);ssAuto=autoBefore;redraw();window.scrollTo({top:scrollYBefore,behavior:'instant'});const warnings=result.audit?.warnings??[];notify(warnings.length?warnings.join(' · '):'Změny byly úspěšně uloženy.',warnings.length?'warning':'success');}catch(x){reportError(committed?'Směna byla uložena, ale nové načtení selhalo. Obnovte stránku.':'Směnu se nepodařilo uložit: '+x.message);}finally{busy=false;form.inert=false;save.disabled=false;save.textContent='Uložit směnu';}};
+form.onsubmit=async ev=>{ev.preventDefault();if(!model||busy)return;refreshBreaks?.();if(!form.reportValidity())return;if(ssAuto)syncSS();if(!model.shift.shift_type){reportError('Určete skutečnou směnu ručně.');const actual=form.querySelector('select[data-actual]');if(actual)revealInvalid(actual);return;}if(model.shift.shift_type==='Š'&&!splitIndex()){reportError('Určete hranici ranního a odpoledního bloku.');return;}const removed=snapshot.parts.some(p=>!model.parts.some(m=>String(m.source_part_no)===String(p.part_no)));if(removed&&!confirm('Uložit změny včetně odstranění částí a jejich vazeb?'))return;busy=true;const save=form.querySelector('button[type=submit]');save.disabled=true;save.textContent='Ukládám…';form.inert=true;let committed=false;try{if(!model.plan&&snapshot.roster_code)model.plan={shift_type:snapshot.roster_code,status:'planned',source:'roster'};const result=await api('action=save_shift_editor',{auto_evidence:true,date,revision:snapshot.revision,shift:model.shift,plan:model.plan,courses:mergedCourses(model.parts,model.courses),photos:model.photos,vehicle_photo_links:model.vehicle_photo_links,parts:model.parts,breaks:model.breaks,confirm_remove_parts:removed});committed=true;dirty=false;updateDirty();const scrollYBefore=window.scrollY;const openParts=model.parts.map(p=>!!p.open),openBreaks=model.breaks.map(b=>!!b.open),autoBefore=ssAuto;await load(date);model.parts.forEach((p,i)=>p.open=openParts[i]??false);model.breaks.forEach((b,i)=>b.open=openBreaks[i]??false);ssAuto=autoBefore;redraw();window.scrollTo({top:scrollYBefore,behavior:'instant'});const warnings=result.audit?.warnings??[];notify(warnings.length?warnings.join(' · '):'Změny byly úspěšně uloženy.',warnings.length?'warning':'success');}catch(x){reportError(committed?'Směna byla uložena, ale nové načtení selhalo. Obnovte stránku.':'Směnu se nepodařilo uložit: '+x.message);}finally{busy=false;form.inert=false;save.disabled=false;save.textContent='Uložit směnu';}};
 window.addEventListener('beforeunload',ev=>{if(dirty){ev.preventDefault();ev.returnValue='';}});
 const calendarISO=d=>String(d.getFullYear()).padStart(4,'0')+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 function showDateCalendar(){
@@ -249,5 +294,5 @@ function showDateCalendar(){
  window.addEventListener('pageshow',ev=>{if(ev.persisted){opening=false;host.inert=false;render();}});
  render();
 }
-async function boot(){try{await Promise.all(['shift_types','depots','vehicle_types','lines','tags','vehicles'].map(async k=>dict[k]=(await api('action=records&entity='+k)).rows));if(path){await load(iso(path[1]));}else showDateCalendar();window.TramStatsShiftPhotos.refresh().catch(()=>{});}catch(x){reportError(x.message);}}boot();
+async function boot(){try{await Promise.all(['shift_types','depots','vehicle_types','lines','tags','vehicles'].map(async k=>dict[k]=(await api('action=records&entity='+k)).rows));if(path){try{dict.bp_places=(await api('action=bp_places')).places;}catch{dict.bp_places=[];}await load(iso(path[1]));}else showDateCalendar();window.TramStatsShiftPhotos.refresh().catch(()=>{});}catch(x){reportError(x.message);}}boot();
 })();

@@ -138,7 +138,9 @@ function editor_save(PDO $db,array $user,array $body): void {
                 for($d=0;$d<=intdiv($last,86400);$d++){[$a,$z]=shift_interval([...$v,'start_day_offset'=>$d]);if($a>=$first&&$z<=$last&&($previousBP===null||$a>=$previousBP))$candidates[]=$d;}
                 if(count($candidates)===1)$v['start_day_offset']=$candidates[0];
                 elseif(!in_array((int)$v['start_day_offset'],$candidates,true))throw new InvalidArgumentException('BP '.($i+1).': nelze určit návaznost na směnu.');
-                $previousBP=shift_interval($v)[1];
+                [$bpStart,$bpEnd]=shift_interval($v);
+                if($bpEnd<=$bpStart)throw new InvalidArgumentException('BP '.($i+1).': musí mít kladnou délku.');
+                $previousBP=$bpEnd;
             }
             editor_insert($db,'breaks',['shift_date'=>$date,'break_no'=>$i+1,...$v]);
         }

@@ -18,6 +18,11 @@ function admin_action(PDO $db,array $user,string $action): void {
         $q=$db->query("SELECT p.id,p.taken_at,p.description,COALESCE(t.file,w.file) AS thumb FROM photos p LEFT JOIN photo_variants t ON t.photo_id=p.id AND t.variant='thumb' LEFT JOIN photo_variants w ON w.photo_id=p.id AND w.variant='web' ORDER BY p.taken_at DESC,p.id");
         respond(200,['ok'=>true,'photos'=>$q->fetchAll()]);
     }
+    if($action==='bp_places'){
+        if(($_SERVER['REQUEST_METHOD']??'')!=='GET')respond(405,['ok'=>false,'error'=>'GET required']);
+        $q=$db->query("SELECT from_place AS place FROM breaks WHERE from_place IS NOT NULL AND TRIM(from_place)<>'' UNION SELECT to_place AS place FROM breaks WHERE to_place IS NOT NULL AND TRIM(to_place)<>'' ORDER BY place");
+        respond(200,['ok'=>true,'places'=>$q->fetchAll(PDO::FETCH_COLUMN)]);
+    }
     if($action==='shift_calendar'){
         if(($_SERVER['REQUEST_METHOD']??'')!=='GET')respond(405,['ok'=>false,'error'=>'GET required']);
         $month=$_GET['month']??'';
