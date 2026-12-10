@@ -157,7 +157,11 @@ function editor_save(PDO $db,array $user,array $body): void {
         if($auto){
             $warnings=$audit['warnings'];
             foreach($normalized as $entry){$p=$entry['part'];$codes=array_column($entry['lines'],'line');if(!$codes)$warnings[]='Část '.$p['part_no'].': chybí linka';if(array_filter($codes,static fn($l)=>ctype_digit($l)&&$l!=='73')&&(!$p['front_vehicle']||!$p['order_no']))$warnings[]='Část '.$p['part_no'].': chybí vůz nebo pořadí';}
-            $state=(!$normalized||$warnings)?'incomplete':'complete';
+            $q=$db->prepare('SELECT name FROM shift_types WHERE code=?');$q->execute([$h['shift_type']]);$typeName=(string)$q->fetchColumn();
+            $nonwork=!in_array($h['shift_type'],['R','O','CD','N','Š'],true)&&preg_match('/volno|dovolen|neschopnost|překážk/iu',$typeName);
+            if($nonwork&&($normalized||$breaks||!empty($body['courses'])||!empty($body['photos'])))$warnings[]='Nepracovní směna obsahuje výkon nebo související evidenci.';
+            if($h['shift_type']==='Š'&&$h['split_seq']===null)$warnings[]='Chybí hranice šejdru.';
+            $state=($warnings||(!$normalized&&!$nonwork))?'incomplete':'complete';
             if(($old['shift']['completion_status']??null)==='complete'&&!empty($old['shift']['closure_reason']))$state='complete';
             $q=$db->prepare('UPDATE shifts SET completion_status=?,closed_at=? WHERE date=?');$q->execute([$state,$state==='complete'?($old['shift']['closed_at']??gmdate('Y-m-d H:i:s')):null,$date]);
             $audit['warnings']=$warnings;

@@ -111,3 +111,49 @@ details[open] .shift-summary-number:before{content:'▾'}
 .shift-note-row>.shift-selected-tags{grid-column:1/-1}
 .shift-note-row>.shift-selected-tags:not(:empty){margin-top:var(--space-1)}
 @media(width < 768px){.shift-note-row .shift-part-toolbar{min-height:36px;gap:2px}}
+
+/* Responsive shift editor: its layout thresholds are independent from global navigation. */
+.page-shift-form [hidden]{display:none!important}
+.shift-form-section .shift-header-fields{grid-template-columns:repeat(3,minmax(0,1fr))}
+.shift-form-section .shift-header-no-depot{grid-template-columns:repeat(2,minmax(0,1fr))}
+.shift-header-fields textarea{min-height:32px!important;overflow:hidden}
+.shift-editor-warning{font-size:var(--font-meta);color:var(--text-secondary);border-left:2px solid currentColor;padding-left:var(--space-2)}
+.shift-block-layout,.shift-work-block{min-width:0}
+.shift-work-block+.shift-work-block{margin-top:var(--space-4)}
+.shift-work-block .shift-block-heading{font-size:var(--font-component);color:var(--text-secondary);margin:var(--space-2) 0}
+.shift-form-parts .shift-part-card>details>summary{grid-template-columns:38px minmax(0,1fr) minmax(100px,.8fr) minmax(0,.8fr) minmax(78px,auto);padding-right:154px}
+.shift-form-parts .shift-part-card.has-split-control>details>summary{padding-right:185px}
+.shift-summary-km{text-align:right}
+.shift-split-control[aria-pressed=true]{color:var(--accent-primary,#ff3636)!important}
+.shift-mobile-part-menu,.shift-mobile-actions-popover:not(:popover-open){display:none}
+.shift-mobile-actions-popover[popover]{position:fixed;inset:auto;margin:0;padding:var(--space-2);background:var(--surface,#26292d);color:inherit;border:var(--edge);max-width:calc(100vw - 16px)}
+.shift-mobile-actions-popover:popover-open{display:grid;gap:2px}
+.shift-mobile-actions-popover button{text-align:left}
+.shift-form-parts .shift-part-fields label{min-width:0}
+.shift-form-parts .shift-part-fields input{width:100%;min-width:0}
+@media (min-width:1024px){
+.shift-form-parts .shift-part-fields{grid-template-columns:minmax(0,1.05fr) minmax(0,.65fr) minmax(0,.65fr) minmax(0,1.5fr) minmax(0,.8fr) minmax(0,.8fr) minmax(0,1.5fr)}
+}
+@media (min-width:600px) and (max-width:1023px){
+.shift-form-parts .shift-part-fields{grid-template-columns:repeat(4,minmax(0,1fr))}
+.shift-form-parts .shift-part-fields [data-field=km]{grid-column:span 2}
+.shift-form-parts .shift-part-card>details>summary{grid-template-columns:34px minmax(0,1fr) minmax(84px,1fr) minmax(0,.8fr) minmax(66px,auto);padding-right:134px;gap:var(--space-1)}
+.shift-form-parts .shift-part-card.has-split-control>details>summary{padding-right:164px}
+.shift-part-actions{position:absolute;right:var(--space-1);top:var(--space-1)}
+.shift-form-parts .shift-part-card>details:not([open])+.shift-part-actions{display:flex}
+.shift-part-actions .shift-icon-button{min-width:26px;min-height:28px;padding:3px}
+.shift-summary-time,.shift-summary-vehicle,.shift-summary-km{grid-column:auto;grid-row:auto}
+}
+@media(max-width:599px){
+.shift-form-section .shift-header-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.shift-header-fields [data-field=depot]{grid-column:1/-1}
+.shift-form-parts .shift-part-fields{grid-template-columns:repeat(6,minmax(0,1fr))}
+.shift-form-parts .shift-part-fields :is([data-field=line],[data-field=order_no],[data-field=course]){grid-column:span 2}
+.shift-form-parts .shift-part-fields :is([data-field=start_time],[data-field=end_time]){grid-column:span 3}
+.shift-form-parts .shift-part-fields :is([data-field=consist],[data-field=km]){grid-column:1/-1}
+.shift-form-parts .shift-part-card>details>summary,.shift-form-parts .shift-part-card.has-split-control>details>summary{grid-template-columns:26px minmax(0,1fr) auto;gap:var(--space-1);padding-right:42px}
+.shift-summary-time{grid-column:2;grid-row:2}.shift-summary-vehicle{grid-column:3;grid-row:2}.shift-summary-km{grid-column:3;grid-row:1}
+.shift-form-parts .shift-part-card>.shift-part-actions{display:none!important}
+.shift-mobile-part-menu{display:grid;place-items:center;position:absolute;right:var(--space-1);top:var(--space-1);min-width:32px;min-height:32px;background:transparent;border:0;padding:0;font-size:1.4em}
+.shift-form-bottom{position:sticky;bottom:calc(var(--mobile-nav-height,56px) + env(safe-area-inset-bottom,0px));z-index:3;background:var(--surface,#222428);padding:var(--space-2);box-shadow:0 -4px 12px #0002}
+}
