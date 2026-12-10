@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 // Local development router; never use as a production web server.
-if (PHP_SAPI !== 'cli-server' || getenv('TRAMSTATS_LOCAL_DEV') !== '1' ||
+if (!in_array(PHP_SAPI, ['cli-server', 'apache2handler'], true) || getenv('TRAMSTATS_LOCAL_DEV') !== '1' ||
     !in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1','::1'], true)) {
     http_response_code(403); exit;
 }
@@ -9,7 +9,7 @@ $root = dirname(__DIR__);
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
 if (!is_string($path)) { http_response_code(400); exit; }
 if (in_array($path, ['/tramstats/api/', '/tramstats/api', '/index.php'], true)) { require __DIR__.'/public/index.php'; return; }
-if ($path === '/') { header('Location: /tramstats/'); return; }
+if ($path === '/' || $path === '/tramstats') { header('Location: /tramstats/'); return; }
 if (!str_starts_with($path, '/tramstats/')) { http_response_code(404); exit; }
 $relative = rawurldecode(substr($path, strlen('/tramstats/')));
 if ($relative === 'login/' || $relative === 'login') {

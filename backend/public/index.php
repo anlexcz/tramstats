@@ -12,7 +12,7 @@ function respond(int $status, array $body): never {
     exit;
 }
 // Development only. Never expose this API on shared hosting before authentication.
-if (PHP_SAPI !== 'cli-server' || getenv('TRAMSTATS_LOCAL_DEV') !== '1' ||
+if (!in_array(PHP_SAPI, ['cli-server', 'apache2handler'], true) || getenv('TRAMSTATS_LOCAL_DEV') !== '1' ||
     !in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1','::1'], true)) {
     respond(403, ['ok'=>false,'error'=>'Forbidden']);
 }
