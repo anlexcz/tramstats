@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/photo-matching.php';
 // Transitional read adapter. Old databases keep their existing behavior until 004.
 function photos_v2(PDO $db): bool {
     static $cache=null;

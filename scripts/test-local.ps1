@@ -1,4 +1,4 @@
-param()
+param([switch]$PhotoV2)
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $php='C:\xampp\php\php.exe'
@@ -14,6 +14,10 @@ try {
     CheckExit
     & $mysql -u root -h 127.0.0.1 --abort-source-on-error -D tramstats_test -e "SOURCE database/schema.sql; SOURCE database/migrations/002_photo_dimensions_nullable.sql; SOURCE database/migrations/003_shift_part_identity.sql; INSERT INTO shift_types(code,name) VALUES ('TEST','Test'); INSERT INTO ``lines``(code,name) VALUES ('TEST','Test');"
     CheckExit
+    if($PhotoV2){
+        & $mysql -u root -h 127.0.0.1 --abort-source-on-error -D tramstats_test -e 'SOURCE database/drafts/004_photo_module_test.sql;'
+        CheckExit
+    }
     & $php backend/check.php
     CheckExit
     $server=Start-Process -FilePath $php -ArgumentList '-S','127.0.0.1:8081','-t','backend/public','backend/router.php' -WorkingDirectory (Get-Location).Path -PassThru -NoNewWindow

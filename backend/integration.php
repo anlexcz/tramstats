@@ -63,7 +63,24 @@ try{
         }
         return ['date'=>$date,'revision'=>$s['revision'],'shift'=>$s['shift'],'parts'=>$parts,'breaks'=>$s['breaks']];
     };
-    $s=$load();$id=(string)$s['parts'][0]['id'];expect(ctype_digit($id)&&(int)$id>0,'stable part identity assigned');
+    $s=$load();
+    if(photos_v2($db)){
+        $q=$db->prepare("INSERT INTO photos(sha256,original_name,original_file,mime,size_bytes,width,height,taken_at,taken_at_source,time_zone,status) VALUES(UNHEX(SHA2(?,256)),?,?,'image/jpeg',1,1,1,?,'manual','Europe/Prague','ready')");
+        $q->execute(['fixture-auto','a.jpg','fixture/a.jpg',$date.' 23:30:00']);$autoPhoto=$db->lastInsertId();
+        $q->execute(['fixture-manual','b.jpg','fixture/b.jpg',$date.' 20:00:00']);$manualPhoto=$db->lastInsertId();
+        $q->execute(['fixture-bp','c.jpg','fixture/c.jpg','2099-12-31 00:15:00']);$bpPhoto=$db->lastInsertId();
+        $q=$db->prepare("INSERT INTO shift_part_photos(part_id,photo_id,source) VALUES(?,?,'manual')");$q->execute([$s['parts'][0]['id'],$manualPhoto]);
+        $s=$load();$body=$payload($s);
+        expect(req('action=save_shift_editor',$body,$a)[0]===200,'photo matching save');
+        $s=$load();$links=array_column($s['part_photos'],'source','photo_id');
+        expect(($links[$autoPhoto]??null)==='auto'&&($links[$manualPhoto]??null)==='manual'&&!isset($links[$bpPhoto]),'auto match, manual outside interval, BP exclusion');
+        $body=$payload($s);$body['parts'][0]['photos']=[['photo_id'=>$manualPhoto]];
+        expect(req('action=save_shift_editor',$body,$a)[0]===200,'detach automatic photo');
+        $s=$load();$links=array_column($s['part_photos'],'source','photo_id');
+        expect(!isset($links[$autoPhoto])&&($links[$manualPhoto]??null)==='manual','manual detach suppression and provenance');
+        expect(req('table=shift_part_photos',null,$v)[0]===200,'new photo link read API');
+    }
+    $id=(string)$s['parts'][0]['id'];expect(ctype_digit($id)&&(int)$id>0,'stable part identity assigned');
     $body=$payload($s);
     expect(req('action=save_shift_editor',$body,$a)[0]===200,'whole-shift save');
     $s=$load();expect((string)$s['parts'][0]['id']===$id,'identity survives unchanged save');
@@ -87,6 +104,7 @@ try{
 }catch(Throwable $e){fwrite(STDERR,'FAIL '.$e->getMessage().PHP_EOL);$failed=true;}
 finally{
     if(isset($fixtureAvailable)){$q=$db->prepare('DELETE FROM shifts WHERE date=?');$q->execute([$date]);}
+    if(isset($autoPhoto)){$q=$db->prepare('DELETE FROM photos WHERE id IN (?,?,?)');$q->execute([$autoPhoto,$manualPhoto,$bpPhoto]);}
     foreach($names as $n){$q=$db->prepare('DELETE FROM users WHERE username=?');$q->execute([$n]);}
 }
 exit(isset($failed)?1:0);

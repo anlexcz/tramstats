@@ -180,6 +180,7 @@ function editor_save(PDO $db,array $user,array $body): void {
                 $q=$db->prepare($photoV2?"INSERT INTO vehicle_photos(vehicle_id,photo_id,source) VALUES(?,?,'manual') ON DUPLICATE KEY UPDATE source='manual'":'INSERT INTO vehicle_photos(vehicle_id,photo_id) VALUES(?,?) ON DUPLICATE KEY UPDATE photo_id=VALUES(photo_id)');$q->execute([$vehicle,$photo]);
             }
         }
+        if($photoV2)photo_reconcile_shift($db,$date,$old);
         $audit=shift_audit($db,$date);
         if($auto){
             $warnings=$audit['warnings'];

@@ -3,8 +3,8 @@
 -- MariaDB DDL implicitly commits; restore the disposable copy on failure.
 DELIMITER //
 BEGIN NOT ATOMIC
-    IF DATABASE() IS NULL OR DATABASE() <> 'tramstats_f2_restore' THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'F2 draft requires tramstats_f2_restore';
+    IF DATABASE() IS NULL OR DATABASE() NOT IN ('tramstats_f2_restore','tramstats_test') THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'F2 draft requires a disposable test database';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='shift_parts' AND column_name='id' AND extra LIKE '%auto_increment%') THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Migration 003 is required';
