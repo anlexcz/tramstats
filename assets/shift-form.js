@@ -35,6 +35,23 @@ let dict={},snapshot=null,model=null,date='',dirty=false,busy=false,ssAuto=false
 const path=location.pathname.match(/\/smena\/(\d{8})\/upravit\/?$/);
 const iso=raw=>raw.slice(0,4)+'-'+raw.slice(4,6)+'-'+raw.slice(6,8);
 const detailURL=d=>'smena/'+d.replaceAll('-','')+'/';
+function canGoBack(){
+ if(history.length<2||!document.referrer)return false;
+ try{const previous=new URL(document.referrer),root=new URL(document.baseURI);
+ return previous.origin===location.origin&&previous.pathname.startsWith(root.pathname)&&previous.pathname!==location.pathname&&!previous.pathname.includes('/login/');
+ }catch{return false;}
+}
+back.addEventListener('click',ev=>{
+ if(ev.button!==0||ev.ctrlKey||ev.metaKey||ev.shiftKey||ev.altKey)return;
+ if(busy){ev.preventDefault();return;}
+ if(canGoBack()){ev.preventDefault();history.back();}
+});
+function updateBack(fallback,label){
+ back.href=fallback;
+ const text=canGoBack()?'Zpět na předchozí stránku':label;
+ back.setAttribute('aria-label',text);back.title=text;
+}
+updateBack('smeny/','Zpět na směny');
 async function api(q,body){const r=await fetch('api/?'+q,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error??'HTTP '+r.status);return d;}
 const shortTime=v=>String(v??'').replace(/^(\d{2}:\d{2}):00$/,'$1');
 const kmText=v=>v==null||v===''?'—':new Intl.NumberFormat('cs-CZ',{maximumFractionDigits:3}).format(Number(String(v).replace(',','.')));
@@ -189,14 +206,14 @@ function redraw(){partLayout=null;form.replaceChildren();if(!model)return; if(ss
  const photos=section('Fotografie směny');photos.append(photoControls(model.photos,links=>model.photos=links));secondary.append(photos);form.append(secondary);if(nonwork&&!hasData){ps.hidden=true;secondary.hidden=true;}
  const bottom=e('div');bottom.className='shift-form-bottom';const total=e('output');total.id='editor-total';const save=e('button','Uložit směnu');save.type='submit';save.className='ui-control is-primary';bottom.append(total,save);form.append(bottom);updateTotal();
 }
-async function load(d){const {editor:s}=await api('action=shift_editor&date='+encodeURIComponent(d));date=d;snapshot=s;model={photos:s.photos.map(p=>({photo_id:p.photo_id})),vehicle_photo_links:[],plan:s.plan?{...s.plan}:null,courses:s.courses.map(c=>({...c})),shift:{...(s.shift??{shift_type:'',completion_status:'unreviewed'})},parts:s.parts.map(p=>({...p,source_part_no:p.part_no,photos:s.part_photos.filter(t=>String(t.part_no)===String(p.part_no)).map(t=>({photo_id:t.photo_id})),tags:s.tags.filter(t=>String(t.part_no)===String(p.part_no)).map(t=>({tag_id:t.tag_id})),lines:s.lines.filter(l=>String(l.part_no)===String(p.part_no)).map(l=>({...l})),open:s.parts.length===1})),breaks:s.breaks.map(b=>({...b,open:false}))};ssAuto=!s.shift;dirty=false;const day=new Date(date+'T12:00:00');title.textContent=day.toLocaleDateString('cs-CZ');const weekday=day.toLocaleDateString('cs-CZ',{weekday:'long'});document.querySelector('#editor-weekday').textContent=weekday.charAt(0).toUpperCase()+weekday.slice(1);document.querySelector('#editor-mode').textContent=s.shift?'Editace':'Nová směna';back.href=s.shift?detailURL(date):'smeny/';back.setAttribute('aria-label',s.shift?'Zpět na detail směny':'Zpět na směny');back.title=back.getAttribute('aria-label');updateDirty();redraw();}
+async function load(d){const {editor:s}=await api('action=shift_editor&date='+encodeURIComponent(d));date=d;snapshot=s;model={photos:s.photos.map(p=>({photo_id:p.photo_id})),vehicle_photo_links:[],plan:s.plan?{...s.plan}:null,courses:s.courses.map(c=>({...c})),shift:{...(s.shift??{shift_type:'',completion_status:'unreviewed'})},parts:s.parts.map(p=>({...p,source_part_no:p.part_no,photos:s.part_photos.filter(t=>String(t.part_no)===String(p.part_no)).map(t=>({photo_id:t.photo_id})),tags:s.tags.filter(t=>String(t.part_no)===String(p.part_no)).map(t=>({tag_id:t.tag_id})),lines:s.lines.filter(l=>String(l.part_no)===String(p.part_no)).map(l=>({...l})),open:s.parts.length===1})),breaks:s.breaks.map(b=>({...b,open:false}))};ssAuto=!s.shift;dirty=false;const day=new Date(date+'T12:00:00');title.textContent=day.toLocaleDateString('cs-CZ');const weekday=day.toLocaleDateString('cs-CZ',{weekday:'long'});document.querySelector('#editor-weekday').textContent=weekday.charAt(0).toUpperCase()+weekday.slice(1);document.querySelector('#editor-mode').textContent=s.shift?'Editace':'Nová směna';updateBack(s.shift?detailURL(date):'smena/nova/',s.shift?'Zpět na detail směny':'Zpět na výběr data');updateDirty();redraw();}
 form.onsubmit=async ev=>{ev.preventDefault();if(!model||busy)return;if(ssAuto)syncSS();if(!model.shift.shift_type){reportError('Určete skutečnou směnu ručně.');const actual=form.querySelector('select[data-actual]');if(actual)revealInvalid(actual);return;}if(model.shift.shift_type==='Š'&&!splitIndex()){reportError('Určete hranici ranního a odpoledního bloku.');return;}const removed=snapshot.parts.some(p=>!model.parts.some(m=>String(m.source_part_no)===String(p.part_no)));if(removed&&!confirm('Uložit změny včetně odstranění částí a jejich vazeb?'))return;busy=true;const save=form.querySelector('button[type=submit]');save.disabled=true;save.textContent='Ukládám…';form.inert=true;let committed=false;try{if(!model.plan&&snapshot.roster_code)model.plan={shift_type:snapshot.roster_code,status:'planned',source:'roster'};const result=await api('action=save_shift_editor',{auto_evidence:true,date,revision:snapshot.revision,shift:model.shift,plan:model.plan,courses:model.courses,photos:model.photos,vehicle_photo_links:model.vehicle_photo_links,parts:model.parts,breaks:model.breaks,confirm_remove_parts:removed});committed=true;dirty=false;updateDirty();const scrollYBefore=window.scrollY;const openParts=model.parts.map(p=>!!p.open),openBreaks=model.breaks.map(b=>!!b.open),autoBefore=ssAuto;await load(date);model.parts.forEach((p,i)=>p.open=openParts[i]??false);model.breaks.forEach((b,i)=>b.open=openBreaks[i]??false);ssAuto=autoBefore;redraw();window.scrollTo({top:scrollYBefore,behavior:'instant'});const warnings=result.audit?.warnings??[];notify(warnings.length?warnings.join(' · '):'Změny byly úspěšně uloženy.',warnings.length?'warning':'success');}catch(x){reportError(committed?'Směna byla uložena, ale nové načtení selhalo. Obnovte stránku.':'Směnu se nepodařilo uložit: '+x.message);}finally{busy=false;form.inert=false;save.disabled=false;save.textContent='Uložit směnu';}};
 window.addEventListener('beforeunload',ev=>{if(dirty){ev.preventDefault();ev.returnValue='';}});
 const calendarISO=d=>String(d.getFullYear()).padStart(4,'0')+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 function showDateCalendar(){
  title.textContent='Nová směna';document.querySelector('#editor-mode').textContent='';document.querySelector('#editor-weekday').textContent='';
  const host=e('section');host.className='shift-date-calendar';host.setAttribute('aria-label','Vyberte datum směny');form.replaceChildren(host);
- const now=new Date(),today=calendarISO(now);let month=new Date(now.getFullYear(),now.getMonth(),1),request=0,opening=false;
+ const now=new Date(),today=calendarISO(now);let month=new Date(now.getFullYear(),now.getMonth(),1),request=0,opening=false;const remembered=new URL(location.href).searchParams.get('month');if(remembered&&/^[1-9][0-9]{3}-(0[1-9]|1[0-2])$/.test(remembered)){const [y,m]=remembered.split('-').map(Number);if(y<=9998)month=new Date(y,m-1,1);}
  const nav=e('div');nav.className='shift-date-nav';const prev=btn('‹',()=>move(-1)),next=btn('›',()=>move(1));prev.setAttribute('aria-label','Předchozí měsíc');next.setAttribute('aria-label','Další měsíc');
  const jump=e('input');jump.type='month';jump.className='ui-control';jump.min='1000-01';jump.max='9998-12';jump.setAttribute('aria-label','Vybrat měsíc a rok');nav.append(prev,jump,next);
  const grid=e('div');grid.className='ts-calendar shift-date-grid';const legend=e('div');legend.className='shift-date-legend';
@@ -206,7 +223,7 @@ function showDateCalendar(){
  jump.onchange=()=>{if(!jump.value||!jump.validity.valid)return;const [y,m]=jump.value.split('-').map(Number);month=new Date(y,m-1,1);render();};
  const typeName=code=>dict.shift_types.find(t=>t.code===code)?.name||code||'';
  async function choose(key){
-  if(opening)return;opening=true;host.inert=true;try{await load(key);const target='smena/'+key.replaceAll('-','')+'/upravit/';history.replaceState(null,'',new URL(target,document.baseURI));}catch(x){reportError(x.message);host.inert=false;opening=false;}
+  if(opening)return;opening=true;host.inert=true;const target='smena/'+key.replaceAll('-','')+'/upravit/';location.assign(new URL(target,document.baseURI).href);
  }
  function draw(days){
   const map=new Map(days.map(d=>[d.date,d]));grid.replaceChildren();
@@ -224,9 +241,10 @@ function showDateCalendar(){
   }
  }
  async function render(){
-  const token=++request;const key=calendarISO(month).slice(0,7);jump.value=key;prev.disabled=key==='1000-01';next.disabled=key==='9998-12';draw([]);grid.setAttribute('aria-busy','true');info.textContent='';
+  const token=++request;const key=calendarISO(month).slice(0,7);const current=new URL(location.href);current.searchParams.set('month',key);history.replaceState(history.state,'',current.href);jump.value=key;prev.disabled=key==='1000-01';next.disabled=key==='9998-12';draw([]);grid.setAttribute('aria-busy','true');info.textContent='';
   try{const data=await api('action=shift_calendar&month='+encodeURIComponent(key));if(token!==request||!host.isConnected)return;draw(data.days);grid.removeAttribute('aria-busy');info.textContent='';}catch(x){if(token!==request||!host.isConnected)return;grid.removeAttribute('aria-busy');info.textContent='Stav dnů se nepodařilo načíst.';reportError(x.message);}
  }
+ window.addEventListener('pageshow',ev=>{if(ev.persisted){opening=false;host.inert=false;render();}});
  render();
 }
 async function boot(){try{await Promise.all(['shift_types','depots','vehicle_types','lines','tags','vehicles'].map(async k=>dict[k]=(await api('action=records&entity='+k)).rows));if(path){await load(iso(path[1]));}else showDateCalendar();window.TramStatsShiftPhotos.refresh().catch(()=>{});}catch(x){reportError(x.message);}}boot();
