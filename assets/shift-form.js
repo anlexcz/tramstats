@@ -61,8 +61,8 @@ function classify(parts){
  const {start,end}=blocks[0],length=end-start,mid=(start+end)/2;
  if(end>=28*3600)return {code:'N',split:null};
  if(length>=12*3600)return {code:'CD',split:null};
- // Intermediate CD rules are not fully verified: do not silently classify them.
- if(length>10*3600)return null;
+ // Between 10 and 12 hours, CD tolerance grows by half the excess over 10 hours.
+ if(length>10*3600&&Math.abs(mid-(14*3600+15*60))<=(length-10*3600)/2)return {code:'CD',split:null};
  return {code:start<10.5*3600&&mid<14*3600?'R':'O',split:null};
 }
 function syncSS(){
