@@ -1,0 +1,2 @@
+# Transitional backend
+The draft database is supported for reading part links and saving shifts with photo link provenance intact. The original database continues to use the old code paths. Generic photo edits and the old upload are blocked on the draft. This is not a release of 004: file URL delivery, matching/revalidation, vehicle derivation cleanup, new upload, UI, old snapshot removal and comprehensive tests remain. Do not point the running primary application at the draft.

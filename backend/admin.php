@@ -53,7 +53,7 @@ function admin_action(PDO $db,array $user,string $action): void {
         respond(200,['ok'=>true,'audit'=>shift_audit($db,$date)]);
     }
     if($action==='records'){
-        $entity=$_GET['entity']??'';$specs=record_specs();
+        $entity=$_GET['entity']??'';$specs=record_specs($db);
         if(!is_string($entity)||!isset($specs[$entity]))respond(400,['ok'=>false,'error'=>'Unknown entity']);
         [$table,$keys,$fields]=$specs[$entity];
         $quote=static fn($s)=>chr(96).$s.chr(96);
@@ -65,7 +65,10 @@ function admin_action(PDO $db,array $user,string $action): void {
     }
     require_same_origin();
     if(($_SERVER['REQUEST_METHOD']??'')!=='POST')respond(405,['ok'=>false,'error'=>'POST required']);
-    if($action==='upload_photo')upload_photo($db,$user);
+    if($action==='upload_photo'){
+        if(photos_v2($db))respond(409,['ok'=>false,'error'=>'Nové nahrávání fotografií zatím není aktivní.']);
+        upload_photo($db,$user);
+    }
     $body=json_decode(file_get_contents('php://input'),true);
     if(!is_array($body))respond(400,['ok'=>false,'error'=>'Invalid JSON']);
     if($action==='save_shift_editor')editor_save($db,$user,$body);

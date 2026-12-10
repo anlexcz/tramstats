@@ -1,8 +1,8 @@
 <?php
 declare(strict_types=1);
 // Explicit allowlist; never accept table or column names directly from clients.
-function record_specs(): array {
-    return [
+function record_specs(?PDO $db=null): array {
+    $specs=[
         'tags'=>['tags',['id'],['code','name'],['code','name']],
         'parts'=>['shift_parts',['shift_date','part_no'],['course','order_no','vehicle_type','front_vehicle','rear_vehicle','start_time','end_time','start_day_offset','km','note'],['start_time','end_time','start_day_offset']],
         'part_lines'=>['shift_part_lines',['shift_date','part_no','seq'],['line','km'],['line']],
@@ -20,6 +20,8 @@ function record_specs(): array {
         'photos'=>['photos',['id'],['original_file','taken_at','description'],['original_file']],
         'shifts'=>['shifts',['date'],['shift_type','depot','split_seq','note','completion_status','closure_reason'],['shift_type','completion_status']],
     ];
+    if($db!==null&&photos_v2($db))foreach(['photos','shift_photos','part_photos','vehicle_photos'] as $key)unset($specs[$key]);
+    return $specs;
 }
 function record_value(string $column,mixed $value,bool $required): mixed {
     if($value===''||$value===null){if($required)throw new InvalidArgumentException("Required: $column");return null;}
@@ -48,7 +50,7 @@ function record_value(string $column,mixed $value,bool $required): mixed {
     return $v;
 }
 function record_action(PDO $db,string $action,array $body): void {
-    $specs=record_specs();$entity=$body['entity']??'';
+    $specs=record_specs($db);$entity=$body['entity']??'';
     if(!is_string($entity)||!isset($specs[$entity]))respond(400,['ok'=>false,'error'=>'Unknown entity']);
     [$table,$keys,$fields,$required]=$specs[$entity];
     $quote=static fn(string $s):string=>chr(96).$s.chr(96);

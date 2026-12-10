@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/photos.php';
 function tramstats_db(): PDO {
     $host = getenv('TRAMSTATS_DB_HOST') ?: '127.0.0.1';
     $name = getenv('TRAMSTATS_DB_NAME') ?: 'tramstats';
@@ -34,5 +35,6 @@ function tramstats_tables(): array {
 function tramstats_rows(PDO $db, string $table): array {
     $queries = tramstats_tables();
     if (!isset($queries[$table])) { throw new InvalidArgumentException('Unknown table'); }
+    if($table==='shift_part_photos'&&photos_v2($db))return $db->query('SELECT p.shift_date,p.part_no,l.part_id,l.photo_id,l.source FROM shift_part_photos l JOIN shift_parts p ON p.id=l.part_id ORDER BY p.shift_date,p.part_no,l.photo_id')->fetchAll();
     return $db->query($queries[$table])->fetchAll();
 }

@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/shift-km.php';
+require_once __DIR__.'/photos.php';
 // Whole-shift editor. Existing part numbers are source identities for this save.
 function editor_snapshot(PDO $db,string $date,bool $lock=false): array {
     $spec=['shift'=>['shifts','date','date'],'plan'=>['planned_shifts','date','date'],
@@ -9,11 +10,13 @@ function editor_snapshot(PDO $db,string $date,bool $lock=false): array {
         'part_photos'=>['shift_part_photos','shift_date','part_no,photo_id'],
         'photos'=>['shift_photos','shift_date','photo_id'],'courses'=>['shift_courses','shift_date','course']];
     $out=[];
+    if(photos_v2($db))unset($spec['part_photos']);
     foreach($spec as $key=>[$table,$column,$order]){
         $q=$db->prepare("SELECT * FROM `$table` WHERE `$column`=? ORDER BY $order".($lock?' FOR UPDATE':''));
         $q->execute([$date]);$rows=$q->fetchAll(PDO::FETCH_ASSOC);
         $out[$key]=in_array($key,['shift','plan'],true)?($rows[0]??null):$rows;
     }
+    if(photos_v2($db))$out['part_photos']=photos_part_snapshot($db,$date,$lock);
     $q=$db->prepare('SELECT d.roster_code FROM rosters r JOIN roster_days d ON d.roster_id=r.id AND d.day_no=MOD(MOD(DATEDIFF(?,r.anchor_date),r.cycle_length)+r.cycle_length,r.cycle_length)+1 WHERE r.valid_from<=? AND (r.valid_to IS NULL OR r.valid_to>=?) ORDER BY r.valid_from DESC LIMIT 1');
     $q->execute([$date,$date,$date]);$out['roster_code']=$q->fetchColumn()?:null;
     $out['revision']=hash('sha256',json_encode($out,JSON_THROW_ON_ERROR));
@@ -117,6 +120,8 @@ function editor_save(PDO $db,array $user,array $body): void {
         }
         $removed=array_diff_key($existing,$used);
         if($removed&&($body['confirm_remove_parts']??false)!==true)throw new InvalidArgumentException('Confirm removal of existing parts');
+        $photoV2=photos_v2($db);
+        if($photoV2)foreach($old['part_photos'] as $link)if(isset($removed[$link['part_no']]))photos_disable_auto($db,$link['photo_id']);
         // Restore dependent links by source identity, never by the new ordinal.
         $q=$db->prepare('DELETE FROM shift_parts WHERE shift_date=?');$q->execute([$date]);
         foreach($normalized as $entry){
@@ -125,6 +130,7 @@ function editor_save(PDO $db,array $user,array $body): void {
             // Older schemas remain usable until migration 003 is applied.
             if($entry['source']!==null&&isset($existing[$entry['source']]['id']))$p['id']=$existing[$entry['source']]['id'];
             editor_insert($db,'shift_parts',$p);
+            $partId=$photoV2?(string)($p['id']??$db->lastInsertId()):null;
             $key=['shift_date'=>$date,'part_no'=>$p['part_no']];
             foreach($entry['lines'] as $l)editor_insert($db,'shift_part_lines',[...$key,...$l]);
             if($entry['tags']!==null){
@@ -136,7 +142,10 @@ function editor_save(PDO $db,array $user,array $body): void {
             }elseif($entry['source']!==null){
                 foreach($old['tags'] as $t)if((int)$t['part_no']===$entry['source'])editor_insert($db,'shift_part_tags',[...$key,'tag_id'=>$t['tag_id']]);
             }
-            if($entry['photos']!==null){
+            if($photoV2){
+                $previous=$entry['source']===null?[]:array_values(array_filter($old['part_photos'],static fn($l)=>(int)$l['part_no']===$entry['source']));
+                photos_restore_part($db,$partId,$previous,$entry['photos']);
+            }elseif($entry['photos']!==null){
                 foreach($entry['photos'] as $t)editor_insert($db,'shift_part_photos',[...$key,'photo_id'=>record_value('photo_id',$t['photo_id']??null,true)]);
             }elseif($entry['source']!==null){
                 foreach($old['part_photos'] as $t)if((int)$t['part_no']===$entry['source'])editor_insert($db,'shift_part_photos',[...$key,'photo_id'=>$t['photo_id']]);
@@ -159,13 +168,16 @@ function editor_save(PDO $db,array $user,array $body): void {
         }
         if(array_key_exists('photos',$body)){
             $photos=editor_list($body['photos']);
-            $q=$db->prepare('DELETE FROM shift_photos WHERE shift_date=?');$q->execute([$date]);
-            foreach($photos as $i=>$p)editor_insert($db,'shift_photos',['shift_date'=>$date,'photo_id'=>record_value('photo_id',$p['photo_id']??null,true),'sort_order'=>$i]);
+            if($photoV2)photos_restore_shift($db,$date,$old['photos'],$photos);
+            else{
+                $q=$db->prepare('DELETE FROM shift_photos WHERE shift_date=?');$q->execute([$date]);
+                foreach($photos as $i=>$p)editor_insert($db,'shift_photos',['shift_date'=>$date,'photo_id'=>record_value('photo_id',$p['photo_id']??null,true),'sort_order'=>$i]);
+            }
         }
         if(array_key_exists('vehicle_photo_links',$body)){
             foreach(editor_list($body['vehicle_photo_links']) as $v){
                 $vehicle=record_value('vehicle_id',$v['vehicle_id']??null,true);$photo=record_value('photo_id',$v['photo_id']??null,true);
-                $q=$db->prepare('INSERT INTO vehicle_photos(vehicle_id,photo_id) VALUES(?,?) ON DUPLICATE KEY UPDATE photo_id=VALUES(photo_id)');$q->execute([$vehicle,$photo]);
+                $q=$db->prepare($photoV2?"INSERT INTO vehicle_photos(vehicle_id,photo_id,source) VALUES(?,?,'manual') ON DUPLICATE KEY UPDATE source='manual'":'INSERT INTO vehicle_photos(vehicle_id,photo_id) VALUES(?,?) ON DUPLICATE KEY UPDATE photo_id=VALUES(photo_id)');$q->execute([$vehicle,$photo]);
             }
         }
         $audit=shift_audit($db,$date);

@@ -18,7 +18,7 @@ try {
     }
     echo "PASS: value validation and midnight intervals\n";
     $db=tramstats_db();
-    foreach(record_specs() as $entity=>[$table,$keys,$fields]){
+    foreach(record_specs($db) as $entity=>[$table,$keys,$fields]){
         $quote=static fn($s)=>chr(96).$s.chr(96);
         $db->query('SELECT '.implode(',',array_map($quote,[...$keys,...$fields])).' FROM '.$quote($table).' LIMIT 1')->fetchAll();
         echo "PASS: $entity schema\n";
