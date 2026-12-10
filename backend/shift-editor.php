@@ -59,6 +59,15 @@ function editor_save(PDO $db,array $user,array $body): void {
         if(array_key_exists('plan',$body)&&$body['plan']!==null){
             if(!is_array($body['plan']))throw new InvalidArgumentException('Invalid plan');
             $plan=editor_fields($body['plan'],['shift_type','depot','course','start_time','end_time','status'],['status']);
+            if($plan['shift_type']!==null){
+                $q=$db->prepare('SELECT 1 FROM shift_types WHERE code=?');$q->execute([$plan['shift_type']]);
+                if(!$q->fetchColumn()){
+                    $q=$db->prepare('SELECT 1 FROM roster_days WHERE roster_code=? LIMIT 1');$q->execute([$plan['shift_type']]);
+                    if(!$q->fetchColumn())throw new InvalidArgumentException('Neznámý kód plánované směny.');
+                    $name=$plan['shift_type']==='MD'?'Manipulační den':$plan['shift_type'];
+                    $q=$db->prepare('INSERT INTO shift_types(code,name) VALUES (?,?) ON DUPLICATE KEY UPDATE code=VALUES(code)');$q->execute([$plan['shift_type'],$name]);
+                }
+            }
             if($old['plan']){
                 $q=$db->prepare('UPDATE planned_shifts SET shift_type=?,depot=?,course=?,start_time=?,end_time=?,status=? WHERE date=?');
                 $q->execute([...array_values($plan),$date]);
@@ -173,5 +182,5 @@ function editor_save(PDO $db,array $user,array $body): void {
         editor_insert($db,'audit_log',['user_id'=>$user['id'],'action'=>'save_shift_editor','entity'=>'shift','entity_key'=>$date,'before_data'=>json_encode($old,JSON_THROW_ON_ERROR),'after_data'=>json_encode($after,JSON_THROW_ON_ERROR)]);
         $db->commit();respond(200,['ok'=>true,'editor'=>$after,'audit'=>$audit]);
     }catch(InvalidArgumentException $e){if($db->inTransaction())$db->rollBack();respond(400,['ok'=>false,'error'=>$e->getMessage()]);}
-    catch(Throwable $e){if($db->inTransaction())$db->rollBack();error_log($e->getMessage());respond(409,['ok'=>false,'error'=>'Směnu nelze uložit. Žádné změny nebyly provedeny.']);}
+    catch(Throwable $e){if($db->inTransaction())$db->rollBack();error_log('Shift save '.$date.': '.$e->getMessage());$code=$e instanceof PDOException?($e->errorInfo[1]??null):null;$hint=match($code){1452=>'Některá hodnota nemá odpovídající záznam v číselníku.',1062=>'Duplicitní záznam.',1406=>'Některá hodnota je příliš dlouhá.',default=>'Podrobnosti jsou v PHP error logu.'};respond(409,['ok'=>false,'error'=>'Směnu nelze uložit. '.$hint.' Žádné změny nebyly provedeny.']);}
 }
