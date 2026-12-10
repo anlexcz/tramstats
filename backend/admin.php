@@ -18,6 +18,23 @@ function admin_action(PDO $db,array $user,string $action): void {
         $q=$db->query("SELECT p.id,p.taken_at,p.description,COALESCE(t.file,w.file) AS thumb FROM photos p LEFT JOIN photo_variants t ON t.photo_id=p.id AND t.variant='thumb' LEFT JOIN photo_variants w ON w.photo_id=p.id AND w.variant='web' ORDER BY p.taken_at DESC,p.id");
         respond(200,['ok'=>true,'photos'=>$q->fetchAll()]);
     }
+    if($action==='shift_calendar'){
+        if(($_SERVER['REQUEST_METHOD']??'')!=='GET')respond(405,['ok'=>false,'error'=>'GET required']);
+        $month=$_GET['month']??'';
+        if(!is_string($month)||!preg_match('/^[0-9]{4}-(0[1-9]|1[0-2])$/D',$month)|| (int)substr($month,0,4)<1000 || (int)substr($month,0,4)>9998)respond(400,['ok'=>false,'error'=>'Neplatný měsíc.']);
+        $first=new DateTimeImmutable($month.'-01');$from=$first->format('Y-m-d');$to=$first->modify('first day of next month')->format('Y-m-d');
+        $q=$db->prepare('SELECT date,shift_type FROM shifts WHERE date>=? AND date<?');$q->execute([$from,$to]);$actual=array_column($q->fetchAll(PDO::FETCH_ASSOC),'shift_type','date');
+        $q=$db->prepare("SELECT date,shift_type,status FROM planned_shifts WHERE date>=? AND date<?");$q->execute([$from,$to]);$plans=array_column($q->fetchAll(PDO::FETCH_ASSOC),null,'date');
+        $q=$db->prepare('SELECT r.id,r.anchor_date,r.cycle_length,r.valid_from,r.valid_to,d.day_no,d.roster_code FROM rosters r JOIN roster_days d ON d.roster_id=r.id WHERE r.valid_from<? AND (r.valid_to IS NULL OR r.valid_to>=?) ORDER BY r.valid_from DESC,r.id DESC');$q->execute([$to,$from]);$rosters=[];
+        foreach($q->fetchAll(PDO::FETCH_ASSOC) as $row){$id=$row['id'];if(!isset($rosters[$id]))$rosters[$id]=['anchor'=>$row['anchor_date'],'length'=>(int)$row['cycle_length'],'from'=>$row['valid_from'],'to'=>$row['valid_to'],'days'=>[]];$rosters[$id]['days'][(int)$row['day_no']]=$row['roster_code'];}
+        $days=[];
+        for($d=$first;$d->format('Y-m-d')<$to;$d=$d->modify('+1 day')){
+            $key=$d->format('Y-m-d');$roster=null;
+            foreach($rosters as $r){if($r['length']<1||$key<$r['from']||($r['to']!==null&&$key>$r['to']))continue;$delta=(int)(new DateTimeImmutable($r['anchor']))->diff($d)->format('%r%a');$index=(($delta%$r['length'])+$r['length'])%$r['length']+1;$roster=$r['days'][$index]??null;break;}
+            $days[]=['date'=>$key,'actual'=>$actual[$key]??null,'planned'=>$plans[$key]['shift_type']??null,'plan_status'=>$plans[$key]['status']??null,'roster'=>$roster];
+        }
+        respond(200,['ok'=>true,'days'=>$days]);
+    }
     if($action==='shift_editor'){
         if(($_SERVER['REQUEST_METHOD']??'')!=='GET')respond(405,['ok'=>false,'error'=>'GET required']);
         try{$date=record_value('date',$_GET['date']??null,true);}catch(InvalidArgumentException $e){respond(400,['ok'=>false,'error'=>$e->getMessage()]);}
