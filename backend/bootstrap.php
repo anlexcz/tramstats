@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/photos.php';
+require_once __DIR__.'/photo-storage.php';
 function tramstats_db(): PDO {
     $host = getenv('TRAMSTATS_DB_HOST') ?: '127.0.0.1';
     $name = getenv('TRAMSTATS_DB_NAME') ?: 'tramstats';
@@ -36,5 +37,15 @@ function tramstats_rows(PDO $db, string $table): array {
     $queries = tramstats_tables();
     if (!isset($queries[$table])) { throw new InvalidArgumentException('Unknown table'); }
     if($table==='shift_part_photos'&&photos_v2($db))return $db->query('SELECT p.shift_date,p.part_no,l.part_id,l.photo_id,l.source FROM shift_part_photos l JOIN shift_parts p ON p.id=l.part_id ORDER BY p.shift_date,p.part_no,l.photo_id')->fetchAll();
+    if(photos_v2($db)&&$table==='photos'){
+        $rows=$db->query("SELECT id,taken_at,description FROM photos WHERE status='ready' ORDER BY id")->fetchAll();
+        foreach($rows as &$row)$row['original_file']=photo_media_url($row['id'],'orig');unset($row);
+        return $rows;
+    }
+    if(photos_v2($db)&&$table==='photo_variants'){
+        $rows=$db->query("SELECT v.photo_id,v.variant,v.width,v.height,v.size_bytes FROM photo_variants v JOIN photos p ON p.id=v.photo_id WHERE p.status='ready' ORDER BY v.photo_id,v.variant")->fetchAll();
+        foreach($rows as &$row)$row['file']=photo_media_url($row['photo_id'],$row['variant']);unset($row);
+        return $rows;
+    }
     return $db->query($queries[$table])->fetchAll();
 }

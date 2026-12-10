@@ -21,10 +21,15 @@ require_once __DIR__.'/auth.php';
 $isAsset=str_starts_with($relative,'assets/');
 $isPublicStyle=$isAsset && preg_match('~^assets/[A-Za-z0-9_-]+\.css$~D',$relative);
 if(!$isPublicStyle){
-    try {$user=session_user(tramstats_db());}catch(Throwable $e){error_log($e->getMessage());http_response_code(503);exit;}
-    if(!$user){if($isAsset){http_response_code(401);exit;}header('Location: /tramstats/login/');return;}
+    try {$db=tramstats_db();$user=session_user($db);}catch(Throwable $e){error_log($e->getMessage());http_response_code(503);exit;}
+    if(!$user){if($isAsset||str_starts_with($relative,'media/')){http_response_code(401);exit;}header('Location: /tramstats/login/');return;}
+}
+if(preg_match('~^media/photos/([1-9][0-9]{0,19})/(orig|web|thumb)$~D',$relative,$m)){
+    if(!photos_v2($db)){http_response_code(404);return;}
+    photo_media_serve($db,$m[1],$m[2]);return;
 }
 if(preg_match('~^media/photos/([a-f0-9]{32})/(original\.(jpg|png|webp)|web\.jpg|thumb\.jpg)$~D',$relative,$m)){
+    if(photos_v2($db)){http_response_code(404);return;}
     require_once __DIR__.'/photo-upload.php';
     $file=photo_file($m[1],$m[2]);
     if(!is_file($file)){http_response_code(404);exit;}
