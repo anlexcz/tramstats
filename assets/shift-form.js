@@ -57,7 +57,8 @@ const shortTime=v=>String(v??'').replace(/^(\d{2}:\d{2}):00$/,'$1');
 const kmText=v=>v==null||v===''?'—':new Intl.NumberFormat('cs-CZ',{maximumFractionDigits:3}).format(Number(String(v).replace(',','.')));
 const workCodes=['R','O','CD','N','Š'];
 const isNonwork=code=>!!code&&!workCodes.includes(code)&&dict.shift_types.some(t=>t.code===code&&/volno|dovolen|neschopnost|překážk/i.test(t.name));
-function shiftChoices(select,choices){
+function shiftChoices(select,choices,planned=false){
+ const workCodes=planned?['R','O','CD','N','Š','MD']:['R','O','CD','N','Š'];
  const groups=[['Pracovní směny',choices.filter(t=>workCodes.includes(t.code)).sort((a,b)=>workCodes.indexOf(a.code)-workCodes.indexOf(b.code))],['Volno a dovolená',choices.filter(t=>/volno|dovolen/i.test(t.name)&&!/nemoc/i.test(t.name)&&!workCodes.includes(t.code))],['Nemoc a překážky v práci',choices.filter(t=>/nemoc|neschopnost|překážk/i.test(t.name)&&!workCodes.includes(t.code))]];
  const used=new Set();for(const [name,rows] of groups){const group=e('optgroup');group.label=name;for(const t of rows){if(used.has(t.code))continue;used.add(t.code);group.append(new Option(t.name||t.code,t.code));}if(group.children.length)select.append(group);}
  const other=choices.filter(t=>!used.has(t.code));if(other.length){const group=e('optgroup');group.label='Ostatní';for(const t of other)group.append(new Option(t.name||t.code,t.code));select.append(group);}
@@ -97,7 +98,7 @@ let partLayout=null;
 function refreshPartLayout(){if(partLayout)partLayout();}
 function field(parent,obj,key,label,opts={}){
  const l=e('label',label),n=e(opts.choices?'select':opts.area?'textarea':'input');n.className='ui-control';l.dataset.field=key;
- if(opts.choices){n.add(new Option('—',''));if(opts.groupShifts)shiftChoices(n,opts.choices);else for(const r of opts.choices){const id=String(r.code??r.id);n.add(new Option(r.name||id,id));}if(obj[key]!=null&&!Array.from(n.options).some(o=>o.value===String(obj[key])))n.add(new Option(String(obj[key]),String(obj[key])));}
+ if(opts.choices){n.add(new Option('—',''));if(opts.groupShifts)shiftChoices(n,opts.choices,opts.planned);else for(const r of opts.choices){const id=String(r.code??r.id);n.add(new Option(r.name||id,id));}if(obj[key]!=null&&!Array.from(n.options).some(o=>o.value===String(obj[key])))n.add(new Option(String(obj[key]),String(obj[key])));}
  else if(!opts.area){n.type=opts.type||'text';if(opts.decimal)n.inputMode='decimal';}
  if(key==='front_vehicle'||key==='rear_vehicle'){const id='vehicle-options';if(!document.getElementById(id)){const list=e('datalist');list.id=id;for(const v of dict.vehicles){const o=e('option');o.value=v.id;o.label=v.type;list.append(o);}document.body.append(list);}n.setAttribute('list',id);}
  n.value=opts.time?shortTime(obj[key]):obj[key]??'';n.required=!!opts.required;
@@ -138,7 +139,8 @@ window.addEventListener('resize',()=>{document.querySelectorAll('.shift-tags-pop
 function redraw(){partLayout=null;form.replaceChildren();if(!model)return; if(ssAuto)syncSS();
  const h=section('Základní údaje'),g=grid();h.classList.add('shift-basic-section');h.querySelector('h2').classList.add('shift-visually-hidden');g.classList.add('shift-header-fields');h.append(g);
  const planDraft={shift_type:model.plan?.shift_type??snapshot.roster_code??''};
- const planInput=field(g,planDraft,'shift_type','Plánovaná směna',{choices:dict.shift_types,groupShifts:true});planInput.parentElement.dataset.field='ps';
+ const planChoices=[...dict.shift_types.filter(t=>t.code!=='MD'),{code:'MD',name:'Manipulační den'}];
+ const planInput=field(g,planDraft,'shift_type','Plánovaná směna',{choices:planChoices,groupShifts:true,planned:true});planInput.parentElement.dataset.field='ps';
  planInput.title=model.plan?'Uložený plán':snapshot.roster_code?'Podle turnusu':'Turnus není dostupný';
  planInput.addEventListener('change',()=>{model.plan={...(model.plan??{status:'planned'}),shift_type:planInput.value||null};planInput.title='Ruční výběr';mark();});
  const actual=field(g,model.shift,'shift_type','Skutečná směna',{choices:dict.shift_types,groupShifts:true,required:true,change:()=>{}});
