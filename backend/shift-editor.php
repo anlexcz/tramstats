@@ -120,7 +120,11 @@ function editor_save(PDO $db,array $user,array $body): void {
         // Restore dependent links by source identity, never by the new ordinal.
         $q=$db->prepare('DELETE FROM shift_parts WHERE shift_date=?');$q->execute([$date]);
         foreach($normalized as $entry){
-            $p=$entry['part'];editor_insert($db,'shift_parts',$p);
+            $p=$entry['part'];
+            // Preserve the server-owned identity across the transactional rebuild.
+            // Older schemas remain usable until migration 003 is applied.
+            if($entry['source']!==null&&isset($existing[$entry['source']]['id']))$p['id']=$existing[$entry['source']]['id'];
+            editor_insert($db,'shift_parts',$p);
             $key=['shift_date'=>$date,'part_no'=>$p['part_no']];
             foreach($entry['lines'] as $l)editor_insert($db,'shift_part_lines',[...$key,...$l]);
             if($entry['tags']!==null){

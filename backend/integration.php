@@ -52,6 +52,33 @@ try{
     expect($save('parts',['shift_date'=>$date,'part_no'=>1,'note'=>'test update'],$a)[0]===200,'partial update');
     [$s,$b]=req('action=shift_audit&date='.$date,null,$a);
     expect($s===200&&count($b['audit']['lines'])===1&&count($b['audit']['breaks'])===1&&$b['audit']['parts'][0]['note']==='test update','relationships preserved');
+    // Exercise the real whole-shift API, including its transactional rebuild.
+    $load=static function()use($date,$a){[$s,$b]=req('action=shift_editor&date='.$date,null,$a);expect($s===200,'load editor');return $b['editor'];};
+    $payload=static function(array $s)use($date):array{
+        $parts=[];
+        foreach($s['parts'] as $p){
+            $n=$p['part_no'];$p['source_part_no']=$n;
+            $p['lines']=array_values(array_filter($s['lines'],static fn($l)=>(int)$l['part_no']===(int)$n));
+            $parts[]=$p;
+        }
+        return ['date'=>$date,'revision'=>$s['revision'],'shift'=>$s['shift'],'parts'=>$parts,'breaks'=>$s['breaks']];
+    };
+    $s=$load();$id=(string)$s['parts'][0]['id'];expect(ctype_digit($id)&&(int)$id>0,'stable part identity assigned');
+    $body=$payload($s);
+    expect(req('action=save_shift_editor',$body,$a)[0]===200,'whole-shift save');
+    $s=$load();expect((string)$s['parts'][0]['id']===$id,'identity survives unchanged save');
+    $body=$payload($s);$body['parts'][0]['note']='identity edit';
+    $new=$body['parts'][0];$new['source_part_no']=null;$new['start_time']='21:00';$new['end_time']='22:00';$new['km']='0';$new['lines']=[];unset($new['id']);
+    array_unshift($body['parts'],$new);
+    expect(req('action=save_shift_editor',$body,$a)[0]===200,'insert and renumber parts');
+    $s=$load();$newId=(string)$s['parts'][0]['id'];
+    expect($newId!==$id&&(string)$s['parts'][1]['id']===$id,'new identity and preserved moved identity');
+    $body=$payload($s);$body['parts'][0]['source_part_no']=$body['parts'][1]['source_part_no'];
+    expect(req('action=save_shift_editor',$body,$a)[0]===400,'duplicate source rejected');
+    $s=$load();expect((string)$s['parts'][0]['id']===$newId&&(string)$s['parts'][1]['id']===$id,'rollback preserves identities');
+    $body=$payload($s);array_shift($body['parts']);$body['confirm_remove_parts']=true;
+    expect(req('action=save_shift_editor',$body,$a)[0]===200,'remove part');
+    $s=$load();expect(count($s['parts'])===1&&(string)$s['parts'][0]['id']===$id,'remaining identity survives deletion');
     expect(req('action=delete_record',['entity'=>'shifts','values'=>['date'=>$date],'confirm'=>true],$a)[0]===200,'delete shift');
     $q=$db->prepare('SELECT COUNT(*) FROM shift_parts WHERE shift_date=?');$q->execute([$date]);expect((int)$q->fetchColumn()===0,'cascade');
     expect(req('action=logout',['logout'=>true],$a)[0]===200,'logout');
