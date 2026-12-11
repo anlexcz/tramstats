@@ -95,6 +95,25 @@ try{
         $s=$load();$links=array_column($s['part_photos'],'source','photo_id');
         expect(!isset($links[$autoPhoto])&&($links[$manualPhoto]??null)==='manual','manual detach suppression and provenance');
         expect(req('table=shift_part_photos',null,$v)[0]===200,'new photo link read API');
+        expect(req('action=photo_detail&id='.$manualPhoto,null,$v)[0]===403,'photo detail admin only');
+        [$code,$d]=req('action=photo_detail&id='.$manualPhoto,null,$a);
+        expect($code===200&&$d['photo']['parts'][0]['source']==='manual'&&!isset($d['photo']['original_file']),'photo detail provenance and privacy');
+        $edit=['id'=>$manualPhoto,'revision'=>$d['photo']['revision'],'mode'=>'shift','shift_date'=>$date,'stop_name'=>'Test','description'=>'Test description'];
+        expect(req('action=save_photo',$edit,$v)[0]===403,'photo editing admin only');
+        expect(req('action=save_photo',$edit,$a,false)[0]===403,'photo edit same origin');
+        [$code,$d]=req('action=save_photo',$edit,$a);
+        expect($code===200&&count($d['photo']['parts'])===0&&$d['photo']['shifts'][0]['source']==='manual'&&$d['photo']['stop_name']==='Test','manual shift assignment and metadata');
+        expect(req('action=save_photo',$edit,$a)[0]===409,'stale photo revision rejected');
+        [$code,$d]=req('action=save_photo',['id'=>$manualPhoto,'revision'=>$d['photo']['revision'],'mode'=>'part','part_id'=>$s['parts'][0]['id']],$a);
+        expect($code===200&&$d['photo']['parts'][0]['source']==='manual'&&count($d['photo']['shifts'])===0,'manual part reassignment');
+        [$code,$lib]=req('action=photo_library&match=manual',null,$a);
+        expect($code===200&&$lib['total']===1,'manual assignment filter');
+        [$code,$d]=req('action=photo_detail&id='.$autoPhoto,null,$a);
+        [$code,$d]=req('action=save_photo',['id'=>$autoPhoto,'revision'=>$d['photo']['revision'],'mode'=>'auto'],$a);
+        expect($code===200&&$d['photo']['parts'][0]['source']==='auto','explicit auto rematch');
+        [$code,$d]=req('action=save_photo',['id'=>$autoPhoto,'revision'=>$d['photo']['revision'],'mode'=>'none'],$a);
+        expect($code===200&&count($d['photo']['parts'])===0&&(int)$d['photo']['auto_match_enabled']===0,'explicit detach disables auto match');
+        $s=$load();
         // Real image bytes in the runner's isolated temporary root.
         $png=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=',true);
         expect(is_string($png)&&getimagesizefromstring($png)!==false,'PNG fixture readable');

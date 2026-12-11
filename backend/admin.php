@@ -6,6 +6,7 @@ require_once __DIR__.'/shift-editor.php';
 require_once __DIR__.'/photo-upload.php';
 require_once __DIR__.'/photo-library.php';
 require_once __DIR__.'/photo-upload-v2.php';
+require_once __DIR__.'/photo-admin.php';
 function admin_action(PDO $db,array $user,string $action): void {
     if($user['role']!=='admin')respond(403,['ok'=>false,'error'=>'Admin required']);
     if($action==='km_audit'){
@@ -20,6 +21,11 @@ function admin_action(PDO $db,array $user,string $action): void {
         if(photos_v2($db))photo_library_v2($db);
         $q=$db->query("SELECT p.id,p.taken_at,p.description,COALESCE(t.file,w.file) AS thumb FROM photos p LEFT JOIN photo_variants t ON t.photo_id=p.id AND t.variant='thumb' LEFT JOIN photo_variants w ON w.photo_id=p.id AND w.variant='web' ORDER BY p.taken_at DESC,p.id");
         respond(200,['ok'=>true,'photos'=>$q->fetchAll(),'upload_available'=>true]);
+    }
+    if(in_array($action,['photo_detail','photo_candidates'],true)){
+        if(($_SERVER['REQUEST_METHOD']??'')!=='GET')respond(405,['ok'=>false,'error'=>'GET required']);
+        if(!photos_v2($db))respond(409,['ok'=>false,'error'=>'Vyžaduje nové fotografické schéma.']);
+        try{if($action==='photo_detail')respond(200,['ok'=>true,'photo'=>photo_admin_detail($db,photo_admin_id($_GET['id']??null))]);respond(200,['ok'=>true,...photo_admin_candidates($db,$_GET['date']??null)]);}catch(InvalidArgumentException $e){respond(400,['ok'=>false,'error'=>$e->getMessage()]);}
     }
     if($action==='bp_places'){
         if(($_SERVER['REQUEST_METHOD']??'')!=='GET')respond(405,['ok'=>false,'error'=>'GET required']);
@@ -74,6 +80,10 @@ function admin_action(PDO $db,array $user,string $action): void {
     }
     $body=json_decode(file_get_contents('php://input'),true);
     if(!is_array($body))respond(400,['ok'=>false,'error'=>'Invalid JSON']);
+    if($action==='save_photo'){
+        if(!photos_v2($db))respond(409,['ok'=>false,'error'=>'Vyžaduje nové fotografické schéma.']);
+        photo_admin_save($db,$body);
+    }
     if($action==='save_shift_editor')editor_save($db,$user,$body);
     if(in_array($action,['save_record','delete_record'],true))record_action($db,$action,$body);
     if($action==='create_user'){

@@ -1,0 +1,56 @@
+<?php
+declare(strict_types=1);
+function photo_admin_id(mixed $v):string {
+    if((!is_string($v)&&!is_int($v))||!preg_match('/^[1-9][0-9]{0,19}$/D',(string)$v))throw new InvalidArgumentException('Neplatné ID.');
+    return (string)$v;
+}
+function photo_admin_detail(PDO $db,string $id):array {
+    $q=$db->prepare("SELECT id,original_name,mime,size_bytes,width,height,taken_at,taken_at_source,utc_offset_minutes,time_zone,latitude,longitude,orientation,stop_name,description,auto_match_enabled FROM photos WHERE id=? AND status='ready'");$q->execute([$id]);$p=$q->fetch(PDO::FETCH_ASSOC);
+    if(!$p)throw new InvalidArgumentException('Fotografie neexistuje.');
+    $p['id']=(string)$p['id'];
+    $q=$db->prepare('SELECT shift_date,source FROM shift_photos WHERE photo_id=? ORDER BY shift_date');$q->execute([$id]);$p['shifts']=$q->fetchAll(PDO::FETCH_ASSOC);
+    $q=$db->prepare('SELECT p.id AS part_id,p.shift_date,p.part_no,p.start_time,p.end_time,p.front_vehicle,p.rear_vehicle,l.source FROM shift_part_photos l JOIN shift_parts p ON p.id=l.part_id WHERE l.photo_id=? ORDER BY p.shift_date,p.part_no');$q->execute([$id]);$p['parts']=$q->fetchAll(PDO::FETCH_ASSOC);
+    foreach($p['parts'] as &$r)$r['part_id']=(string)$r['part_id'];unset($r);
+    $q=$db->prepare('SELECT vehicle_id,source FROM vehicle_photos WHERE photo_id=? ORDER BY vehicle_id');$q->execute([$id]);$p['vehicles']=$q->fetchAll(PDO::FETCH_ASSOC);
+    $q=$db->prepare('SELECT variant,width,height,size_bytes,mime FROM photo_variants WHERE photo_id=? ORDER BY variant');$q->execute([$id]);$p['variants']=$q->fetchAll(PDO::FETCH_ASSOC);
+    $p['original']=photo_media_url($id,'orig');$p['web']=photo_media_url($id,'web');$p['revision']=hash('sha256',json_encode($p,JSON_THROW_ON_ERROR));return $p;
+}
+function photo_admin_candidates(PDO $db,mixed $date):array {
+    $date=record_value('date',$date,true);
+    $q=$db->prepare('SELECT date FROM shifts WHERE date=?');$q->execute([$date]);$exists=(bool)$q->fetchColumn();
+    $q=$db->prepare('SELECT id AS part_id,part_no,start_time,end_time,front_vehicle,rear_vehicle FROM shift_parts WHERE shift_date=? ORDER BY part_no');$q->execute([$date]);$rows=$q->fetchAll(PDO::FETCH_ASSOC);
+    foreach($rows as &$r)$r['part_id']=(string)$r['part_id'];unset($r);
+    return ['exists'=>$exists,'parts'=>$rows];
+}
+function photo_admin_save(PDO $db,array $body):void {
+    try{
+        $id=photo_admin_id($body['id']??null);$db->beginTransaction();
+        $q=$db->prepare("SELECT id FROM photos WHERE id=? AND status='ready' FOR UPDATE");$q->execute([$id]);if(!$q->fetchColumn())throw new InvalidArgumentException('Fotografie neexistuje.');
+        $old=photo_admin_detail($db,$id);
+        if(!is_string($body['revision']??null)||!hash_equals($old['revision'],$body['revision'])){$db->rollBack();respond(409,['ok'=>false,'error'=>'Fotografie byla mezitím změněna. Načtěte detail znovu.']);}
+        $mode=$body['mode']??'keep';if(!in_array($mode,['keep','auto','none','shift','part'],true))throw new InvalidArgumentException('Neplatný režim párování.');
+        $stop=record_value('stop_name',array_key_exists('stop_name',$body)?$body['stop_name']:$old['stop_name'],false);
+        if($stop!==null&&(!preg_match('//u',$stop)||preg_match_all('/./us',$stop)>150))throw new InvalidArgumentException('Místo je příliš dlouhé nebo neplatné.');
+        $desc=record_value('description',array_key_exists('description',$body)?$body['description']:$old['description'],false);
+        $vehicles=$body['manual_vehicles']??null;
+        if($vehicles!==null){
+            if(!is_array($vehicles)||!array_is_list($vehicles)||count($vehicles)>50)throw new InvalidArgumentException('Neplatný seznam vozů.');
+            $vehicles=array_unique(array_map(static fn($v)=>record_value('vehicle_id',$v,true),$vehicles));$q=$db->prepare('SELECT id FROM vehicles WHERE id=?');
+            foreach($vehicles as $v){$q->execute([$v]);if($q->fetchColumn()===false)throw new InvalidArgumentException('Neznámý vůz: '.$v);}
+        }
+        if($mode==='shift'){$date=record_value('date',$body['shift_date']??null,true);if(!photo_admin_candidates($db,$date)['exists'])throw new InvalidArgumentException('Směna neexistuje.');}
+        if($mode==='part'){$part=photo_admin_id($body['part_id']??null);$q=$db->prepare('SELECT id FROM shift_parts WHERE id=?');$q->execute([$part]);if(!$q->fetchColumn())throw new InvalidArgumentException('Část neexistuje.');}
+        $q=$db->prepare('UPDATE photos SET stop_name=?,description=? WHERE id=?');$q->execute([$stop,$desc,$id]);
+        if($mode!=='keep'){
+            foreach(['shift_part_photos','shift_photos'] as $table){$q=$db->prepare("DELETE FROM $table WHERE photo_id=?");$q->execute([$id]);}
+            $q=$db->prepare('UPDATE photos SET auto_match_enabled=? WHERE id=?');$q->execute([$mode==='none'?0:1,$id]);
+            if($mode==='shift'){$q=$db->prepare("INSERT INTO shift_photos(shift_date,photo_id,source) VALUES(?,?,'manual')");$q->execute([$date,$id]);}
+            if($mode==='part'){$q=$db->prepare("INSERT INTO shift_part_photos(part_id,photo_id,source) VALUES(?,?,'manual')");$q->execute([$part,$id]);}
+        }
+        if($vehicles!==null){
+            $q=$db->prepare("DELETE FROM vehicle_photos WHERE photo_id=? AND source='manual'");$q->execute([$id]);
+            $q=$db->prepare("INSERT INTO vehicle_photos(vehicle_id,photo_id,source) VALUES(?,?,'manual') ON DUPLICATE KEY UPDATE source='manual'");foreach($vehicles as $v)$q->execute([$v,$id]);
+        }
+        photo_reconcile($db,$id);$result=photo_admin_detail($db,$id);$db->commit();respond(200,['ok'=>true,'photo'=>$result]);
+    }catch(Throwable $e){if($db->inTransaction())$db->rollBack();if(!$e instanceof InvalidArgumentException)error_log($e->getMessage());respond($e instanceof InvalidArgumentException?400:500,['ok'=>false,'error'=>$e instanceof InvalidArgumentException?$e->getMessage():'Uložení fotografie selhalo.']);}
+}
