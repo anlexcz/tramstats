@@ -27,7 +27,13 @@ const raw={
   lines:[{code:'6',alias:'',name:''},{code:'34',alias:'',name:''}],
   shift_types:[{code:'N',name:'Noční'}]
 };
+raw.photos=[{id:'1',original_file:'/tramstats/media/photos/1/orig'},{id:'2',original_file:'/tramstats/media/photos/2/orig'}];
+raw.shift_photos=[{shift_date:'2026-01-01',photo_id:'1'}];
+raw.shift_part_photos=[{shift_date:'2026-01-01',part_no:1,photo_id:'1'},{shift_date:'2026-01-01',part_no:1,photo_id:'2'}];
 const db=dataApi.normalize(raw);
+assert.equal(db.shifts[0].photos.map(p=>p.id).join(','),'1,2');
+assert.equal(db.shifts[0].parts[0].photos.length,2);
+assert.doesNotMatch(read('assets/data.js'),/TramStatsPhotoManifest|TramStatsPhotoSnapshot/);
 assert.equal(db.shifts[0].parts[0].line,'6+34');
 assert.equal(db.shifts[0].parts[0].lineParts.map(x=>x.km).join(','),'10,20');
 assert.equal(db.shifts[0].parts[0].frontVehicleMeta.type,'T3R.P');
@@ -95,7 +101,7 @@ for(const file of runtimeFiles){
 }
 
 const removedFiles=[
-  'stats/index.html','vehicles/index.html','shifts/detail/index.html','shifts/index.html','smeny/20261023/index.html','assets/vehicle-icons.js',
+  'stats/index.html','vehicles/index.html','shifts/detail/index.html','shifts/index.html','assets/vehicle-icons.js',
   'assets/live-source.js','assets/shifts-v2.js','assets/shifts-v2.css',
   'assets/shifts-v3-controls.js','assets/shifts-v3-controls.css',
   'assets/shifts-v4-list.js','assets/shifts-v4-list.css',
@@ -140,7 +146,7 @@ for(const [route,domain,renderer] of [
 
 // Shared references must use one cache key across entry points.
 const assetVersions=new Map();
-for(const page of ['index.html','smeny/index.html','vozy/index.html','statistiky/index.html','404.html','smena/20261023/index.html','photo-review/index.html']){
+for(const page of ['index.html','smeny/index.html','vozy/index.html','statistiky/index.html','404.html','smena/20261023/index.html']){
   for(const [,path,version] of read(page).matchAll(/(assets\/[\w.-]+\.(?:css|js))(?:\?v=([\w.-]+))?/g)){
     assert.ok(version,page+' odkazuje bez verze na '+path);
     assert.ok(exists(path),page+' odkazuje na neexistující '+path);

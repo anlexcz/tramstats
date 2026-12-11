@@ -1,6 +1,6 @@
 # TramStats
 
-Read-only frontend osobní tramvajové evidence. Živý web: https://anlexcz.github.io/tramstats/
+Osobní tramvajová evidence. Aktivní vývoj: lokální PHP/MariaDB aplikace. Historický statický frontend je popsán níže; nejde o dokumentaci produkčního nasazení.
 
 ## Aktuální rozsah
 
@@ -57,10 +57,7 @@ Společná pravidla jsou v `assets/shift-domain.js`. Dashboard, Směny a detail 
 - family (`T3`, `14T`, `15T`, `KT`, `52T`…) je primární zobrazovaný typ; konkrétní subtype zůstává v databázi.
 
 ### Fotografie
-Aktuální pilot (2020): 187 originálů katalogizováno v Google Sheets `photos`, 5 potvrzených vazeb na směny/vozy, 3 na části. Čtyři ověřené snímky jsou pro test veřejného zobrazení přímo v `assets/photos/2020/` a jejich adresy jsou v `photo_variants`. Jde zatím o **původní velké JPEG soubory**, nikoli optimalizované webové verze. Před hromadnou publikací připravit menší varianty a zvážit zveřejňování původních metadat.
-
-Pro případ nedostupného/nezaktualizovaného Google Apps Script API se při čtení fotografií připojuje `assets/photo-snapshot.js` obsahující **pouze pět ověřených fotografií**, nikoli automatické kandidáty z názvů souborů. Pro nové záznamy je primární databáze; snapshot je pouze dočasný fallback. Jakmile API poskytuje všechny fototabulky, lze snapshot zrušit.
-
+Nový lokální fotografický modul používá MariaDB a autorizované souborové URL. Historické manifesty a snapshoty již nejsou zdrojem runtime dat. Import původních fotografií bude samostatný krok F7.
 
 Fotografie lze navázat nezávisle na směnu (`shift_photos`), její část (`shift_part_photos`) i viditelný vůz (`vehicle_photos`). `assets/data.js` relace normalizuje, `assets/photo-gallery.js/.css` vykreslují společnou galerii.
 
@@ -129,6 +126,6 @@ Statistiky (`/statistiky/`) mají přehled, směny, linky, vozy, kilometry, čas
 
 - Web je záměrně **read-only**. Není zde tvorba, úprava ani mazání záznamů.
 - Doložené BP nejsou v současných sedmi tabulkách načítaných frontendem; část detailu BP zůstává nedostupná.
-- Fotografické galerie mají datové napojení. Čtyři ověřené fotografie jsou dočasně veřejně dostupné ve složce `assets/photos/2020/` jako neoptimalizované originály; jejich varianty jsou vedeny v `photo_variants`. Pátá ověřená fotografie nemá veřejnou kopii, takže se může zobrazit jen odkaz na Google Disk. `assets/photo-manifest.js` je dočasná přesná kopie pěti potvrzených záznamů pro případ, že starší nasazení Apps Script ještě neposkytuje fototabulky; live databáze zůstává autoritativním zdrojem. Před ostrým spuštěním je potřeba ověřit reálnou odezvu Apps Script a nahradit originály optimalizovanými webovými kopiemi.
+- Fotografický modul prochází výměnou; nové nahrávání a správa ještě nejsou dokončeny.
 - Rozsáhlejší analytika (např. porovnání více linek vedle sebe či samostatné nehodové statistiky) není implementována.
 - Před vydáním je nutné ověřit produkční vykreslení na skutečných datech a spustit `node scripts/check.mjs` v běžném Node prostředí.
