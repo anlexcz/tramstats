@@ -1,8 +1,8 @@
 (()=>{'use strict';
 const e=(tag,t)=>{const n=document.createElement(tag);if(t!=null)n.textContent=t;return n;};
 const button=(t,fn)=>{const b=e('button',t);b.type='button';b.className='ui-control';b.onclick=fn;return b;};
-let library=[];
-async function refresh(){const r=await fetch('api/?action=photo_library',{cache:'no-store'});const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error??'Knihovna není dostupná');library=d.photos;return library;}
+let library=[],uploadAvailable=false;
+async function refresh(){const r=await fetch('api/?action=photo_library',{cache:'no-store'});const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error??'Knihovna není dostupná');library=d.photos;uploadAvailable=d.upload_available===true;return library;}
 function thumb(p){const img=e('img');img.alt=p.description||'Fotografie';img.loading='lazy';if(p.thumb&&/^(https:\/\/|\/tramstats\/|assets\/)/.test(p.thumb))img.src=p.thumb;return img;}
 async function variant(bitmap,max){const scale=Math.min(1,max/Math.max(bitmap.width,bitmap.height));const c=e('canvas');c.width=Math.max(1,Math.round(bitmap.width*scale));c.height=Math.max(1,Math.round(bitmap.height*scale));const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(bitmap,0,0,c.width,c.height);return new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(Error('Nelze vytvořit náhled')),'image/jpeg',0.85));}
 async function upload(file,taken,desc){if(file.size>25*1024*1024)throw Error('Soubor je větší než 25 MB');const bmp=await createImageBitmap(file,{imageOrientation:'from-image'});try{const data=new FormData();data.append('original',file);data.append('web',await variant(bmp,1800),'web.jpg');data.append('thumb',await variant(bmp,400),'thumb.jpg');data.append('taken_at',taken);data.append('description',desc);const r=await fetch('api/?action=upload_photo',{method:'POST',body:data});const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error??'Nahrání selhalo');library.unshift(d.photo);return d.photo;}finally{bmp.close();}}
@@ -17,7 +17,7 @@ function picker(date,links,changed,vehicles,onVehicles){
  const apply=button('Použít výběr',()=>{if(uploadBtn.disabled)return;changed([...selected].map(photo_id=>({photo_id})));if(vcheck.checked)onVehicles([...selected],vehicles);dialog.close();});
  const close=button('Zavřít',()=>{if(!uploadBtn.disabled)dialog.close();});
  const uploadBox=e('div');uploadBox.className='shift-form-actions';uploadBox.append(files,taken,desc,uploadBtn);
- dialog.append(heading,e('p','Datum pořízení: prázdné pole použije EXIF, pokud je dostupný. Nahrané soubory zůstanou v knihovně i bez přiřazení.'),uploadBox,status,filter,allLabel,list,vl,apply,close);document.body.append(dialog);dialog.addEventListener('cancel',ev=>{if(uploadBtn.disabled)ev.preventDefault();});dialog.addEventListener('close',()=>dialog.remove());filter.oninput=all.onchange=draw;dialog.showModal();refresh().then(draw).catch(x=>status.textContent=x.message);
+ dialog.append(heading,e('p','Datum pořízení: prázdné pole použije EXIF, pokud je dostupný. Nahrané soubory zůstanou v knihovně i bez přiřazení.'),uploadBox,status,filter,allLabel,list,vl,apply,close);document.body.append(dialog);dialog.addEventListener('cancel',ev=>{if(uploadBtn.disabled)ev.preventDefault();});dialog.addEventListener('close',()=>dialog.remove());filter.oninput=all.onchange=draw;dialog.showModal();uploadBox.hidden=true;refresh().then(()=>{uploadBox.hidden=!uploadAvailable;draw();}).catch(x=>status.textContent=x.message);
 }
 window.TramStatsShiftPhotos={picker,refresh,thumb,lookup:id=>library.find(p=>String(p.id)===String(id))};
 })();

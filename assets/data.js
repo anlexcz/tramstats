@@ -3,7 +3,7 @@
   const API_URL='https://script.google.com/macros/s/AKfycbwVDu4SCysr91opTkdaluTYvoOXXdvFHz26ZfzlaYwn8VJ1GWZzeCg_-PDtYZi23gBiQw/exec';
   const TABLES=['shifts','shift_parts','shift_part_lines','vehicles','depots','lines','shift_types'];
   const PHOTO_TABLES=['photos','photo_variants','shift_photos','shift_part_photos','vehicle_photos'];
-  const CACHE_KEY='tramstats-db-v6-photo-manifest';
+  const CACHE_KEY='tramstats-db-v7-live-only';
   const CACHE_TTL=5*60*1000;
   let loadPromise=null;
   const status={mode:'idle',error:null,photoErrors:[],apiUrl:API_URL,loadedAt:null,source:'TramStats – databáze'};
@@ -180,7 +180,11 @@
       photos:linkedPhotos(shiftPhotoRows.get(row.date))
     })).sort((a,b)=>a.date.localeCompare(b.date));
 
-    for(const shift of shifts)for(const part of shift.parts)part.depot=shift.depot;
+    for(const shift of shifts){
+      const photos=new Map(shift.photos.map(p=>[p.id,p]));
+      for(const part of shift.parts){part.depot=shift.depot;for(const p of part.photos)photos.set(p.id,p);}
+      shift.photos=[...photos.values()];
+    }
 
     return {
       tables:{
@@ -222,37 +226,7 @@
             console.warn('TramStats: photo table unavailable',PHOTO_TABLES[i],photoResults[i].reason);
           }
         }
-        const fallback=window.TramStatsPhotoManifest||{};
-        for(const name of PHOTO_TABLES){
-          const manifestRows=Array.isArray(fallback[name])?fallback[name]:[];
-          const liveRows=raw[name]||[];
-          const rowKey=r=>name==='photos'?String(r.id):name==='photo_variants'?String(r.photo_id)+'|'+String(r.variant):
-            name==='shift_photos'?String(r.shift_date)+'|'+String(r.photo_id):
-            name==='shift_part_photos'?String(r.shift_date)+'|'+String(r.part_no)+'|'+String(r.photo_id):
-            String(r.vehicle_id)+'|'+String(r.photo_id);
-          const known=new Set(liveRows.map(rowKey));
-          for(const r of manifestRows){
-            if(!known.has(rowKey(r))){liveRows.push(r);known.add(rowKey(r));}
-          }
-          raw[name]=liveRows;
-        }
         writeCache(raw);
-      }
-      // Verified public snapshot fills holes in an unavailable or stale photo API.
-      const snapshot=window.TramStatsPhotoSnapshot||{};
-      const relationKeys={
-        photos:r=>String(r.id),photo_variants:r=>String(r.photo_id)+'|'+r.variant,
-        shift_photos:r=>String(r.shift_date)+'|'+r.photo_id,
-        shift_part_photos:r=>String(r.shift_date)+'|'+r.part_no+'|'+r.photo_id,
-        vehicle_photos:r=>String(r.vehicle_id)+'|'+r.photo_id
-      };
-      for(const name of PHOTO_TABLES){
-        const rows=Array.isArray(raw[name])?raw[name]:[];
-        const present=new Set(rows.map(relationKeys[name]));
-        for(const item of snapshot[name]||[]){
-          if(!present.has(relationKeys[name](item))){rows.push(item);present.add(relationKeys[name](item));}
-        }
-        raw[name]=rows;
       }
       const db=normalize(raw);
       status.mode='live';status.loadedAt=new Date().toISOString();

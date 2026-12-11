@@ -7,9 +7,7 @@
     if(variant?.file){
       const url=safeUrl(variant.file);if(url)return url;
     }
-    const fileId=String(photo.originalFile||'').match(/drive\.google\.com\/file\/d\/([\w-]+)/)?.[1];
-    // Browser thumbnail is best-effort: a private Drive file may not load in a public website.
-    return fileId?'https://drive.google.com/thumbnail?id='+encodeURIComponent(fileId)+'&sz=w720':null;
+    return null;
   };
   const normalize=photos=>{
     const seen=new Set();
@@ -25,10 +23,10 @@
         const caption=p.takenAt?esc(p.takenAt.replace('T',' ')):'Čas neuveden';
         const title=esc(p.description||'Fotografie '+(i+1));
         return '<figure class="ts-photo-card" id="'+esc(scope+'-'+p.id.replace(/[^a-zA-Z0-9_-]/g,'_'))+'">'+
-          (src?'<a href="'+esc(original||src)+'" target="_blank" rel="noopener noreferrer" class="ts-photo-frame" aria-label="Otevřít fotografii na Disku">'+
+          (src?'<a href="'+esc(original||src)+'" target="_blank" rel="noopener noreferrer" class="ts-photo-frame" aria-label="Otevřít originál">'+
             '<img loading="lazy" decoding="async" src="'+esc(src)+'" alt="'+title+'" onerror="this.hidden=true;this.nextElementSibling.hidden=false">'+
-            '<span class="ts-photo-unavailable" hidden>Náhled není dostupný<br>Otevřít na Disku</span></a>':
-            '<a href="'+esc(original||'#')+'" target="_blank" rel="noopener noreferrer" class="ts-photo-frame ts-photo-unavailable">Otevřít na Disku</a>')+
+            '<span class="ts-photo-unavailable" hidden>Náhled není dostupný<br>Otevřít originál</span></a>':
+            '<a href="'+esc(original||'#')+'" target="_blank" rel="noopener noreferrer" class="ts-photo-frame ts-photo-unavailable">Otevřít originál</a>')+
           '<figcaption><span>'+caption+'</span>'+(p.description?'<small>'+title+'</small>':'')+'</figcaption></figure>';
       }).join('')+'</div>'+(items.length>1?'<div class="ts-photos-controls"><button type="button" class="ui-control" data-gallery-step="-1" aria-label="Předchozí fotografie">←</button><span class="ts-photos-counter" aria-live="polite">1 / '+items.length+'</span><button type="button" class="ui-control" data-gallery-step="1" aria-label="Další fotografie">→</button></div>':'')+'</section>';
   }

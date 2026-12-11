@@ -49,16 +49,16 @@ if(in_array($relative,['kalendar','kalendar/','sprava','sprava/'],true)){
     header('Content-Type: text/html; charset=utf-8');header('Cache-Control: no-store');
     readfile(__DIR__.'/public/'.($admin?'admin':'calendar').'.html');return;
 }
-if(str_starts_with($relative,'photo-review')&&($user['role']??'')!=='admin'){http_response_code(403);exit;}
+if(preg_match('~^photo-review(?:/|$)~D',$relative)){http_response_code(404);exit;}
 if ($relative === '' || $relative === 'index.html') { header('Location: /tramstats/smeny/'); return; }
 if (preg_match('~^(smena/\d{8}|vuz/[A-Za-z0-9._-]+)/?$~D', $relative)) {
     $relative = '404.html';
-} elseif (in_array($relative, ['smeny','vozy','statistiky','photo-review'], true)) {
+} elseif (in_array($relative, ['smeny','vozy','statistiky'], true)) {
     $relative .= '/index.html';
-} elseif (in_array($relative, ['smeny/','vozy/','statistiky/','photo-review/'], true)) {
+} elseif (in_array($relative, ['smeny/','vozy/','statistiky/'], true)) {
     $relative .= 'index.html';
 }
-if (!preg_match('~^(index\.html|404\.html|(?:smeny|vozy|statistiky|photo-review)/index\.html|assets/[A-Za-z0-9_./-]+)$~D', $relative) ||
+if (!preg_match('~^(index\.html|404\.html|(?:smeny|vozy|statistiky)/index\.html|assets/[A-Za-z0-9_./-]+)$~D', $relative) ||
     preg_match('~(?:^|/)\.\.?(/|$)~', $relative)) { http_response_code(404); exit; }
 $file = realpath($root.'/'.$relative);
 if ($file === false || !is_file($file) || !str_starts_with($file, $root.DIRECTORY_SEPARATOR)) {
@@ -74,11 +74,9 @@ if ($ext === 'js' && $relative === 'assets/data.js') {
     $source = file_get_contents($file);
     $source = preg_replace_callback("~const API_URL='[^']+';~", static fn()=> "const API_URL='/tramstats/api/';", $source, 1, $count);
     if ($count !== 1) { http_response_code(500); exit; }
-    $source=str_replace("const CACHE_KEY='tramstats-db-v6-photo-manifest';","const CACHE_KEY='tramstats-local-auth';",$source);
+    $source=str_replace("const CACHE_KEY='tramstats-db-v7-live-only';","const CACHE_KEY='tramstats-local-auth';",$source);
     $source=str_replace('let raw=!options.force?readCache():null;','let raw=null;',$source);
     $source=str_replace('writeCache(raw);','/* private data: no browser storage */',$source);
-    $source=str_replace('window.TramStatsPhotoManifest||{}','{}',$source);
-    $source=str_replace('window.TramStatsPhotoSnapshot||{}','{}',$source);
     echo $source;
     return;
 }
