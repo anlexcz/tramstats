@@ -8,6 +8,10 @@ $env:TRAMSTATS_DB_NAME='tramstats_test'
 $env:TRAMSTATS_LOCAL_DEV='1'
 function CheckExit { if($LASTEXITCODE -ne 0){throw "Command failed: $LASTEXITCODE"} }
 $server=$null
+$oldPhotoDir=$env:TRAMSTATS_PHOTO_DIR
+$testPhotoDir=Join-Path ([System.IO.Path]::GetTempPath()) ('tramstats-test-'+[guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $testPhotoDir | Out-Null
+$env:TRAMSTATS_PHOTO_DIR=$testPhotoDir
 try {
     Get-ChildItem backend -Recurse -Filter *.php | ForEach-Object { & $php -l $_.FullName; CheckExit }
     & $mysql -u root -h 127.0.0.1 -e "DROP DATABASE IF EXISTS tramstats_test; CREATE DATABASE tramstats_test CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;"
@@ -33,5 +37,7 @@ try {
     Write-Host 'PASS: local application integration'
 } finally {
     if($server -and !$server.HasExited){Stop-Process -Id $server.Id}
+    $env:TRAMSTATS_PHOTO_DIR=$oldPhotoDir
+    Remove-Item -LiteralPath $testPhotoDir -Recurse -Force
     $env:TRAMSTATS_DB_NAME='tramstats'
 }

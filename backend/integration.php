@@ -24,6 +24,12 @@ function req(string $query,?array $data=null,string $cookie='',bool $validOrigin
     if($status>=300)echo "HTTP $status $query: ".($decoded['error']??'no error').PHP_EOL;
     return [$status,$decoded,$session];
 }
+function media_req(string $path,string $cookie='',string $method='GET'):array{
+    global $origin;
+    $raw=file_get_contents($origin.$path,false,stream_context_create(['http'=>['method'=>$method,'header'=>$cookie!==''?'Cookie: '.$cookie:'','ignore_errors'=>true,'follow_location'=>0,'timeout'=>10]]));
+    $h=function_exists('http_get_last_response_headers')?(http_get_last_response_headers()??[]):($http_response_header??[]);
+    return [(int)explode(' ',$h[0]??'HTTP/1.1 0')[1],$raw,implode("\n",$h)];
+}
 $names=[];$date='2099-12-30';
 try{
     if((int)$db->query("SELECT COUNT(*) FROM shifts WHERE date='2099-12-30'")->fetchColumn()!==0)throw new RuntimeException('Fixture date occupied');
@@ -79,6 +85,42 @@ try{
         $s=$load();$links=array_column($s['part_photos'],'source','photo_id');
         expect(!isset($links[$autoPhoto])&&($links[$manualPhoto]??null)==='manual','manual detach suppression and provenance');
         expect(req('table=shift_part_photos',null,$v)[0]===200,'new photo link read API');
+        // Real image bytes in the runner's isolated temporary root.
+        $png=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=',true);
+        expect(is_string($png)&&getimagesizefromstring($png)!==false,'PNG fixture readable');
+        $q=$db->prepare("INSERT INTO photos(sha256,original_name,original_file,mime,size_bytes,width,height,status) VALUES(UNHEX(SHA2(?,256)),?,?,'image/png',?,1,1,'pending')");
+        $q->execute([$png,'pixel.png','fixture/media.png',strlen($png)]);$mediaId=$db->lastInsertId();
+        $root=photo_v2_root();expect(is_dir($root)&&str_starts_with(basename($root),'tramstats-test-'),'isolated media test root');
+        $keys=[];
+        foreach(['orig','web','thumb'] as $variant){
+            $key=photo_storage_key($mediaId,null,$variant,'image/png');$keys[$variant]=$key;
+            $file=$root.DIRECTORY_SEPARATOR.$key;
+            if(!is_dir(dirname($file)))mkdir(dirname($file),0700,true);
+            expect(file_put_contents($file,$png)===strlen($png),'write fixture '.$variant);
+            if($variant!=='orig'){
+                $q=$db->prepare("INSERT INTO photo_variants(photo_id,variant,file,mime,width,height,size_bytes) VALUES(?,?,?,'image/png',1,1,?)");
+                $q->execute([$mediaId,$variant,$key,strlen($png)]);
+            }
+        }
+        $q=$db->prepare('UPDATE photos SET original_file=? WHERE id=?');$q->execute([$keys['orig'],$mediaId]);
+        $url=photo_media_url($mediaId,'orig');
+        expect(media_req($url,$a)[0]===404,'pending media blocked');
+        $q=$db->prepare("UPDATE photos SET status='ready' WHERE id=?");$q->execute([$mediaId]);
+        expect(media_req($url)[0]===401,'anonymous media blocked');
+        foreach(['orig','web','thumb'] as $variant){
+            $url=photo_media_url($mediaId,$variant);
+            foreach([$a,$v] as $cookie){
+                [$code,$bytes,$headers]=media_req($url,$cookie);
+                expect($code===200&&$bytes===$png&&stripos($headers,'Content-Type: image/png')!==false,'authenticated media '.$variant);
+            }
+            [$code,$bytes]=media_req($url,$v,'HEAD');
+            expect($code===200&&$bytes==='','media HEAD '.$variant);
+        }
+        expect(photo_storage_resolve('../pixel.png')===null,'unsafe media key rejected');
+        expect(media_req('/tramstats/media/photos/999999999/orig',$a)[0]===404,'missing media blocked');
+        expect(media_req($url,$a,'POST')[0]===405,'media POST blocked');
+        $q=$db->prepare("UPDATE photos SET status='failed' WHERE id=?");$q->execute([$mediaId]);
+        expect(media_req($url,$a)[0]===404,'failed media blocked');
     }
     $id=(string)$s['parts'][0]['id'];expect(ctype_digit($id)&&(int)$id>0,'stable part identity assigned');
     $body=$payload($s);
@@ -104,6 +146,7 @@ try{
 }catch(Throwable $e){fwrite(STDERR,'FAIL '.$e->getMessage().PHP_EOL);$failed=true;}
 finally{
     if(isset($fixtureAvailable)){$q=$db->prepare('DELETE FROM shifts WHERE date=?');$q->execute([$date]);}
+    if(isset($mediaId)){$q=$db->prepare('DELETE FROM photos WHERE id=?');$q->execute([$mediaId]);}
     if(isset($autoPhoto)){$q=$db->prepare('DELETE FROM photos WHERE id IN (?,?,?)');$q->execute([$autoPhoto,$manualPhoto,$bpPhoto]);}
     foreach($names as $n){$q=$db->prepare('DELETE FROM users WHERE username=?');$q->execute([$n]);}
 }
