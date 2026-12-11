@@ -31,5 +31,5 @@ function photo_library_v2(PDO $db): void {
     $q=$db->prepare("SELECT p.id,p.original_name,p.taken_at,p.description,p.stop_name,p.width,p.height,p.orientation,t.variant AS thumb_variant,w.variant AS web_variant FROM photos p LEFT JOIN photo_variants t ON t.photo_id=p.id AND t.variant='thumb' LEFT JOIN photo_variants w ON w.photo_id=p.id AND w.variant='web' WHERE ".$where." ORDER BY p.taken_at DESC,p.id DESC LIMIT ".$limit." OFFSET ".$offset);
     $q->execute($args);$rows=$q->fetchAll();
     foreach($rows as &$row){$row['id']=(string)$row['id'];$variant=$row['thumb_variant']??$row['web_variant'];$row['thumb']=$variant===null?null:photo_media_url($row['id'],$variant);$row['web']=$row['web_variant']===null?null:photo_media_url($row['id'],'web');unset($row['thumb_variant'],$row['web_variant']);}unset($row);
-    respond(200,['ok'=>true,'photos'=>$rows,'total'=>$total,'page'=>$page,'limit'=>$limit,'upload_available'=>false]);
+    respond(200,['ok'=>true,'photos'=>$rows,'total'=>$total,'page'=>$page,'limit'=>$limit,'upload_available'=>true]);
 }

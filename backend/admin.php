@@ -5,6 +5,7 @@ require_once __DIR__.'/shift-audit.php';
 require_once __DIR__.'/shift-editor.php';
 require_once __DIR__.'/photo-upload.php';
 require_once __DIR__.'/photo-library.php';
+require_once __DIR__.'/photo-upload-v2.php';
 function admin_action(PDO $db,array $user,string $action): void {
     if($user['role']!=='admin')respond(403,['ok'=>false,'error'=>'Admin required']);
     if($action==='km_audit'){
@@ -68,7 +69,7 @@ function admin_action(PDO $db,array $user,string $action): void {
     require_same_origin();
     if(($_SERVER['REQUEST_METHOD']??'')!=='POST')respond(405,['ok'=>false,'error'=>'POST required']);
     if($action==='upload_photo'){
-        if(photos_v2($db))respond(409,['ok'=>false,'error'=>'Nové nahrávání fotografií zatím není aktivní.']);
+        if(photos_v2($db))upload_photo_v2($db,$user);
         upload_photo($db,$user);
     }
     $body=json_decode(file_get_contents('php://input'),true);

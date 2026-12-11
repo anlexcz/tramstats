@@ -10,3 +10,6 @@
 .photo-library-tile[aria-pressed=true]{outline:2px solid currentColor;outline-offset:-2px}
 .photo-library-selected button{max-width:100%;overflow-wrap:anywhere}
 @media(max-width:480px){.photo-library-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+#photo-upload progress{width:100%;accent-color:var(--ink)}
+.photo-upload-results{max-height:20rem;overflow:auto;overflow-wrap:anywhere}

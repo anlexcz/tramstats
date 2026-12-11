@@ -43,6 +43,11 @@ if(preg_match('~^smena/(nova|[0-9]{8}/upravit)/?$~D',$relative)){
     header('Content-Type: text/html; charset=utf-8');header('Cache-Control: no-store');
     readfile(__DIR__.'/public/shift-form.html');return;
 }
+if(in_array($relative,['sprava/fotografie','sprava/fotografie/'],true)){
+    if($user['role']!=='admin'){http_response_code(403);exit;}
+    header('Content-Type: text/html; charset=utf-8');header('Cache-Control: no-store');
+    readfile(__DIR__.'/public/photo-library.html');return;
+}
 if(in_array($relative,['kalendar','kalendar/','sprava','sprava/'],true)){
     $admin=str_starts_with($relative,'sprava');
     if($admin&&$user['role']!=='admin'){http_response_code(403);exit;}
