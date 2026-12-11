@@ -80,6 +80,10 @@ function admin_action(PDO $db,array $user,string $action): void {
     }
     $body=json_decode(file_get_contents('php://input'),true);
     if(!is_array($body))respond(400,['ok'=>false,'error'=>'Invalid JSON']);
+    if($action==='delete_photos'){
+        if(!photos_v2($db))respond(409,['ok'=>false,'error'=>'Vyžaduje nové fotografické schéma.']);
+        photo_admin_delete($db,$body);
+    }
     if($action==='save_photo'){
         if(!photos_v2($db))respond(409,['ok'=>false,'error'=>'Vyžaduje nové fotografické schéma.']);
         photo_admin_save($db,$body);

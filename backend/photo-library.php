@@ -7,8 +7,8 @@ function photo_library_v2(PDO $db): void {
         if(!is_string($v))respond(400,['ok'=>false,'error'=>'Neplatný filtr.']);
         return $v;
     };
-    $page=$get('page','1');$limit=$get('limit','48');$search=trim($get('q'));$from=$get('from');$to=$get('to');$ids=$get('ids');$match=$get('match');
-    if(!ctype_digit($page)||strlen($page)>6||(int)$page<1||!ctype_digit($limit)||(int)$limit<1||(int)$limit>100||strlen($search)>400||strlen($ids)>2200)respond(400,['ok'=>false,'error'=>'Neplatné parametry knihovny.']);
+    $page=$get('page','1');$limit=$get('limit','48');$search=trim($get('q'));$from=$get('from');$to=$get('to');$ids=$get('ids');$match=$get('match');$vehicle=trim($get('vehicle'));
+    if(!ctype_digit($page)||strlen($page)>6||(int)$page<1||!ctype_digit($limit)||(int)$limit<1||(int)$limit>100||strlen($search)>400||strlen($ids)>2200||strlen($vehicle)>16)respond(400,['ok'=>false,'error'=>'Neplatné parametry knihovny.']);
     $page=(int)$page;$limit=(int)$limit;
     $validTime=static function(string $s):bool {
         $d=DateTimeImmutable::createFromFormat('!Y-m-d H:i:s',$s);
@@ -21,6 +21,7 @@ function photo_library_v2(PDO $db): void {
         if(count($list)>100||array_filter($list,static fn($id)=>!preg_match('/^[1-9][0-9]{0,19}$/D',$id)))respond(400,['ok'=>false,'error'=>'Neplatná ID fotografií.']);
         $where[]='p.id IN ('.implode(',',array_fill(0,count($list),'?')).')';$args=$list;
     }else{
+        if($vehicle!==''){$where[]='EXISTS(SELECT 1 FROM vehicle_photos v WHERE v.photo_id=p.id AND v.vehicle_id=?)';$args[]=$vehicle;}
         if($from!==''){$where[]='p.taken_at>=?';$args[]=$from;}
         if($to!==''){$where[]='p.taken_at<?';$args[]=$to;}
         if($search!==''){$where[]="LOCATE(LOWER(?),LOWER(CONCAT_WS(' ',p.id,p.original_name,p.taken_at,p.description,p.stop_name)))>0";$args[]=$search;}

@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/photo-admin-storage.php';
 function photo_admin_id(mixed $v):string {
     if((!is_string($v)&&!is_int($v))||!preg_match('/^[1-9][0-9]{0,19}$/D',(string)$v))throw new InvalidArgumentException('Neplatné ID.');
     return (string)$v;
@@ -23,6 +24,7 @@ function photo_admin_candidates(PDO $db,mixed $date):array {
     return ['exists'=>$exists,'parts'=>$rows];
 }
 function photo_admin_save(PDO $db,array $body):void {
+    $moves=[];
     try{
         $id=photo_admin_id($body['id']??null);$db->beginTransaction();
         $q=$db->prepare("SELECT id FROM photos WHERE id=? AND status='ready' FOR UPDATE");$q->execute([$id]);if(!$q->fetchColumn())throw new InvalidArgumentException('Fotografie neexistuje.');
@@ -40,6 +42,17 @@ function photo_admin_save(PDO $db,array $body):void {
         }
         if($mode==='shift'){$date=record_value('date',$body['shift_date']??null,true);if(!photo_admin_candidates($db,$date)['exists'])throw new InvalidArgumentException('Směna neexistuje.');}
         if($mode==='part'){$part=photo_admin_id($body['part_id']??null);$q=$db->prepare('SELECT id FROM shift_parts WHERE id=?');$q->execute([$part]);if(!$q->fetchColumn())throw new InvalidArgumentException('Část neexistuje.');}
+        if(array_key_exists('taken_at',$body)){
+            $taken=$body['taken_at'];
+            if(!is_string($taken)&&$taken!==null)throw new InvalidArgumentException('Neplatný čas pořízení.');
+            $taken=$taken===null||$taken===''?null:str_replace('T',' ',$taken);
+            if($taken!==null){
+                if(strlen($taken)===16)$taken.=':00';
+                $dt=DateTimeImmutable::createFromFormat('!Y-m-d H:i:s',$taken,new DateTimeZone('UTC'));
+                if(!$dt||$dt->format('Y-m-d H:i:s')!==$taken||(int)substr($taken,0,4)<1000)throw new InvalidArgumentException('Neplatný čas pořízení.');
+            }
+            if($taken!==$old['taken_at'])photo_admin_change_time($db,$id,$taken,$moves);
+        }
         $q=$db->prepare('UPDATE photos SET stop_name=?,description=? WHERE id=?');$q->execute([$stop,$desc,$id]);
         if($mode!=='keep'){
             foreach(['shift_part_photos','shift_photos'] as $table){$q=$db->prepare("DELETE FROM $table WHERE photo_id=?");$q->execute([$id]);}
@@ -52,5 +65,5 @@ function photo_admin_save(PDO $db,array $body):void {
             $q=$db->prepare("INSERT INTO vehicle_photos(vehicle_id,photo_id,source) VALUES(?,?,'manual') ON DUPLICATE KEY UPDATE source='manual'");foreach($vehicles as $v)$q->execute([$v,$id]);
         }
         photo_reconcile($db,$id);$result=photo_admin_detail($db,$id);$db->commit();respond(200,['ok'=>true,'photo'=>$result]);
-    }catch(Throwable $e){if($db->inTransaction())$db->rollBack();if(!$e instanceof InvalidArgumentException)error_log($e->getMessage());respond($e instanceof InvalidArgumentException?400:500,['ok'=>false,'error'=>$e instanceof InvalidArgumentException?$e->getMessage():'Uložení fotografie selhalo.']);}
+    }catch(Throwable $e){if($db->inTransaction())$db->rollBack();photo_admin_restore_moves($moves);if(!$e instanceof InvalidArgumentException)error_log($e->getMessage());respond($e instanceof InvalidArgumentException?400:500,['ok'=>false,'error'=>$e instanceof InvalidArgumentException?$e->getMessage():'Uložení fotografie selhalo.']);}
 }

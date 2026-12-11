@@ -145,11 +145,30 @@ try{
             [$code,$bytes]=media_req($url,$v,'HEAD');
             expect($code===200&&$bytes==='','media HEAD '.$variant);
         }
+        [$code,$d]=req('action=photo_detail&id='.$mediaId,null,$a);
+        $edit=['id'=>$mediaId,'revision'=>$d['photo']['revision'],'taken_at'=>'2099-12-30T23:40:00','mode'=>'auto'];
+        [$code,$d]=req('action=save_photo',$edit,$a);
+        expect($code===200&&$d['photo']['taken_at_source']==='manual'&&$d['photo']['parts'][0]['source']==='auto','capture time correction and rematch');
+        foreach($keys as $kind=>$key){
+            expect(photo_storage_resolve($key)===null,'old key removed '.$kind);
+            expect(photo_storage_resolve(photo_storage_key($mediaId,'2099-12-30 23:40:00',$kind,'image/png'))!==null,'corrected key exists '.$kind);
+            expect(media_req(photo_media_url($mediaId,$kind),$a)[1]===$png,'corrected media bytes '.$kind);
+        }
+        expect(req('action=delete_photos',['ids'=>[$mediaId],'confirm'=>true],$v)[0]===403,'photo delete admin only');
+        expect(req('action=delete_photos',['ids'=>[$mediaId]],$a)[0]===400,'photo delete confirmation');
+        expect(req('action=delete_photos',['ids'=>[$mediaId,'999999999'],'confirm'=>true],$a)[0]===400,'invalid batch no deletion');
+        expect(media_req(photo_media_url($mediaId,'orig'),$a)[0]===200,'invalid batch preserves file');
         expect(photo_storage_resolve('../pixel.png')===null,'unsafe media key rejected');
         expect(media_req('/tramstats/media/photos/999999999/orig',$a)[0]===404,'missing media blocked');
         expect(media_req($url,$a,'POST')[0]===405,'media POST blocked');
         $q=$db->prepare("UPDATE photos SET status='failed' WHERE id=?");$q->execute([$mediaId]);
         expect(media_req($url,$a)[0]===404,'failed media blocked');
+        $q=$db->prepare("UPDATE photos SET status='ready' WHERE id=?");$q->execute([$mediaId]);
+        [$code,$d]=req('action=delete_photos',['ids'=>[$mediaId],'confirm'=>true],$a);
+        expect($code===200&&!$d['cleanup_pending'],'photo deletion complete');
+        foreach(['orig','web','thumb'] as $kind)expect(photo_storage_resolve(photo_storage_key($mediaId,'2099-12-30 23:40:00',$kind,'image/png'))===null,'deleted file '.$kind);
+        $q=$db->prepare('SELECT COUNT(*) FROM shift_part_photos WHERE photo_id=?');$q->execute([$mediaId]);expect((int)$q->fetchColumn()===0,'photo delete cascade');
+        $s=$load();
     }
     $id=(string)$s['parts'][0]['id'];expect(ctype_digit($id)&&(int)$id>0,'stable part identity assigned');
     $body=$payload($s);

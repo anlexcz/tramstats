@@ -19,3 +19,7 @@
 .photo-detail-form label{display:grid;gap:var(--space-1)}
 .photo-detail-form label[hidden]{display:none}
 .photo-detail-form input,.photo-detail-form select,.photo-detail-form textarea{width:100%;box-sizing:border-box}
+
+.photo-library-entry{display:flex;flex-direction:column;gap:var(--space-1);min-width:0}
+.photo-library-entry>input{align-self:flex-start;margin:0}
+.photo-library-entry>.photo-library-tile{width:100%;flex:1}
