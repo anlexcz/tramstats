@@ -4,6 +4,7 @@ require_once __DIR__.'/records.php';
 require_once __DIR__.'/shift-audit.php';
 require_once __DIR__.'/shift-editor.php';
 require_once __DIR__.'/photo-upload.php';
+require_once __DIR__.'/photo-library.php';
 function admin_action(PDO $db,array $user,string $action): void {
     if($user['role']!=='admin')respond(403,['ok'=>false,'error'=>'Admin required']);
     if($action==='km_audit'){
@@ -15,12 +16,8 @@ function admin_action(PDO $db,array $user,string $action): void {
     }
     if($action==='photo_library'){
         if(($_SERVER['REQUEST_METHOD']??'')!=='GET')respond(405,['ok'=>false,'error'=>'GET required']);
+        if(photos_v2($db))photo_library_v2($db);
         $q=$db->query("SELECT p.id,p.taken_at,p.description,COALESCE(t.file,w.file) AS thumb FROM photos p LEFT JOIN photo_variants t ON t.photo_id=p.id AND t.variant='thumb' LEFT JOIN photo_variants w ON w.photo_id=p.id AND w.variant='web' ORDER BY p.taken_at DESC,p.id");
-        if(photos_v2($db)){
-            $rows=$db->query("SELECT p.id,p.taken_at,p.description,t.variant AS thumb_variant,w.variant AS web_variant FROM photos p LEFT JOIN photo_variants t ON t.photo_id=p.id AND t.variant='thumb' LEFT JOIN photo_variants w ON w.photo_id=p.id AND w.variant='web' WHERE p.status='ready' ORDER BY p.taken_at DESC,p.id")->fetchAll();
-            foreach($rows as &$row){$variant=$row['thumb_variant']??$row['web_variant'];$row['thumb']=$variant===null?null:photo_media_url($row['id'],$variant);unset($row['thumb_variant'],$row['web_variant']);}unset($row);
-            respond(200,['ok'=>true,'photos'=>$rows,'upload_available'=>false]);
-        }
         respond(200,['ok'=>true,'photos'=>$q->fetchAll(),'upload_available'=>true]);
     }
     if($action==='bp_places'){

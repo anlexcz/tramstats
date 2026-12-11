@@ -1,0 +1,35 @@
+<?php
+declare(strict_types=1);
+// Admin-only ready-photo catalogue. No filesystem paths in the response.
+function photo_library_v2(PDO $db): void {
+    $get=static function(string $key,string $default=''):string {
+        $v=$_GET[$key]??$default;
+        if(!is_string($v))respond(400,['ok'=>false,'error'=>'Neplatný filtr.']);
+        return $v;
+    };
+    $page=$get('page','1');$limit=$get('limit','48');$search=trim($get('q'));$from=$get('from');$to=$get('to');$ids=$get('ids');
+    if(!ctype_digit($page)||strlen($page)>6||(int)$page<1||!ctype_digit($limit)||(int)$limit<1||(int)$limit>100||strlen($search)>400||strlen($ids)>2200)respond(400,['ok'=>false,'error'=>'Neplatné parametry knihovny.']);
+    $page=(int)$page;$limit=(int)$limit;
+    $validTime=static function(string $s):bool {
+        $d=DateTimeImmutable::createFromFormat('!Y-m-d H:i:s',$s);
+        return $d!==false&&$d->format('Y-m-d H:i:s')===$s;
+    };
+    if(($from!==''&&!$validTime($from))||($to!==''&&!$validTime($to))||($from!==''&&$to!==''&&$from>=$to))respond(400,['ok'=>false,'error'=>'Neplatný časový rozsah.']);
+    $where=["p.status='ready'"];$args=[];
+    if($ids!==''){
+        $list=explode(',',$ids);
+        if(count($list)>100||array_filter($list,static fn($id)=>!preg_match('/^[1-9][0-9]{0,19}$/D',$id)))respond(400,['ok'=>false,'error'=>'Neplatná ID fotografií.']);
+        $where[]='p.id IN ('.implode(',',array_fill(0,count($list),'?')).')';$args=$list;
+    }else{
+        if($from!==''){$where[]='p.taken_at>=?';$args[]=$from;}
+        if($to!==''){$where[]='p.taken_at<?';$args[]=$to;}
+        if($search!==''){$where[]="LOCATE(LOWER(?),LOWER(CONCAT_WS(' ',p.id,p.original_name,p.taken_at,p.description,p.stop_name)))>0";$args[]=$search;}
+    }
+    $where=implode(' AND ',$where);
+    $q=$db->prepare('SELECT COUNT(*) FROM photos p WHERE '.$where);$q->execute($args);$total=(int)$q->fetchColumn();
+    $offset=($page-1)*$limit;
+    $q=$db->prepare("SELECT p.id,p.original_name,p.taken_at,p.description,p.stop_name,p.width,p.height,p.orientation,t.variant AS thumb_variant,w.variant AS web_variant FROM photos p LEFT JOIN photo_variants t ON t.photo_id=p.id AND t.variant='thumb' LEFT JOIN photo_variants w ON w.photo_id=p.id AND w.variant='web' WHERE ".$where." ORDER BY p.taken_at DESC,p.id DESC LIMIT ".$limit." OFFSET ".$offset);
+    $q->execute($args);$rows=$q->fetchAll();
+    foreach($rows as &$row){$row['id']=(string)$row['id'];$variant=$row['thumb_variant']??$row['web_variant'];$row['thumb']=$variant===null?null:photo_media_url($row['id'],$variant);$row['web']=$row['web_variant']===null?null:photo_media_url($row['id'],'web');unset($row['thumb_variant'],$row['web_variant']);}unset($row);
+    respond(200,['ok'=>true,'photos'=>$rows,'total'=>$total,'page'=>$page,'limit'=>$limit,'upload_available'=>false]);
+}

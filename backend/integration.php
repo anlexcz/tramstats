@@ -75,6 +75,16 @@ try{
         $q->execute(['fixture-auto','a.jpg','fixture/a.jpg',$date.' 23:30:00']);$autoPhoto=$db->lastInsertId();
         $q->execute(['fixture-manual','b.jpg','fixture/b.jpg',$date.' 20:00:00']);$manualPhoto=$db->lastInsertId();
         $q->execute(['fixture-bp','c.jpg','fixture/c.jpg','2099-12-31 00:15:00']);$bpPhoto=$db->lastInsertId();
+        expect(req('action=photo_library',null,$v)[0]===403,'photo library admin only');
+        [$code,$lib]=req('action=photo_library&limit=1&page=2',null,$a);
+        expect($code===200&&$lib['total']===3&&count($lib['photos'])===1&&$lib['page']===2,'photo library pagination');
+        [$code,$lib]=req('action=photo_library&from=2099-12-30%2023:00:00&to=2099-12-31%2000:30:00',null,$a);
+        expect($code===200&&$lib['total']===2,'photo library overnight range');
+        [$code,$lib]=req('action=photo_library&q=b.jpg',null,$a);
+        expect($code===200&&$lib['total']===1&&(string)$lib['photos'][0]['id']===(string)$manualPhoto&&!isset($lib['photos'][0]['original_file']),'photo library search and private paths');
+        [$code,$lib]=req('action=photo_library&ids='.$manualPhoto,null,$a);
+        expect($code===200&&$lib['total']===1,'photo library selected ID lookup');
+        expect(req('action=photo_library&limit=101',null,$a)[0]===400,'photo library limit validation');
         $q=$db->prepare("INSERT INTO shift_part_photos(part_id,photo_id,source) VALUES(?,?,'manual')");$q->execute([$s['parts'][0]['id'],$manualPhoto]);
         $s=$load();$body=$payload($s);
         expect(req('action=save_shift_editor',$body,$a)[0]===200,'photo matching save');

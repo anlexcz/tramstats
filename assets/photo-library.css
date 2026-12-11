@@ -1,0 +1,12 @@
+/* Shared photo catalogue and editor picker. */
+.photo-library-dialog{width:min(94vw,900px);max-height:90vh;overflow:auto;background:var(--surface);color:var(--ink);border:var(--edge);padding:var(--space-4)}
+.photo-library-dialog::backdrop{background:#0009}
+.photo-library-controls,.photo-library-selected{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin-block:var(--space-2)}
+.photo-library-controls input[type=search]{flex:1;min-width:0}
+.photo-library-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:var(--space-2);margin-block:var(--space-3)}
+.photo-library-tile{display:flex;flex-direction:column;align-items:stretch;gap:var(--space-1);text-align:left;overflow-wrap:anywhere;min-width:0;color:inherit;text-decoration:none}
+.photo-library-tile img{width:100%;height:auto;object-fit:contain}
+.photo-library-dialog .photo-library-tile img{aspect-ratio:4/3;object-fit:contain}
+.photo-library-tile[aria-pressed=true]{outline:2px solid currentColor;outline-offset:-2px}
+.photo-library-selected button{max-width:100%;overflow-wrap:anywhere}
+@media(max-width:480px){.photo-library-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
