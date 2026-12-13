@@ -145,3 +145,5 @@
 /* A single location automation control and consistent incomplete metadata. */
 .photo-location-row .photo-icon.is-automatic:disabled{opacity:1;color:var(--muted,#a1a5ad);background:transparent;border-color:transparent;cursor:default}
 .page-photo-library .photo-tile-meta .photo-missing,.page-photo-library .photo-tile-meta .photo-missing .photo-meta-icon{color:#ecad4c}
+
+.photo-batch-dialog{width:min(540px,calc(100% - 24px));max-height:90vh;overflow:auto}.photo-batch-form{padding:var(--space-3)}.photo-batch-fields{display:grid;gap:var(--space-2)}.photo-batch-dialog .photo-detail-footer{justify-content:flex-end;gap:var(--space-2)}

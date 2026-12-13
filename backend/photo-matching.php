@@ -39,6 +39,10 @@ function photo_reconcile(PDO $db,string $id): void {
             $q=$db->prepare("INSERT INTO shift_part_photos(part_id,photo_id,source) VALUES(?,?,'auto')");$q->execute([$parts[0]['id'],$id]);
         }
     }
+    photo_reconcile_vehicles($db,$id);
+}
+function photo_reconcile_vehicles(PDO $db,string $id):void {
+    $q=$db->prepare('SELECT * FROM photos WHERE id=? FOR UPDATE');$q->execute([$id]);$p=$q->fetch();if(!$p)return;
     // Never overwrite explicit vehicle links. Respect manual detach suppression.
     $q=$db->prepare("DELETE FROM vehicle_photos WHERE photo_id=? AND source='derived'");$q->execute([$id]);
     if((int)($p['vehicle_override']??0)===1||(int)$p['auto_match_enabled']!==1)return;

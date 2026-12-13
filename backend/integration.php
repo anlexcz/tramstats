@@ -158,6 +158,20 @@ try{
             expect($code===200&&$d['photo']['vehicles']===[],'explicit empty vehicles');
             [$code,$d]=req('action=save_photo',['id'=>$autoPhoto,'revision'=>$d['photo']['revision'],'vehicle_override'=>false,'manual_vehicles'=>[]],$a);
             expect($code===200&&array_column($d['photo']['vehicles'],'vehicle_id')===['TEST1'],'restore derived vehicle');
+            $batch=['ids'=>[$autoPhoto,$manualPhoto],'operation'=>'description','value'=>'Batch test','confirm'=>true];
+            expect(req('action=photo_batch_edit',$batch,$v)[0]===403,'batch edit admin only');
+            expect(req('action=photo_batch_edit',$batch,$a,false)[0]===403,'batch edit same origin');
+            $before=req('action=photo_detail&id='.$autoPhoto,null,$a)[1]['photo'];
+            $invalid=$batch;$invalid['ids'][]='999999999';expect(req('action=photo_batch_edit',$invalid,$a)[0]===400,'batch invalid id atomic rejection');
+            expect(req('action=photo_detail&id='.$autoPhoto,null,$a)[1]['photo']['description']===$before['description'],'batch failure preserves metadata');
+            [$code,$d]=req('action=photo_batch_edit',$batch,$a);expect($code===200&&$d['updated']===2,'batch description two photos');
+            $after=req('action=photo_detail&id='.$autoPhoto,null,$a)[1]['photo'];
+            expect($after['description']==='Batch test'&&$after['parts']===$before['parts']&&$after['vehicles']===$before['vehicles']&&$after['stop_name']===$before['stop_name'],'batch preserves unrelated fields');
+            [$code,$d]=req('action=photo_batch_edit',['ids'=>[$autoPhoto,$manualPhoto],'operation'=>'vehicles','value'=>['TEST2'],'confirm'=>true],$a);
+            expect($code===200&&$d['updated']===2,'batch manual vehicles');
+            $after=req('action=photo_detail&id='.$autoPhoto,null,$a)[1]['photo'];expect(array_column($after['vehicles'],'vehicle_id')===['TEST2']&&$after['parts']===$before['parts'],'batch vehicle independent of shift');
+            [$code,$d]=req('action=photo_batch_edit',['ids'=>[$autoPhoto,$manualPhoto],'operation'=>'auto_place','confirm'=>true],$a);
+            expect($code===200&&$d['updated']===1&&count($d['skipped'])===1,'batch automatic location skips missing GPS');
             $s=$load();
         }
         // Real image bytes in the runner's isolated temporary root.

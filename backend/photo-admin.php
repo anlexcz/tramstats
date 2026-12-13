@@ -88,3 +88,63 @@ function photo_admin_save(PDO $db,array $body):void {
         photo_reconcile($db,$id);$result=photo_admin_detail($db,$id);$db->commit();respond(200,['ok'=>true,'photo'=>$result]);
     }catch(Throwable $e){if($db->inTransaction())$db->rollBack();photo_admin_restore_moves($moves);if(!$e instanceof InvalidArgumentException)error_log($e->getMessage());respond($e instanceof InvalidArgumentException?400:500,['ok'=>false,'error'=>$e instanceof InvalidArgumentException?$e->getMessage():'Uložení fotografie selhalo.']);}
 }
+
+/** Atomic, explicitly scoped batch edits. No capture-time or filesystem changes. */
+function photo_admin_batch(PDO $db,array $body):void {
+    try{
+        $ids=$body['ids']??null;$op=$body['operation']??null;
+        if(!is_array($ids)||!array_is_list($ids)||count($ids)<1||count($ids)>100||($body['confirm']??false)!==true)throw new InvalidArgumentException('Potvrďte výběr 1 až 100 fotografií.');
+        if(!in_array($op,['place','description','vehicles','shift','auto_place','auto_vehicles','auto_shift'],true))throw new InvalidArgumentException('Neplatná hromadná akce.');
+        $ids=array_values(array_unique(array_map('photo_admin_id',$ids)));sort($ids,SORT_STRING);
+        $db->beginTransaction();
+        $q=$db->prepare("SELECT id FROM photos WHERE id=? AND status='ready' FOR UPDATE");
+        foreach($ids as $id){$q->execute([$id]);if(!$q->fetchColumn())throw new InvalidArgumentException('Fotografie neexistuje: '.$id);}
+        $value=$body['value']??null;
+        if(in_array($op,['place','description'],true)){
+            if(!array_key_exists('value',$body)||!is_string($value)||!preg_match('//u',$value))throw new InvalidArgumentException('Neplatný text.');
+            $value=record_value($op==='place'?'stop_name':'description',$value,false);
+            if($op==='place'&&$value!==null&&preg_match_all('/./us',$value)>150)throw new InvalidArgumentException('Místo je příliš dlouhé.');
+        }
+        if(in_array($op,['place','auto_place'],true)&&!photo_location_enabled($db))throw new InvalidArgumentException('Vyžaduje migraci 005.');
+        if(in_array($op,['vehicles','auto_vehicles'],true)){
+            if(!(bool)$db->query("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='photos' AND column_name='vehicle_override'")->fetchColumn())throw new InvalidArgumentException('Vyžaduje migraci 006.');
+            $vehicles=$op==='auto_vehicles'?[]:$value;
+            if(!is_array($vehicles)||!array_is_list($vehicles)||count($vehicles)>50)throw new InvalidArgumentException('Neplatný seznam vozů.');
+            $vehicles=array_unique(array_map(static fn($v)=>record_value('vehicle_id',$v,true),$vehicles));
+            $q=$db->prepare('SELECT id FROM vehicles WHERE id=?');foreach($vehicles as $v){$q->execute([$v]);if(!$q->fetchColumn())throw new InvalidArgumentException('Neznámý vůz: '.$v);}
+        }
+        if($op==='shift'){
+            $mode=$body['mode']??null;
+            if(!in_array($mode,['none','shift','part'],true))throw new InvalidArgumentException('Neplatný výkon.');
+            if($mode!=='none'){
+                $date=record_value('date',$body['shift_date']??null,true);$c=photo_admin_candidates($db,$date);
+                if(!$c['exists'])throw new InvalidArgumentException('Směna neexistuje.');
+                if($mode==='part'){$part=photo_admin_id($body['part_id']??null);if(!in_array($part,array_column($c['parts'],'part_id'),true))throw new InvalidArgumentException('Část nepatří ke směně.');}
+            }
+        }
+        $updated=0;$skipped=[];
+        foreach($ids as $id){
+            if($op==='place'){$q=$db->prepare("UPDATE photos SET stop_name=?,location_source='manual',location_distance_m=NULL,location_ref=NULL WHERE id=?");$q->execute([$value,$id]);}
+            elseif($op==='description'){$q=$db->prepare('UPDATE photos SET description=? WHERE id=?');$q->execute([$value,$id]);}
+            elseif($op==='auto_place'){
+                $p=photo_admin_detail($db,$id);$v=$p['location_candidate']??null;
+                if(!$v||$v['suggestion']){$skipped[]=$id;continue;}
+                $q=$db->prepare('UPDATE photos SET stop_name=?,location_source=?,location_distance_m=?,location_ref=? WHERE id=?');$q->execute([$v['name'],$v['source'],$v['distance'],$v['ref'],$id]);
+            }elseif(in_array($op,['vehicles','auto_vehicles'],true)){
+                $q=$db->prepare('UPDATE photos SET vehicle_override=? WHERE id=?');$q->execute([$op==='vehicles'?1:0,$id]);
+                $q=$db->prepare('DELETE FROM vehicle_photos WHERE photo_id=?');$q->execute([$id]);
+                $q=$db->prepare("INSERT INTO vehicle_photos(vehicle_id,photo_id,source) VALUES(?,?,'manual')");foreach($vehicles as $v)$q->execute([$v,$id]);
+                if($op==='auto_vehicles')photo_reconcile_vehicles($db,$id);
+            }else{
+                $m=$op==='auto_shift'?'auto':$mode;
+                foreach(['shift_part_photos','shift_photos'] as $table){$q=$db->prepare("DELETE FROM $table WHERE photo_id=?");$q->execute([$id]);}
+                $q=$db->prepare('UPDATE photos SET auto_match_enabled=? WHERE id=?');$q->execute([$m==='none'?0:1,$id]);
+                if($m==='shift'){$q=$db->prepare("INSERT INTO shift_photos(shift_date,photo_id,source) VALUES(?,?,'manual')");$q->execute([$date,$id]);}
+                if($m==='part'){$q=$db->prepare("INSERT INTO shift_part_photos(part_id,photo_id,source) VALUES(?,?,'manual')");$q->execute([$part,$id]);}
+                photo_reconcile($db,$id);
+            }
+            $updated++;
+        }
+        $db->commit();respond(200,['ok'=>true,'updated'=>$updated,'skipped'=>$skipped]);
+    }catch(Throwable $e){if($db->inTransaction())$db->rollBack();if(!$e instanceof InvalidArgumentException)error_log($e->getMessage());respond($e instanceof InvalidArgumentException?400:500,['ok'=>false,'error'=>$e instanceof InvalidArgumentException?$e->getMessage():'Hromadná úprava selhala.']);}
+}

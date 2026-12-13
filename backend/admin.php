@@ -91,6 +91,10 @@ function admin_action(PDO $db,array $user,string $action): void {
         foreach($ids as $id)$result[]=['id'=>$id,'candidate'=>photo_location_apply($db,$id)];
         $db->commit();respond(200,['ok'=>true,'results'=>$result]);
     }
+    if($action==='photo_batch_edit'){
+        if(!photos_v2($db))respond(409,['ok'=>false,'error'=>'Vyžaduje nové fotografické schéma.']);
+        photo_admin_batch($db,$body);
+    }
     if($action==='delete_photos'){
         if(!photos_v2($db))respond(409,['ok'=>false,'error'=>'Vyžaduje nové fotografické schéma.']);
         photo_admin_delete($db,$body);
