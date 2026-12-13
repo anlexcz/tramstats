@@ -53,3 +53,33 @@
 .shift-bp-place{order:3;flex:0 0 100%;padding-left:18px}.shift-bp-place:empty{display:none}
 .shift-summary-table th,.shift-summary-table td{padding:var(--space-2)}
 }
+
+/* Keep the hero proportional to the summary, rather than to half the page width. */
+.shift-hero-gallery{justify-self:end;width:100%;max-width:calc(var(--shift-summary-height,300px) * 4 / 3)}
+.shift-hero-gallery .ts-photos{margin:0}
+.shift-hero-gallery .ts-photo-placeholder{width:100%}
+.shift-hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+/* Compact performance rows: line/order together, then course, time, duration,
+   distance and vehicle information. No redundant column headings. */
+.shift-part{grid-template-columns:minmax(35px, .55fr) minmax(26px,.4fr) minmax(42px,.6fr) minmax(105px,1.55fr) minmax(46px,.65fr) minmax(76px,1fr) minmax(38px,.55fr) minmax(90px,1.35fr) 40px;column-gap:var(--space-2)}
+.shift-line,.shift-order{font-size:var(--font-emphasis)}
+.shift-order:not(:empty):before{content:"/"}
+.shift-order{margin-left:calc(-1 * var(--space-2))}
+.shift-interval,.shift-duration{color:var(--text-secondary)}
+.shift-part .shift-km{text-align:right}
+.shift-part .shift-type{text-align:right}
+.shift-part .shift-vehicles{padding-left:var(--space-1)}
+@media(min-width:901px){
+.shift-part{grid-template-columns:minmax(28px,max-content) minmax(30px,max-content) minmax(42px,1fr) minmax(110px,1.3fr) minmax(48px,.65fr) minmax(80px,1fr) minmax(42px,.65fr) minmax(95px,1.1fr) 40px}
+.shift-part.is-special .shift-line{grid-column:1/3}
+}
+@media(max-width:1023px){
+.shift-hero{grid-template-columns:minmax(0,1fr)}
+.shift-hero-gallery{justify-self:center;max-width:min(100%,calc(var(--shift-summary-height,240px) * 4 / 3))}
+}
+@media(max-width:900px){
+.shift-part{grid-template-columns:max-content max-content minmax(0,1fr) auto auto}
+.shift-order{margin-left:calc(-1 * var(--space-2))}
+.shift-part .shift-type{text-align:left}
+.shift-part .shift-vehicles{padding-left:0}
+}
