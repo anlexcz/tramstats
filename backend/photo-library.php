@@ -40,5 +40,12 @@ function photo_library_v2(PDO $db): void {
     $q=$db->prepare("SELECT p.id,p.original_name,p.taken_at,p.description,p.stop_name,p.width,p.height,p.orientation,".$linked." AS linked,t.variant AS thumb_variant,w.variant AS web_variant FROM photos p LEFT JOIN photo_variants t ON t.photo_id=p.id AND t.variant='thumb' LEFT JOIN photo_variants w ON w.photo_id=p.id AND w.variant='web' WHERE ".$where." ORDER BY p.taken_at DESC,p.id DESC LIMIT ".$limit." OFFSET ".$offset);
     $q->execute($args);$rows=$q->fetchAll();
     foreach($rows as &$row){$row['id']=(string)$row['id'];$variant=$row['thumb_variant']??$row['web_variant'];$row['thumb']=$variant===null?null:photo_media_url($row['id'],$variant);$row['web']=$row['web_variant']===null?null:photo_media_url($row['id'],'web');unset($row['thumb_variant'],$row['web_variant']);}unset($row);
+    if($rows){
+        $ids=array_column($rows,'id');$marks=implode(',',array_fill(0,count($ids),'?'));
+        $q=$db->prepare("SELECT a.photo_id,p.shift_date,p.part_no,p.order_no,p.front_vehicle,p.rear_vehicle,(SELECT GROUP_CONCAT(l.line ORDER BY l.seq SEPARATOR '+') FROM shift_part_lines l WHERE l.shift_date=p.shift_date AND l.part_no=p.part_no) AS lines FROM shift_part_photos a JOIN shift_parts p ON p.id=a.part_id WHERE a.photo_id IN ($marks) ORDER BY p.shift_date,p.part_no");$q->execute($ids);$parts=[];foreach($q->fetchAll(PDO::FETCH_ASSOC) as $p)$parts[$p['photo_id']][]=$p;
+        $q=$db->prepare("SELECT photo_id,vehicle_id FROM vehicle_photos WHERE photo_id IN ($marks) ORDER BY vehicle_id");$q->execute($ids);$vehicles=[];foreach($q->fetchAll(PDO::FETCH_ASSOC) as $v)$vehicles[$v['photo_id']][]=$v['vehicle_id'];
+        $q=$db->prepare("SELECT photo_id,shift_date FROM shift_photos WHERE photo_id IN ($marks) ORDER BY shift_date");$q->execute($ids);$shifts=[];foreach($q->fetchAll(PDO::FETCH_ASSOC) as $s)$shifts[$s['photo_id']][]=$s['shift_date'];
+        foreach($rows as &$row){$row['parts']=$parts[$row['id']]??[];$row['vehicles']=$vehicles[$row['id']]??[];$row['shifts']=$shifts[$row['id']]??[];}unset($row);
+    }
     respond(200,['ok'=>true,'photos'=>$rows,'total'=>$total,'page'=>$page,'limit'=>$limit,'upload_available'=>true]);
 }

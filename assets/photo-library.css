@@ -23,3 +23,25 @@
 .photo-library-entry{display:flex;flex-direction:column;gap:var(--space-1);min-width:0}
 .photo-library-entry>input{align-self:flex-start;margin:0}
 .photo-library-entry>.photo-library-tile{width:100%;flex:1}
+
+/* Photo administration only; shared shift/vehicle galleries are unaffected. */
+.page-photo-library .photo-page-actions{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
+.page-photo-library .photo-library-filters{display:grid;grid-template-columns:minmax(180px,2fr) minmax(150px,1fr) repeat(2,minmax(115px,.8fr)) minmax(100px,.7fr) auto;align-items:end}
+.page-photo-library .photo-library-filters label{display:grid;gap:var(--space-1);font-size:var(--font-caption)}
+.page-photo-library .photo-library-filters input,.page-photo-library .photo-library-filters select{width:100%;min-width:0;box-sizing:border-box}
+.page-photo-library .photo-library-grid{grid-template-columns:repeat(auto-fill,minmax(185px,1fr))}
+.page-photo-library .photo-library-entry{position:relative}
+.page-photo-library .photo-library-entry>input{position:absolute;top:8px;right:8px;z-index:1;width:20px;height:20px;accent-color:var(--accent,#ff3636)}
+.page-photo-library .photo-library-tile{padding:0;gap:0;overflow:hidden;font-weight:400;border:var(--edge);background:var(--card)}
+.page-photo-library .photo-library-tile img{aspect-ratio:4/3;object-fit:contain;background:var(--surface-heading)}
+.page-photo-library .photo-library-tile span,.page-photo-library .photo-library-tile small{padding:2px var(--space-2);text-align:left}
+.page-photo-library .photo-library-tile span{font-weight:600;padding-top:var(--space-2)}
+.page-photo-library .photo-library-tile small:last-child{padding-bottom:var(--space-2)}
+.page-photo-library .photo-library-entry.is-selected .photo-library-tile{outline:2px solid var(--accent,#ff3636);outline-offset:-2px}
+.photo-upload-dialog{max-width:640px}
+.photo-upload-dialog progress{width:100%;accent-color:var(--accent,#ff3636)}
+.photo-upload-dialog [hidden]{display:none}
+.photo-upload-dialog .photo-upload-results p{margin:0;padding:var(--space-1) 0;font-size:var(--font-meta)}
+.photo-upload-dialog details{margin-block:var(--space-2)}
+@media(max-width:1000px){.page-photo-library .photo-library-filters{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.page-photo-library .photo-library-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.page-photo-library .photo-library-filters input[type=search]:first-child{grid-column:1/-1}.page-photo-library .photo-library-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.page-photo-library .photo-page-actions{width:100%}}
