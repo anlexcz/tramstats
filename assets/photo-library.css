@@ -139,3 +139,5 @@
 
 .photo-assignment .photo-icon{margin-left:auto}.photo-advanced:not([open]){display:none}.photo-advanced[open]{animation:photo-reveal .18s ease-out}.photo-detail-footer .photo-icon{margin-right:0}.photo-detail-footer .photo-icon.is-danger{margin-right:auto}
 @media(prefers-reduced-motion:reduce){.photo-advanced[open]{animation:none}}
+
+.photo-edit-field{display:flex;align-items:end;gap:var(--space-1)}.photo-edit-field>label{flex:1;min-width:0}.photo-edit-field>.photo-icon{margin-bottom:var(--space-2)}
