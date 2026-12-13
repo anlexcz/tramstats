@@ -2,6 +2,7 @@
 declare(strict_types=1);
 // Run against a separate disposable database and its local PHP server only.
 require __DIR__.'/bootstrap.php';
+require_once __DIR__.'/photo-location.php';
 if(PHP_SAPI!=='cli'||getenv('TRAMSTATS_DB_NAME')!=='tramstats_test'){fwrite(STDERR,"Use tramstats_test only\n");exit(1);}
 $db=tramstats_db();
 if($db->query('SELECT DATABASE()')->fetchColumn()!=='tramstats_test')exit(1);
