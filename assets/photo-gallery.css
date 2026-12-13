@@ -48,8 +48,13 @@
 .ts-lightbox [hidden]{display:none!important}
 @media(max-width:767px){.entity-detail-gallery .ts-hero-photos{--gallery-height:220px}.ts-lightbox{padding:var(--space-2)}.ts-lightbox-body img{max-height:70vh}}
 
-/* Shift hero: fill the entire column, no fixed-height letterboxing. */
-.shift-hero-gallery .ts-hero-photos .ts-photo-frame{height:auto;aspect-ratio:4/3;background:transparent}
+
+/* The photograph fills the summary panel; metadata stays inside the lightbox. */
+.shift-hero-gallery .ts-hero-photos{position:absolute;inset:0;margin:0;padding:0;overflow:hidden}
+.shift-hero-gallery .ts-hero-photos .ts-photos-grid{height:100%;gap:0;scrollbar-width:none;scroll-snap-type:x mandatory;align-items:stretch}
+.shift-hero-gallery .ts-hero-photos .ts-photo-card{height:100%;scroll-snap-align:start}
+.shift-hero-gallery .ts-hero-photos .ts-photo-frame{height:100%;width:100%;aspect-ratio:auto;background:transparent}
 .shift-hero-gallery .ts-hero-photos .ts-photo-frame img{object-fit:cover;width:100%;height:100%}
-.shift-hero-gallery .ts-hero-photos .ts-photos-grid{scrollbar-width:none;scroll-snap-type:x mandatory}
-.shift-hero-gallery .ts-hero-photos .ts-photo-card{scroll-snap-align:start}
+.shift-hero-gallery .ts-hero-photos .ts-photos-controls{position:absolute;inset:0;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:0;margin:0;padding:var(--space-2);pointer-events:none}
+.shift-hero-gallery .ts-hero-photos .ts-photos-controls button{pointer-events:auto;background:rgba(0,0,0,.58);color:#fff;border:0}
+.shift-hero-gallery .ts-hero-photos .ts-photos-counter{justify-self:center;align-self:end;color:#fff;background:rgba(0,0,0,.58);padding:var(--space-1) var(--space-2)}
