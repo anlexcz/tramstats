@@ -130,3 +130,9 @@
 @media(min-width:2000px){.page-photo-library .photo-library-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
 @media(max-width:1000px){.page-photo-library .photo-library-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){.page-photo-library .photo-library-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-2)}.page-photo-library .photo-tile-meta{padding:6px;gap:3px}.page-photo-library .photo-tile-performance{font-size:.88rem;gap:4px 8px}}
+
+/* Photo editor: one close control, concise heading and action footer. */
+.photo-detail-top h2{margin:0;font-size:1.05rem;font-weight:600;line-height:1.25}
+.photo-detail-top .photo-icon:last-child{margin-left:auto}
+.photo-detail-media .photo-media-actions{margin-top:4px}
+.photo-detail-footer{justify-content:space-between}
