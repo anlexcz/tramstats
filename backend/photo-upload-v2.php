@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/photo-location.php';
 function photo_upload_exif(string $file,string $mime):array {
     $out=['taken_at'=>null,'taken_at_source'=>'unknown','utc_offset_minutes'=>null,'time_zone'=>null,'latitude'=>null,'longitude'=>null,'orientation'=>null];
     if($mime!=='image/jpeg'||!function_exists('exif_read_data'))return $out;
@@ -52,7 +53,7 @@ function upload_photo_v2(PDO $db,array $user):void {
             if($kind==='orig'){$q=$db->prepare('UPDATE photos SET original_file=? WHERE id=?');$q->execute([$key,$id]);}
             else{$q=$db->prepare('INSERT INTO photo_variants(photo_id,variant,file,mime,width,height,size_bytes) VALUES(?,?,?,?,?,?,?)');$q->execute([$id,$kind,$key,$item['mime'],$item['width'],$item['height'],$item['size_bytes']]);}
         }
-        $q=$db->prepare("UPDATE photos SET status='ready' WHERE id=?");$q->execute([$id]);photo_reconcile($db,$id);
+        $q=$db->prepare("UPDATE photos SET status='ready' WHERE id=?");$q->execute([$id]);photo_reconcile($db,$id);photo_location_apply($db,$id);
         $q=$db->prepare('SELECT COUNT(*) FROM shift_part_photos WHERE photo_id=?');$q->execute([$id]);$matched=(int)$q->fetchColumn()>0;
         $db->commit();respond(201,['ok'=>true,'id'=>$id,'duplicate'=>false,'matched'=>$matched]);
     }catch(Throwable $e){if($db->inTransaction())$db->rollBack();foreach($created as $f)@unlink($f);if(isset($hash)&&$e instanceof PDOException&&$e->getCode()==='23000'){$q=$db->prepare("SELECT id FROM photos WHERE sha256=UNHEX(?) AND status='ready'");$q->execute([$hash]);if($id=$q->fetchColumn())respond(200,['ok'=>true,'id'=>(string)$id,'duplicate'=>true]);}if(!$e instanceof InvalidArgumentException)error_log($e->getMessage());respond($e instanceof InvalidArgumentException?400:500,['ok'=>false,'error'=>$e instanceof InvalidArgumentException?$e->getMessage():'Fotografii nelze uložit. Zkontrolujte PHP a úložiště.']);}

@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/photo-admin-storage.php';
+require_once __DIR__.'/photo-location.php';
 function photo_admin_id(mixed $v):string {
     if((!is_string($v)&&!is_int($v))||!preg_match('/^[1-9][0-9]{0,19}$/D',(string)$v))throw new InvalidArgumentException('Neplatné ID.');
     return (string)$v;
@@ -9,6 +10,10 @@ function photo_admin_detail(PDO $db,string $id):array {
     $q=$db->prepare("SELECT id,original_name,mime,size_bytes,width,height,taken_at,taken_at_source,utc_offset_minutes,time_zone,latitude,longitude,orientation,stop_name,description,auto_match_enabled FROM photos WHERE id=? AND status='ready'");$q->execute([$id]);$p=$q->fetch(PDO::FETCH_ASSOC);
     if(!$p)throw new InvalidArgumentException('Fotografie neexistuje.');
     $p['id']=(string)$p['id'];
+    if(photo_location_enabled($db)){
+        $q=$db->prepare('SELECT location_source,location_distance_m,location_ref FROM photos WHERE id=?');$q->execute([$id]);$p+= $q->fetch(PDO::FETCH_ASSOC);
+        if($p['latitude']!==null&&$p['longitude']!==null){[$stops,$depots]=photo_location_data();$p['location_candidate']=photo_location_lookup((float)$p['latitude'],(float)$p['longitude'],$stops,$depots);}
+    }
     $q=$db->prepare('SELECT shift_date,source FROM shift_photos WHERE photo_id=? ORDER BY shift_date');$q->execute([$id]);$p['shifts']=$q->fetchAll(PDO::FETCH_ASSOC);
     $q=$db->prepare('SELECT p.id AS part_id,p.shift_date,p.part_no,p.start_time,p.end_time,p.front_vehicle,p.rear_vehicle,l.source FROM shift_part_photos l JOIN shift_parts p ON p.id=l.part_id WHERE l.photo_id=? ORDER BY p.shift_date,p.part_no');$q->execute([$id]);$p['parts']=$q->fetchAll(PDO::FETCH_ASSOC);
     foreach($p['parts'] as &$r)$r['part_id']=(string)$r['part_id'];unset($r);
@@ -54,6 +59,9 @@ function photo_admin_save(PDO $db,array $body):void {
             if($taken!==$old['taken_at'])photo_admin_change_time($db,$id,$taken,$moves);
         }
         $q=$db->prepare('UPDATE photos SET stop_name=?,description=? WHERE id=?');$q->execute([$stop,$desc,$id]);
+        if(photo_location_enabled($db)&&$stop!==$old['stop_name']){
+            $q=$db->prepare("UPDATE photos SET location_source='manual',location_distance_m=NULL,location_ref=NULL WHERE id=?");$q->execute([$id]);
+        }
         if($mode!=='keep'){
             foreach(['shift_part_photos','shift_photos'] as $table){$q=$db->prepare("DELETE FROM $table WHERE photo_id=?");$q->execute([$id]);}
             $q=$db->prepare('UPDATE photos SET auto_match_enabled=? WHERE id=?');$q->execute([$mode==='none'?0:1,$id]);

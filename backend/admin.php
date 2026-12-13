@@ -80,6 +80,13 @@ function admin_action(PDO $db,array $user,string $action): void {
     }
     $body=json_decode(file_get_contents('php://input'),true);
     if(!is_array($body))respond(400,['ok'=>false,'error'=>'Invalid JSON']);
+    if($action==='photo_locations_recalculate'){
+        if(!photos_v2($db)||!photo_location_enabled($db))respond(409,['ok'=>false,'error'=>'Vyžaduje migraci 005.']);
+        $ids=$body['ids']??null;if(!is_array($ids)||!array_is_list($ids)||count($ids)<1||count($ids)>100)respond(400,['ok'=>false,'error'=>'Vyberte 1 až 100 fotografií.']);
+        $ids=array_unique(array_map('photo_admin_id',$ids));sort($ids,SORT_STRING);$db->beginTransaction();$result=[];
+        foreach($ids as $id)$result[]=['id'=>$id,'candidate'=>photo_location_apply($db,$id)];
+        $db->commit();respond(200,['ok'=>true,'results'=>$result]);
+    }
     if($action==='delete_photos'){
         if(!photos_v2($db))respond(409,['ok'=>false,'error'=>'Vyžaduje nové fotografické schéma.']);
         photo_admin_delete($db,$body);
