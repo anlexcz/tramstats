@@ -15,8 +15,8 @@ function photo_admin_detail(PDO $db,string $id):array {
         if($p['latitude']!==null&&$p['longitude']!==null){[$stops,$depots]=photo_location_data();$p['location_candidate']=photo_location_lookup((float)$p['latitude'],(float)$p['longitude'],$stops,$depots);}
     }
     $q=$db->prepare('SELECT shift_date,source FROM shift_photos WHERE photo_id=? ORDER BY shift_date');$q->execute([$id]);$p['shifts']=$q->fetchAll(PDO::FETCH_ASSOC);
-    $q=$db->prepare('SELECT p.id AS part_id,p.shift_date,p.part_no,p.start_time,p.end_time,p.front_vehicle,p.rear_vehicle,l.source FROM shift_part_photos l JOIN shift_parts p ON p.id=l.part_id WHERE l.photo_id=? ORDER BY p.shift_date,p.part_no');$q->execute([$id]);$p['parts']=$q->fetchAll(PDO::FETCH_ASSOC);
-    foreach($p['parts'] as &$r)$r['part_id']=(string)$r['part_id'];unset($r);
+    $q=$db->prepare('SELECT p.id AS part_id,p.shift_date,p.part_no,p.start_time,p.end_time,p.front_vehicle,p.rear_vehicle,p.order_no,(SELECT GROUP_CONCAT(sl.line ORDER BY sl.seq SEPARATOR '+') FROM shift_part_lines sl WHERE sl.shift_date=p.shift_date AND sl.part_no=p.part_no) AS line_codes,l.source FROM shift_part_photos l JOIN shift_parts p ON p.id=l.part_id WHERE l.photo_id=? ORDER BY p.shift_date,p.part_no');$q->execute([$id]);$p['parts']=$q->fetchAll(PDO::FETCH_ASSOC);
+    foreach($p['parts'] as &$r){$r['part_id']=(string)$r['part_id'];$r['lines']=$r['line_codes']??null;unset($r['line_codes']);}unset($r);
     $q=$db->prepare('SELECT vehicle_id,source FROM vehicle_photos WHERE photo_id=? ORDER BY vehicle_id');$q->execute([$id]);$p['vehicles']=$q->fetchAll(PDO::FETCH_ASSOC);
     $q=$db->prepare('SELECT variant,width,height,size_bytes,mime FROM photo_variants WHERE photo_id=? ORDER BY variant');$q->execute([$id]);$p['variants']=$q->fetchAll(PDO::FETCH_ASSOC);
     $p['original']=photo_media_url($id,'orig');$p['web']=photo_media_url($id,'web');$p['revision']=hash('sha256',json_encode($p,JSON_THROW_ON_ERROR));return $p;

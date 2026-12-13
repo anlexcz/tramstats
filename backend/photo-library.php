@@ -9,7 +9,7 @@ function photo_library_v2(PDO $db): void {
     };
     $page=$get('page','1');$limit=$get('limit','48');$search=trim($get('q'));$from=$get('from');$to=$get('to');$ids=$get('ids');$match=$get('match');$vehicle=trim($get('vehicle'));
     if(!ctype_digit($page)||strlen($page)>6||(int)$page<1||!ctype_digit($limit)||(int)$limit<1||(int)$limit>100||strlen($search)>400||strlen($ids)>2200||strlen($vehicle)>16)respond(400,['ok'=>false,'error'=>'Neplatné parametry knihovny.']);
-    $page=(int)$page;$limit=(int)$limit;
+    $page=(int)$page;$limit=(int)$limit;$direction=$get('sort')==='old'?'ASC':'DESC';
     $validTime=static function(string $s):bool {
         $d=DateTimeImmutable::createFromFormat('!Y-m-d H:i:s',$s);
         return $d!==false&&$d->format('Y-m-d H:i:s')===$s;
@@ -37,7 +37,7 @@ function photo_library_v2(PDO $db): void {
     $where=implode(' AND ',$where);
     $q=$db->prepare('SELECT COUNT(*) FROM photos p WHERE '.$where);$q->execute($args);$total=(int)$q->fetchColumn();
     $offset=($page-1)*$limit;
-    $q=$db->prepare("SELECT p.id,p.original_name,p.taken_at,p.description,p.stop_name,p.width,p.height,p.orientation,".$linked." AS linked,t.variant AS thumb_variant,w.variant AS web_variant FROM photos p LEFT JOIN photo_variants t ON t.photo_id=p.id AND t.variant='thumb' LEFT JOIN photo_variants w ON w.photo_id=p.id AND w.variant='web' WHERE ".$where." ORDER BY p.taken_at DESC,p.id DESC LIMIT ".$limit." OFFSET ".$offset);
+    $q=$db->prepare("SELECT p.id,p.original_name,p.taken_at,p.description,p.stop_name,p.width,p.height,p.orientation,".$linked." AS linked,t.variant AS thumb_variant,w.variant AS web_variant FROM photos p LEFT JOIN photo_variants t ON t.photo_id=p.id AND t.variant='thumb' LEFT JOIN photo_variants w ON w.photo_id=p.id AND w.variant='web' WHERE ".$where." ORDER BY p.taken_at IS NULL,p.taken_at ".$direction.",p.id ".$direction." LIMIT ".$limit." OFFSET ".$offset);
     $q->execute($args);$rows=$q->fetchAll();
     foreach($rows as &$row){$row['id']=(string)$row['id'];$variant=$row['thumb_variant']??$row['web_variant'];$row['thumb']=$variant===null?null:photo_media_url($row['id'],$variant);$row['web']=$row['web_variant']===null?null:photo_media_url($row['id'],'web');unset($row['thumb_variant'],$row['web_variant']);}unset($row);
     if($rows){
