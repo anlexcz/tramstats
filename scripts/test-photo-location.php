@@ -10,3 +10,9 @@ check_location(photo_location_lookup(50,14,$stops,$empty)['suggestion']===false,
 check_location(photo_location_lookup(50.001,14,$stops,$empty)['suggestion']===true,'uncertain stop');
 check_location(photo_location_lookup(50.003,14,$stops,$empty)===null,'far stop');
 check_location(photo_location_lookup(50,14,[],$empty)===null,'missing data');
+
+$actual=json_decode(file_get_contents(__DIR__.'/../data/depot-areas.geojson'),true,512,JSON_THROW_ON_ERROR);
+check_location(count($actual['features'])===9,'nine real depot polygons');
+foreach(json_decode('[["osm-way-365513793",50.1321272131579,14.451193865789474],["osm-way-369462487",50.10892228285714,14.529400242857143],["osm-way-376526901",50.076099354166665,14.488255804166664],["osm-way-483320244",50.090102924,14.476446079999999],["osm-way-386496842",50.05628455555555,14.438637294444444],["osm-way-365519754",50.067320072972976,14.340310170270275],["osm-way-379563309",50.09195456666666,14.330233584848484],["osm-way-483219985",50.09429049800002,14.389264152],["osm-way-386185212",50.0727851113924,14.528914978481009]]',true) as [$id,$lat,$lon]){check_location((photo_location_lookup($lat,$lon,[],$actual)['ref']??null)===$id,'real polygon '.$id);}
+[$pid,$areas]=photo_location_data();check_location(count($pid)>=100,'PID cache available');
+check_location(count(photo_location_names())>=100,'location name index');

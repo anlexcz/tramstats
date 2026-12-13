@@ -128,6 +128,37 @@ try{
         [$code,$d]=req('action=save_photo',['id'=>$autoPhoto,'revision'=>$d['photo']['revision'],'mode'=>'none'],$a);
         expect($code===200&&count($d['photo']['parts'])===0&&(int)$d['photo']['auto_match_enabled']===0,'explicit detach disables auto match');
         $s=$load();
+        if(photo_location_enabled($db)){
+            $q=$db->prepare('UPDATE photos SET latitude=50.131927,longitude=14.451576 WHERE id=?');$q->execute([$autoPhoto]);
+            [$code,$d]=req('action=photo_locations_recalculate',['ids'=>[$autoPhoto]],$a);
+            expect($code===200&&$d['results'][0]['candidate']['source']==='depot','real Kobylisy GPS match');
+            [$code,$d]=req('action=photo_detail&id='.$autoPhoto,null,$a);
+            expect($d['photo']['stop_name']==='Vozovna Kobylisy'&&$d['photo']['location_source']==='depot','persist automatic location');
+            [$code,$d]=req('action=save_photo',['id'=>$autoPhoto,'revision'=>$d['photo']['revision'],'stop_name'=>'Ruční místo'],$a);
+            expect($code===200&&$d['photo']['location_source']==='manual','manual location override');
+            expect(req('action=photo_locations_recalculate',['ids'=>[$autoPhoto]],$a)[0]===200,'recalculate locations');
+            [$code,$d]=req('action=photo_detail&id='.$autoPhoto,null,$a);
+            expect($d['photo']['stop_name']==='Ruční místo','manual location preserved');
+            [$code,$d]=req('action=save_photo',['id'=>$autoPhoto,'revision'=>$d['photo']['revision'],'location_auto'=>true],$a);
+            expect($code===200&&$d['photo']['location_source']==='depot'&&$d['photo']['stop_name']==='Vozovna Kobylisy','restore automatic location');
+            expect(req('action=photo_location_names',null,$v)[0]===403,'location index admin only');
+            [$code,$d]=req('action=photo_location_names',null,$a);
+            expect($code===200&&in_array('Vozovna Kobylisy',$d['names'],true),'location index includes depot');
+            $db->exec("INSERT INTO vehicle_types(code,family) VALUES ('TEST','TEST'); INSERT INTO vehicles(id,type,family) VALUES ('TEST1','TEST','TEST'),('TEST2','TEST','TEST')");
+            $q=$db->prepare('UPDATE shift_parts SET front_vehicle=? WHERE id=?');$q->execute(['TEST1',$s['parts'][0]['id']]);
+            [$code,$d]=req('action=photo_detail&id='.$autoPhoto,null,$a);
+            [$code,$d]=req('action=save_photo',['id'=>$autoPhoto,'revision'=>$d['photo']['revision'],'mode'=>'auto'],$a);
+            expect($code===200&&array_column($d['photo']['vehicles'],'vehicle_id')===['TEST1'],'derive vehicle');
+            [$code,$d]=req('action=save_photo',['id'=>$autoPhoto,'revision'=>$d['photo']['revision'],'vehicle_override'=>true,'manual_vehicles'=>['TEST2']],$a);
+            expect($code===200&&array_column($d['photo']['vehicles'],'vehicle_id')===['TEST2'],'replace derived vehicle');
+            [$code,$d]=req('action=save_photo',['id'=>$autoPhoto,'revision'=>$d['photo']['revision'],'mode'=>'auto'],$a);
+            expect($code===200&&array_column($d['photo']['vehicles'],'vehicle_id')===['TEST2'],'manual vehicle survives rematch');
+            [$code,$d]=req('action=save_photo',['id'=>$autoPhoto,'revision'=>$d['photo']['revision'],'vehicle_override'=>true,'manual_vehicles'=>[]],$a);
+            expect($code===200&&$d['photo']['vehicles']===[],'explicit empty vehicles');
+            [$code,$d]=req('action=save_photo',['id'=>$autoPhoto,'revision'=>$d['photo']['revision'],'vehicle_override'=>false,'manual_vehicles'=>[]],$a);
+            expect($code===200&&array_column($d['photo']['vehicles'],'vehicle_id')===['TEST1'],'restore derived vehicle');
+            $s=$load();
+        }
         // Real image bytes in the runner's isolated temporary root.
         $png=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=',true);
         expect(is_string($png)&&getimagesizefromstring($png)!==false,'PNG fixture readable');

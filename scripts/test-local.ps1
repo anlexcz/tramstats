@@ -1,4 +1,5 @@
-param([switch]$PhotoV2)
+param([switch]$PhotoV2,[switch]$PhotoLocation)
+if($PhotoLocation){$PhotoV2=$true}
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $php='C:\xampp\php\php.exe'
@@ -20,6 +21,14 @@ try {
     CheckExit
     if($PhotoV2){
         & $mysql -u root -h 127.0.0.1 --abort-source-on-error -D tramstats_test -e 'SOURCE database/drafts/004_photo_module_test.sql;'
+        CheckExit
+    }
+    if($PhotoLocation){
+        & $php scripts/test-photo-location.php
+        CheckExit
+        & $mysql -u root -h 127.0.0.1 --abort-source-on-error -D tramstats_test -e 'SOURCE database/migrations/005_photo_location.sql; SOURCE database/migrations/006_photo_vehicle_override.sql;'
+        CheckExit
+        & $mysql -u root -h 127.0.0.1 --abort-source-on-error -D tramstats_test -e 'SOURCE database/migrations/005_photo_location.sql; SOURCE database/migrations/006_photo_vehicle_override.sql;'
         CheckExit
     }
     & $php backend/check.php
