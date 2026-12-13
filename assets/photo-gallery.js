@@ -13,8 +13,9 @@
     const seen=new Set();
     return (photos||[]).filter(p=>p?.id&&!seen.has(String(p.id))&&seen.add(String(p.id))).sort((a,b)=>String(b.takenAt||'').localeCompare(String(a.takenAt||''))||String(b.id).localeCompare(String(a.id),undefined,{numeric:true}));
   };
-  function markup(photos,{label='Fotografie',scope='photo'}={}){
+  function markup(photos,{label='Fotografie',scope='photo',hero=false}={}){
     const items=normalize(photos);
+    if(hero)return heroMarkup(items,scope,label);
     if(!items.length)return '';
     return '<section class="ts-photos data-panel panel-padded" aria-label="'+esc(label)+'">'+
       '<header class="ts-photos-head"><strong>'+esc(label)+'</strong><span>'+items.length+' '+(items.length===1?'fotografie':'fotografií')+'</span></header>'+
@@ -74,5 +75,16 @@
     node.querySelector('a')?.focus({preventScroll:true});
     return true;
   }
-  window.TramStatsPhotos={markup,imageUrl,showPhoto};
+  const heroSets=new Map();
+  function caption(p){const t=p.takenAt?String(p.takenAt).replace('T',' ').slice(11,16):'';return [t,p.stopName].filter(Boolean).join(' · ');}
+  function heroMarkup(items,scope,label){if(!items.length)return '';heroSets.set(scope,items);return '<section class="ts-photos ts-hero-photos" aria-label="'+esc(label)+'"><div class="ts-photos-grid" tabindex="0">'+items.map((p,i)=>'<figure class="ts-photo-card"><button type="button" class="ts-photo-frame" data-hero-scope="'+esc(scope)+'" data-hero-index="'+i+'" aria-label="Zvětšit fotografii">'+(imageUrl(p)?'<img src="'+esc(imageUrl(p))+'" alt="'+esc(p.description||'Fotografie směny')+'" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>Náhled není dostupný</span>':'Náhled není dostupný')+'</button>'+(caption(p)?'<figcaption>'+esc(caption(p))+'</figcaption>':'')+'</figure>').join('')+'</div>'+(items.length>1?'<div class="ts-photos-controls"><button class="ui-control" data-gallery-step="-1" aria-label="Předchozí fotografie">←</button><span class="ts-photos-counter">1 / '+items.length+'</span><button class="ui-control" data-gallery-step="1" aria-label="Další fotografie">→</button></div>':'')+'</section>';}
+  function lightbox(photos,index=0){const items=normalize(photos);if(!items.length)return;const old=document.querySelector('.ts-lightbox');if(old)old.close();const opener=document.activeElement;const d=document.createElement('dialog');d.className='ts-lightbox';d.setAttribute('aria-label','Fotografie');d.innerHTML='<button class="ts-lightbox-close ui-control" aria-label="Zavřít">×</button><button class="ts-lightbox-prev ui-control" aria-label="Předchozí">←</button><div class="ts-lightbox-body"><img alt=""><p class="ts-lightbox-caption"></p><a class="ts-lightbox-original" target="_blank" rel="noopener noreferrer">Originál</a></div><button class="ts-lightbox-next ui-control" aria-label="Další">→</button><span class="ts-lightbox-counter"></span>';document.body.append(d);
+    const img=d.querySelector('img'),prev=d.querySelector('.ts-lightbox-prev'),next=d.querySelector('.ts-lightbox-next'),counter=d.querySelector('.ts-lightbox-counter'),orig=d.querySelector('.ts-lightbox-original');let start=null;
+    function draw(){const p=items[index];img.src=imageUrl(p)||safeUrl(p.originalFile)||'';img.alt=p.description||'Fotografie';d.querySelector('.ts-lightbox-caption').textContent=[caption(p),p.description].filter(Boolean).join(' · ');const url=safeUrl(p.originalFile);orig.hidden=!url;if(url)orig.href=url;prev.hidden=next.hidden=counter.hidden=items.length===1;prev.disabled=index===0;next.disabled=index===items.length-1;counter.textContent=(index+1)+' / '+items.length;}
+    function step(n){index=Math.max(0,Math.min(items.length-1,index+n));draw();}
+    d.querySelector('.ts-lightbox-close').onclick=()=>d.close();prev.onclick=()=>step(-1);next.onclick=()=>step(1);
+    d.addEventListener('click',e=>{if(e.target===d)d.close();});d.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();step(e.key==='ArrowLeft'?-1:1);}});img.addEventListener('touchstart',e=>{start=e.changedTouches[0].clientX;},{passive:true});img.addEventListener('touchend',e=>{if(start!==null){const delta=e.changedTouches[0].clientX-start;if(Math.abs(delta)>50)step(delta>0?-1:1);start=null;}},{passive:true});d.addEventListener('close',()=>{d.remove();opener?.focus?.({preventScroll:true});});index=Math.max(0,Math.min(items.length-1,index));draw();d.showModal();
+  }
+  document.addEventListener('click',e=>{const b=e.target.closest('[data-hero-scope]');if(b)lightbox(heroSets.get(b.dataset.heroScope),Number(b.dataset.heroIndex));});
+  window.TramStatsPhotos={markup,imageUrl,showPhoto,lightbox};
 })();

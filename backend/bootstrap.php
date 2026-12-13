@@ -17,7 +17,7 @@ function tramstats_db(): PDO {
 }
 function tramstats_tables(): array {
     return [
-        'shifts'=>'SELECT date,shift_type,depot,split_seq,note,completion_status,closure_reason,closed_at FROM shifts ORDER BY date',
+        'shifts'=>"SELECT s.date,s.shift_type,s.depot,s.split_seq,s.note,s.completion_status,s.closure_reason,s.closed_at,p.shift_type AS planned_shift FROM shifts s LEFT JOIN planned_shifts p ON p.date=s.date AND p.status='planned' ORDER BY s.date",
         'shift_parts'=>'SELECT * FROM shift_parts ORDER BY shift_date,part_no',
         'shift_part_lines'=>'SELECT * FROM shift_part_lines ORDER BY shift_date,part_no,seq',
         'vehicles'=>'SELECT * FROM vehicles ORDER BY id',
@@ -38,7 +38,7 @@ function tramstats_rows(PDO $db, string $table): array {
     if (!isset($queries[$table])) { throw new InvalidArgumentException('Unknown table'); }
     if($table==='shift_part_photos'&&photos_v2($db))return $db->query('SELECT p.shift_date,p.part_no,l.part_id,l.photo_id,l.source FROM shift_part_photos l JOIN shift_parts p ON p.id=l.part_id ORDER BY p.shift_date,p.part_no,l.photo_id')->fetchAll();
     if(photos_v2($db)&&$table==='photos'){
-        $rows=$db->query("SELECT id,taken_at,description FROM photos WHERE status='ready' ORDER BY id")->fetchAll();
+        $rows=$db->query("SELECT id,taken_at,description,stop_name FROM photos WHERE status='ready' ORDER BY id")->fetchAll();
         foreach($rows as &$row)$row['original_file']=photo_media_url($row['id'],'orig');unset($row);
         return $rows;
     }

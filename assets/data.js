@@ -3,7 +3,7 @@
   const API_URL='https://script.google.com/macros/s/AKfycbwVDu4SCysr91opTkdaluTYvoOXXdvFHz26ZfzlaYwn8VJ1GWZzeCg_-PDtYZi23gBiQw/exec';
   const TABLES=['shifts','shift_parts','shift_part_lines','vehicles','depots','lines','shift_types'];
   const PHOTO_TABLES=['photos','photo_variants','shift_photos','shift_part_photos','vehicle_photos'];
-  const CACHE_KEY='tramstats-db-v7-live-only';
+  const CACHE_KEY='tramstats-db-v8-detail';
   const CACHE_TTL=5*60*1000;
   let loadPromise=null;
   const status={mode:'idle',error:null,photoErrors:[],apiUrl:API_URL,loadedAt:null,source:'TramStats – databáze'};
@@ -166,6 +166,7 @@
     }
     for(const rows of partsByDate.values())rows.sort((a,b)=>Number(a.partNo)-Number(b.partNo));
 
+    const breaksByDate=new Map();for(const b of raw.breaks||[]){if(!breaksByDate.has(b.shift_date))breaksByDate.set(b.shift_date,[]);breaksByDate.get(b.shift_date).push({start:b.start_time,end:b.end_time,startDayOffset:Number(b.start_day_offset)||0,from:b.from_place,to:b.to_place,note:b.note,no:b.break_no});}
     const shifts=raw.shifts.map(row=>({
       date:row.date,
       day:dayLabel(row.date),
@@ -174,6 +175,8 @@
       depot:text(row.depot),
       depotMeta:row.depot?depotByCode.get(String(row.depot))||null:null,
       splitSeq:num(row.split_seq),
+      plannedShift:text(row.planned_shift),plannedShiftName:shiftTypeByCode.get(String(row.planned_shift))?.name||null,
+      breaks:breaksByDate.get(row.date)||[],breaksAvailable:Array.isArray(raw.breaks),
       completionStatus:text(row.completion_status),
       note:text(row.note),
       parts:partsByDate.get(row.date)||[],
@@ -217,6 +220,7 @@
         raw=Object.fromEntries(TABLES.map((name,i)=>[name,rows[i]]));
         if(API_URL.startsWith('/tramstats/'))raw.shift_courses=await fetchTable('shift_courses');
         else try{raw.shift_courses=await fetchTable('shift_courses',{timeoutMs:7000});}catch{raw.shift_courses=[];}
+        try{raw.breaks=await fetchTable('breaks',{timeoutMs:7000});}catch{raw.breaks=null;}
         // A missing photo endpoint must not break the core shift and vehicle views.
         const photoResults=await Promise.allSettled(PHOTO_TABLES.map(name=>fetchTable(name,{timeoutMs:7000})));
         for(let i=0;i<PHOTO_TABLES.length;i++){
