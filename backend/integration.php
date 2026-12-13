@@ -236,6 +236,7 @@ try{
         expect(upload_req($upload,$a,false)[0]===403,'multipart cross origin blocked');
         $bad=$upload;unset($bad['thumb']);expect(upload_req($bad,$a)[0]===400,'multipart missing variant rejected');
         [$code,$u]=upload_req($upload,$a);expect($code===201&&!$u['duplicate']&&!$u['matched'],'multipart upload unknown time');
+        expect(($u['missing']??null)===['time','shift','vehicle','place'],'multipart review missing metadata');
         $uploadedId=$u['id'];
         [$code,$u]=upload_req($upload,$a);expect($code===200&&$u['duplicate']&&$u['id']===$uploadedId,'multipart SHA256 duplicate');
         foreach(['orig','web','thumb'] as $kind)expect(media_req(photo_media_url($uploadedId,$kind),$a)[1]===$webp,'uploaded bytes '.$kind);
