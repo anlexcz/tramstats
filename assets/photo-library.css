@@ -109,3 +109,24 @@
 .page-photo-library .photo-library-tile:focus-visible{outline:2px solid var(--accent,#ff3636);outline-offset:3px}
 @media(hover:hover) and (pointer:fine){.page-photo-library .photo-library-tile:hover .photo-tile-frame img{transform:scale(1.035);filter:brightness(1.06)}}
 @media(prefers-reduced-motion:reduce){.page-photo-library .photo-tile-frame img{transition:none!important;transform:none!important}}
+
+/* Hybrid catalogue C: operating data stays together, with shared outline icons. */
+.page-photo-library .photo-library-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-3)}
+.page-photo-library .photo-library-tile{background:var(--surface-heading,#292c30);border:0;gap:0;overflow:hidden}
+.page-photo-library .photo-library-tile:hover{background:var(--surface-heading,#292c30)}
+.page-photo-library .photo-tile-meta{padding:8px 10px 10px;gap:4px;flex:1}
+.page-photo-library .photo-tile-performance{justify-content:flex-start;align-items:center;flex-wrap:wrap;gap:4px 12px;font-size:.95rem;min-height:0}
+.page-photo-library .photo-meta-pair{display:flex;align-items:center;gap:5px;min-width:0;overflow-wrap:anywhere}
+.page-photo-library .photo-meta-pair span{padding:0;font-weight:400}
+.page-photo-library .photo-meta-pair strong{font-weight:600;line-height:1.25}
+.page-photo-library .photo-meta-icon{display:inline-flex;flex:0 0 15px;align-items:center;color:var(--muted,#a1a5ad)}
+.page-photo-library .photo-meta-icon svg{width:15px;height:15px;display:block}
+.page-photo-library .photo-tile-date,.page-photo-library .photo-tile-place{font-size:.82rem;color:var(--muted,#a1a5ad)}
+.page-photo-library .photo-warning{position:absolute;top:7px;left:7px;padding:5px!important;background:#151618d9;color:#ecad4c}
+.page-photo-library .photo-warning svg{width:19px;height:19px}
+.page-photo-library .photo-missing,.page-photo-library .photo-missing .photo-meta-icon{color:#ecad4c}
+.page-photo-library .photo-library-tile:focus:not(:focus-visible){outline:none}
+@media(min-width:1450px){.page-photo-library .photo-library-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(min-width:2000px){.page-photo-library .photo-library-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media(max-width:1000px){.page-photo-library .photo-library-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.page-photo-library .photo-library-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-2)}.page-photo-library .photo-tile-meta{padding:6px;gap:3px}.page-photo-library .photo-tile-performance{font-size:.88rem;gap:4px 8px}}

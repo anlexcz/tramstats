@@ -57,12 +57,18 @@ function mount(root){
    const meta=e('div');meta.className='photo-tile-meta';const performance=e('div');performance.className='photo-tile-performance';
    const parts=p.parts||[],codes=[...new Set(parts.map(x=>x.lines?x.lines+(x.order_no?'/'+x.order_no:''):x.order_no?'Poř. '+x.order_no:'Část '+x.part_no))];
    const cars=[...new Set((p.vehicles||[]).length?p.vehicles:parts.flatMap(x=>[x.front_vehicle,x.rear_vehicle]).filter(Boolean))];
-   if(codes.length)performance.append(e('strong',codes.join(', ')));
-   else if(Number(p.linked))performance.append(e('strong','Směna'));
-   else {const mark=e('span');mark.className='photo-unlinked';mark.title='Bez vazby na směnu';mark.setAttribute('aria-label','Bez vazby na směnu');mark.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="m8 16-2 2a4 4 0 0 1-6-6l4-4a4 4 0 0 1 5-.5M16 8l2-2a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-5 .5M9 3l2 5m2 8 2 5M3 9l5 2m8 2 5 2" transform="translate(2 2) scale(.83)"/></svg>';performance.append(mark);}
-   if(cars.length){const car=e('strong',cars.join(' + '));car.className='photo-tile-vehicles';performance.append(car);}
-   const date=e('div',fmtTime(p.taken_at).replace(/(\d{1,2}\. \d{1,2}\.) \d{4} · /,'$1 · '));date.className='photo-tile-date';
-   meta.append(performance,date);if(p.stop_name){const place=e('div');place.className='photo-tile-place';const pin=e('span');pin.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">'+paths.pin+'</svg>';place.append(pin,e('span',p.stop_name));meta.append(place);}
+   const glyphs={vehicle:'<rect x="6" y="3" width="12" height="16" rx="2"/><path d="M6 11h12M9 19l-2 3M15 19l2 3M9 15h.01M15 15h.01"/>',route:'<circle cx="5" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><path d="M7 5h9a4 4 0 0 1 0 8H8a3 3 0 0 0 0 6h9"/>',calendar:'<rect x="3" y="5" width="18" height="16"/><path d="M16 3v4M8 3v4M3 11h18M8 15h2M14 15h2"/>',warning:'<path d="M12 3 2 21h20L12 3Z"/><path d="M12 9v5m0 3v.1"/>',pin:paths.pin};
+   function glyph(name){const n=e('span');n.className='photo-meta-icon';n.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+glyphs[name]+'</svg>';return n;}
+   function pair(name,value,primary=false){const n=e('div');n.className='photo-meta-pair';n.append(glyph(name),e(primary?'strong':'span',value));return n;}
+   if(cars.length)performance.append(pair('vehicle',cars.join(' + '),true));
+   if(codes.length)performance.append(pair('route',codes.join(', '),true));
+   else if(Number(p.linked))performance.append(pair('calendar','Směna',true));
+   if(!Number(p.linked)){
+    const warning=glyph('warning');warning.classList.add('photo-warning');warning.title='Bez vazby na směnu';warning.setAttribute('role','img');warning.setAttribute('aria-label','Bez vazby na směnu');frame.append(warning);
+    if(!cars.length){const missing=pair('warning','Nepřiřazeno');missing.classList.add('photo-missing');performance.append(missing);}
+   }
+   const date=pair('calendar',fmtTime(p.taken_at).replace(/(\d{1,2}\. \d{1,2}\.) \d{4} · /,'$1 · '));date.classList.add('photo-tile-date');
+   meta.append(performance,date);if(p.stop_name){const place=pair('pin',p.stop_name);place.classList.add('photo-tile-place');meta.append(place);}
    tile.append(frame,meta);
    const cancelHold=()=>{clearTimeout(hold);hold=null;origin=null;};
    tile.addEventListener('pointerdown',ev=>{held=false;if(ev.pointerType!=='touch'||selectMode||ev.button!==0)return;origin={x:ev.clientX,y:ev.clientY};hold=setTimeout(()=>{hold=null;origin=null;held=true;selectMode=true;selected.add(id);selectToggle.setAttribute('aria-pressed','true');for(const entry of list.querySelectorAll('.photo-library-entry')){const c=entry.querySelector('input');c.hidden=false;entry.querySelector('button').setAttribute('aria-pressed',String(c.checked));}check.checked=true;check.onchange();},500);});
