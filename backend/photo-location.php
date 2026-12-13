@@ -51,3 +51,10 @@ function photo_location_apply(PDO $db,string $id):?array {
     if($v&&!$v['suggestion']){$q=$db->prepare('UPDATE photos SET stop_name=?,location_source=?,location_distance_m=?,location_ref=? WHERE id=?');$q->execute([$v['name'],$v['source'],$v['distance'],$v['ref'],$id]);}
     return $v;
 }
+
+function photo_location_names():array {
+    [$stops,$depots]=photo_location_data();$names=[];
+    foreach($stops as $s)if(is_string($s['name']??null))$names[$s['name']]=true;
+    foreach($depots['features']??[] as $f)if(is_string($f['properties']['name']??null))$names[$f['properties']['name']]=true;
+    $out=array_keys($names);sort($out,SORT_STRING);return $out;
+}

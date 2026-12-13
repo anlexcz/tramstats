@@ -67,7 +67,11 @@ function photo_admin_save(PDO $db,array $body):void {
             if($taken!==$old['taken_at'])photo_admin_change_time($db,$id,$taken,$moves);
         }
         $q=$db->prepare('UPDATE photos SET stop_name=?,description=? WHERE id=?');$q->execute([$stop,$desc,$id]);
-        if(photo_location_enabled($db)&&$stop!==$old['stop_name']){
+        if(($body['location_auto']??false)===true){
+            if(!photo_location_enabled($db))throw new InvalidArgumentException('Vyžaduje migraci 005.');
+            if(empty($old['location_candidate'])||$old['location_candidate']['suggestion'])throw new InvalidArgumentException('Jednoznačné automatické místo není dostupné.');
+            $v=$old['location_candidate'];$q=$db->prepare('UPDATE photos SET stop_name=?,location_source=?,location_distance_m=?,location_ref=? WHERE id=?');$q->execute([$v['name'],$v['source'],$v['distance'],$v['ref'],$id]);
+        }elseif(photo_location_enabled($db)&&$stop!==$old['stop_name']){
             $q=$db->prepare("UPDATE photos SET location_source='manual',location_distance_m=NULL,location_ref=NULL WHERE id=?");$q->execute([$id]);
         }
         if($mode!=='keep'){
