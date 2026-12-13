@@ -111,6 +111,7 @@ try{
         expect(req('action=photo_detail&id='.$manualPhoto,null,$v)[0]===403,'photo detail admin only');
         [$code,$d]=req('action=photo_detail&id='.$manualPhoto,null,$a);
         expect($code===200&&$d['photo']['parts'][0]['source']==='manual'&&!isset($d['photo']['original_file']),'photo detail provenance and privacy');
+        expect(array_key_exists('lines',$d['photo']['parts'][0])&&$d['photo']['parts'][0]['lines']===$line,'photo detail line metadata');
         $edit=['id'=>$manualPhoto,'revision'=>$d['photo']['revision'],'mode'=>'shift','shift_date'=>$date,'stop_name'=>'Test','description'=>'Test description'];
         expect(req('action=save_photo',$edit,$v)[0]===403,'photo editing admin only');
         expect(req('action=save_photo',$edit,$a,false)[0]===403,'photo edit same origin');
