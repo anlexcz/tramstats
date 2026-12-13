@@ -101,6 +101,8 @@ try{
         expect(req('action=save_shift_editor',$body,$a)[0]===200,'photo matching save');
         $s=$load();$links=array_column($s['part_photos'],'source','photo_id');
         expect(($links[$autoPhoto]??null)==='auto'&&($links[$manualPhoto]??null)==='manual'&&!isset($links[$bpPhoto]),'auto match, manual outside interval, BP exclusion');
+        [$code,$lib]=req('action=photo_library&ids='.$autoPhoto,null,$a);
+        expect($code===200&&count($lib['photos'][0]['parts'])===1&&$lib['photos'][0]['parts'][0]['lines']===$line,'photo library assignment line metadata');
         $body=$payload($s);$body['parts'][0]['photos']=[['photo_id'=>$manualPhoto]];
         expect(req('action=save_shift_editor',$body,$a)[0]===200,'detach automatic photo');
         $s=$load();$links=array_column($s['part_photos'],'source','photo_id');
