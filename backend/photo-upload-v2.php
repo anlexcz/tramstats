@@ -55,6 +55,9 @@ function upload_photo_v2(PDO $db,array $user):void {
         }
         $q=$db->prepare("UPDATE photos SET status='ready' WHERE id=?");$q->execute([$id]);photo_reconcile($db,$id);photo_location_apply($db,$id);
         $q=$db->prepare('SELECT COUNT(*) FROM shift_part_photos WHERE photo_id=?');$q->execute([$id]);$matched=(int)$q->fetchColumn()>0;
-        $db->commit();respond(201,['ok'=>true,'id'=>$id,'duplicate'=>false,'matched'=>$matched]);
+        $q=$db->prepare('SELECT taken_at,stop_name FROM photos WHERE id=?');$q->execute([$id]);$review=$q->fetch(PDO::FETCH_ASSOC);
+        $q=$db->prepare('SELECT COUNT(*) FROM vehicle_photos WHERE photo_id=?');$q->execute([$id]);$hasVehicle=(int)$q->fetchColumn()>0;
+        $missing=[];if(!$review['taken_at'])$missing[]='time';if(!$matched)$missing[]='shift';if(!$hasVehicle)$missing[]='vehicle';if(!trim((string)$review['stop_name']))$missing[]='place';
+        $db->commit();respond(201,['ok'=>true,'id'=>$id,'duplicate'=>false,'matched'=>$matched,'missing'=>$missing]);
     }catch(Throwable $e){if($db->inTransaction())$db->rollBack();foreach($created as $f)@unlink($f);if(isset($hash)&&$e instanceof PDOException&&$e->getCode()==='23000'){$q=$db->prepare("SELECT id FROM photos WHERE sha256=UNHEX(?) AND status='ready'");$q->execute([$hash]);if($id=$q->fetchColumn())respond(200,['ok'=>true,'id'=>(string)$id,'duplicate'=>true]);}if(!$e instanceof InvalidArgumentException)error_log($e->getMessage());respond($e instanceof InvalidArgumentException?400:500,['ok'=>false,'error'=>$e instanceof InvalidArgumentException?$e->getMessage():'Fotografii nelze uložit. Zkontrolujte PHP a úložiště.']);}
 }
