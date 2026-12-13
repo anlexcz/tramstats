@@ -54,7 +54,7 @@ function vehicleText(part){
   return `${family?`<span class="detail-vehicle-type">${esc(family)}</span>`:''}${ids.length?`<span class="detail-vehicle-ids">${linked}</span>`:''}`;
 }
 function galleryHTML(shift){
-  const photos=[...(shift.photos||[]),...(shift.parts||[]).flatMap(p=>p.photos||[])];
+  const photos=shift.photos||[];
   return window.TramStatsPhotos?.markup(photos,{label:'Fotografie směny',scope:'shift-photo'})||'';
 }
 function assignment(part){
@@ -146,8 +146,9 @@ function renderShift(shift){
     </div>
     <div class="entity-detail-top${gallery?' has-gallery':''}">
       ${summary}
-      ${gallery?`<div class="entity-detail-gallery">${gallery}${incompletePhotos?'<p class="shift-photo-note">Některé fotografie mohou chybět.</p>':''}</div>`:''}
+      ${gallery?`<div class="entity-detail-gallery">${gallery}</div>`:''}
     </div>
+    ${incompletePhotos?'<p class="shift-photo-note">Fotografická evidence může být neúplná.</p>':''}
     ${partsCard(blocks,parts)}
     ${notes(shift,single)}
     <nav class="shift-reference-links" aria-label="Související statistiky">

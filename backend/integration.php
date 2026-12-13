@@ -30,6 +30,17 @@ function media_req(string $path,string $cookie='',string $method='GET'):array{
     $h=function_exists('http_get_last_response_headers')?(http_get_last_response_headers()??[]):($http_response_header??[]);
     return [(int)explode(' ',$h[0]??'HTTP/1.1 0')[1],$raw,implode("\n",$h)];
 }
+function upload_req(array $files,string $cookie,bool $validOrigin=true):array{
+    global $base,$origin;
+    $boundary='tramstats-'.bin2hex(random_bytes(12));$body='';
+    foreach($files as $field=>[$name,$mime,$bytes])$body.="--$boundary\r\nContent-Disposition: form-data; name=\"$field\"; filename=\"$name\"\r\nContent-Type: $mime\r\n\r\n".$bytes."\r\n";
+    $body.="--$boundary--\r\n";
+    $headers=['Content-Type: multipart/form-data; boundary='.$boundary,'Origin: '.($validOrigin?$origin:'http://example.invalid'),'Cookie: '.$cookie];
+    $raw=file_get_contents($base.'?action=upload_photo',false,stream_context_create(['http'=>['method'=>'POST','header'=>implode("\r\n",$headers),'content'=>$body,'ignore_errors'=>true,'timeout'=>20,'follow_location'=>0]]));
+    $h=function_exists('http_get_last_response_headers')?(http_get_last_response_headers()??[]):($http_response_header??[]);
+    $d=json_decode($raw?:'null',true);if(!is_array($d))throw new RuntimeException('Invalid upload response');
+    return [(int)explode(' ',$h[0]??'HTTP/1.1 0')[1],$d];
+}
 $names=[];$date='2099-12-30';
 try{
     if((int)$db->query("SELECT COUNT(*) FROM shifts WHERE date='2099-12-30'")->fetchColumn()!==0)throw new RuntimeException('Fixture date occupied');
@@ -168,6 +179,19 @@ try{
         expect($code===200&&!$d['cleanup_pending'],'photo deletion complete');
         foreach(['orig','web','thumb'] as $kind)expect(photo_storage_resolve(photo_storage_key($mediaId,'2099-12-30 23:40:00',$kind,'image/png'))===null,'deleted file '.$kind);
         $q=$db->prepare('SELECT COUNT(*) FROM shift_part_photos WHERE photo_id=?');$q->execute([$mediaId]);expect((int)$q->fetchColumn()===0,'photo delete cascade');
+        // Valid tiny WebP image supplied as all three multipart fields.
+        $webp=base64_decode('UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA',true);
+        expect(is_string($webp)&&getimagesizefromstring($webp)!==false,'WebP upload fixture readable');
+        $upload=['original'=>['test.webp','image/webp',$webp],'web'=>['web.webp','image/webp',$webp],'thumb'=>['thumb.webp','image/webp',$webp]];
+        expect(upload_req($upload,$v)[0]===403,'multipart viewer blocked');
+        expect(upload_req($upload,$a,false)[0]===403,'multipart cross origin blocked');
+        $bad=$upload;unset($bad['thumb']);expect(upload_req($bad,$a)[0]===400,'multipart missing variant rejected');
+        [$code,$u]=upload_req($upload,$a);expect($code===201&&!$u['duplicate']&&!$u['matched'],'multipart upload unknown time');
+        $uploadedId=$u['id'];
+        [$code,$u]=upload_req($upload,$a);expect($code===200&&$u['duplicate']&&$u['id']===$uploadedId,'multipart SHA256 duplicate');
+        foreach(['orig','web','thumb'] as $kind)expect(media_req(photo_media_url($uploadedId,$kind),$a)[1]===$webp,'uploaded bytes '.$kind);
+        [$code,$u]=req('action=photo_detail&id='.$uploadedId,null,$a);expect($code===200&&$u['photo']['taken_at']===null&&$u['photo']['taken_at_source']==='unknown','unknown time not invented');
+        [$code,$u]=req('action=delete_photos',['ids'=>[$uploadedId],'confirm'=>true],$a);expect($code===200&&!$u['cleanup_pending'],'uploaded photo deletion');
         $s=$load();
     }
     $id=(string)$s['parts'][0]['id'];expect(ctype_digit($id)&&(int)$id>0,'stable part identity assigned');

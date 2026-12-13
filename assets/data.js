@@ -64,7 +64,7 @@
   function normalize(raw){
     const photoById=new Map((raw.photos||[]).filter(p=>p.id).map(p=>[String(p.id),{
       id:String(p.id),originalFile:text(p.original_file),takenAt:text(p.taken_at),
-      description:text(p.description),variants:[],shiftDates:[],partKeys:[],vehicleIds:[]
+      description:text(p.description),stopName:text(p.stop_name),variants:[],shiftDates:[],partKeys:[],vehicleIds:[]
     }]));
     for(const v of raw.photo_variants||[]){
       const p=photoById.get(String(v.photo_id));

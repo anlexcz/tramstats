@@ -24,3 +24,11 @@
 .entity-detail-gallery .ts-photo-card{min-width:0}
 .entity-detail-gallery .ts-photo-frame{aspect-ratio:4/3}
 @media(prefers-reduced-motion:reduce){.entity-detail-gallery .ts-photos-grid{scroll-behavior:auto}}
+
+/* Shared fixed-height strip, natural image proportions, no cropping. */
+.entity-detail-gallery{min-width:0}
+.entity-detail-gallery .ts-photos-grid{position:relative;align-items:flex-start;scroll-snap-type:x proximity}
+.entity-detail-gallery .ts-photo-card{flex:0 0 min(100%,calc(var(--gallery-height) * var(--photo-ratio,1.3333)));width:min(100%,calc(var(--gallery-height) * var(--photo-ratio,1.3333)))}
+.entity-detail-gallery .ts-photos{--gallery-height:220px}
+.entity-detail-gallery .ts-photo-frame{height:var(--gallery-height);aspect-ratio:auto}
+@media(max-width:767px){.entity-detail-gallery .ts-photos{--gallery-height:180px}}
