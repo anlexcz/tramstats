@@ -136,3 +136,6 @@
 .photo-detail-top .photo-icon:last-child{margin-left:auto}
 .photo-detail-media .photo-media-actions{margin-top:4px}
 .photo-detail-footer{justify-content:space-between}
+
+.photo-assignment .photo-icon{margin-left:auto}.photo-advanced:not([open]){display:none}.photo-advanced[open]{animation:photo-reveal .18s ease-out}.photo-detail-footer .photo-icon{margin-right:0}.photo-detail-footer .photo-icon.is-danger{margin-right:auto}
+@media(prefers-reduced-motion:reduce){.photo-advanced[open]{animation:none}}

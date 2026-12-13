@@ -10,6 +10,10 @@ function photo_admin_detail(PDO $db,string $id):array {
     $q=$db->prepare("SELECT id,original_name,mime,size_bytes,width,height,taken_at,taken_at_source,utc_offset_minutes,time_zone,latitude,longitude,orientation,stop_name,description,auto_match_enabled FROM photos WHERE id=? AND status='ready'");$q->execute([$id]);$p=$q->fetch(PDO::FETCH_ASSOC);
     if(!$p)throw new InvalidArgumentException('Fotografie neexistuje.');
     $p['id']=(string)$p['id'];
+    $hasOverride=(bool)$db->query("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='photos' AND column_name='vehicle_override'")->fetchColumn();
+    $p['vehicle_override_available']=$hasOverride;
+    if($hasOverride){$q=$db->prepare('SELECT vehicle_override FROM photos WHERE id=?');$q->execute([$id]);$p['vehicle_override']=(int)$q->fetchColumn();}
+
     if(photo_location_enabled($db)){
         $q=$db->prepare('SELECT location_source,location_distance_m,location_ref FROM photos WHERE id=?');$q->execute([$id]);$p+= $q->fetch(PDO::FETCH_ASSOC);
         if($p['latitude']!==null&&$p['longitude']!==null){[$stops,$depots]=photo_location_data();$p['location_candidate']=photo_location_lookup((float)$p['latitude'],(float)$p['longitude'],$stops,$depots);}
@@ -40,6 +44,10 @@ function photo_admin_save(PDO $db,array $body):void {
         if($stop!==null&&(!preg_match('//u',$stop)||preg_match_all('/./us',$stop)>150))throw new InvalidArgumentException('Místo je příliš dlouhé nebo neplatné.');
         $desc=record_value('description',array_key_exists('description',$body)?$body['description']:$old['description'],false);
         $vehicles=$body['manual_vehicles']??null;
+        $override=$body['vehicle_override']??null;
+        if($override!==null&&(!is_bool($override)||!$old['vehicle_override_available']||$vehicles===null))throw new InvalidArgumentException('Ruční přepsání vozů vyžaduje migraci 006 a seznam vozů.');
+        if($override===false)$vehicles=[];
+
         if($vehicles!==null){
             if(!is_array($vehicles)||!array_is_list($vehicles)||count($vehicles)>50)throw new InvalidArgumentException('Neplatný seznam vozů.');
             $vehicles=array_unique(array_map(static fn($v)=>record_value('vehicle_id',$v,true),$vehicles));$q=$db->prepare('SELECT id FROM vehicles WHERE id=?');
@@ -68,6 +76,7 @@ function photo_admin_save(PDO $db,array $body):void {
             if($mode==='shift'){$q=$db->prepare("INSERT INTO shift_photos(shift_date,photo_id,source) VALUES(?,?,'manual')");$q->execute([$date,$id]);}
             if($mode==='part'){$q=$db->prepare("INSERT INTO shift_part_photos(part_id,photo_id,source) VALUES(?,?,'manual')");$q->execute([$part,$id]);}
         }
+        if($override!==null){$q=$db->prepare('UPDATE photos SET vehicle_override=? WHERE id=?');$q->execute([$override?1:0,$id]);}
         if($vehicles!==null){
             $q=$db->prepare("DELETE FROM vehicle_photos WHERE photo_id=? AND source='manual'");$q->execute([$id]);
             $q=$db->prepare("INSERT INTO vehicle_photos(vehicle_id,photo_id,source) VALUES(?,?,'manual') ON DUPLICATE KEY UPDATE source='manual'");foreach($vehicles as $v)$q->execute([$v,$id]);
