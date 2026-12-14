@@ -62,3 +62,13 @@
 .page-calendar .ts-day.ts-out{opacity:.5}
 .page-calendar a.ts-day:hover,.page-calendar a.ts-day:focus-visible{box-shadow:inset 0 0 0 1px var(--interactive-active)}
 @media(max-width:767px){.page-calendar .ts-day{min-height:5.5rem;padding:4px}.page-calendar .calendar-type{font-size:1.45rem}.page-calendar .calendar-performance{font-size:.8rem}.page-calendar .calendar-date{font-size:.85rem}.page-calendar .calendar-date s{font-size:.75rem}}
+
+/* Calendar final alignment and fit. */
+.page-calendar .ts-controls :is(#prev,#next){display:inline-flex;align-items:center;justify-content:center}
+.page-calendar .ts-calendar>strong{font-size:.95rem}
+.page-calendar .calendar-content{display:grid;grid-template-rows:1fr 1.25rem 1fr;justify-items:center;align-items:center;gap:0}
+.page-calendar .calendar-type{grid-row:1;align-self:end;margin-bottom:2px}
+.page-calendar .calendar-performance{grid-row:2;width:100%;text-align:center;min-height:1.25rem;line-height:1.25rem;overflow-x:auto;overflow-y:hidden}
+.page-calendar .calendar-performance>span{display:inline-block;white-space:nowrap;line-height:inherit}
+.page-calendar .ts-day.ts-out{background:color-mix(in srgb,var(--surface) 75%,var(--surface-heading));opacity:.48}
+@media(max-width:767px){.page-calendar .ts-calendar>strong{font-size:.85rem}.page-calendar .calendar-content{grid-template-rows:1fr 1.1rem 1fr}.page-calendar .calendar-performance{min-height:1.1rem;line-height:1.1rem}}

@@ -1,4 +1,4 @@
-<!doctype html><html lang="cs"><head><meta charset="utf-8"><base href="/tramstats/"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TramStats – Kalendář</title><link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="assets/app.css"><link rel="stylesheet" href="assets/components.css"><link rel="stylesheet" href="assets/local-admin.css?v=calendarPolish20261214"></head><body class="page-calendar"><header></header><main><div class="page-head calendar-head"><h1>KALENDÁŘ</h1><button class="ui-control" id="today">Dnes</button></div><div class="ts-controls"><button class="ui-control" id="prev" aria-label="Předchozí měsíc">‹</button><input class="ui-control" aria-label="Měsíc" id="month" type="month"><button class="ui-control" id="next" aria-label="Další měsíc">›</button></div><p class="status-message" id="status" role="status"></p><div id="calendar" class="ts-calendar"></div><footer id="footer"></footer></main><nav id="mobile-nav"></nav><script src="assets/shared.js?v=shiftTypes20261214"></script><script src="assets/shift-domain.js"></script><script>
+<!doctype html><html lang="cs"><head><meta charset="utf-8"><base href="/tramstats/"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TramStats – Kalendář</title><link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="assets/app.css"><link rel="stylesheet" href="assets/components.css"><link rel="stylesheet" href="assets/local-admin.css?v=calendarFinal20261214"></head><body class="page-calendar"><header></header><main><div class="page-head calendar-head"><h1>KALENDÁŘ</h1><button class="ui-control" id="today">Dnes</button></div><div class="ts-controls"><button class="ui-control" id="prev" aria-label="Předchozí měsíc"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><input class="ui-control" aria-label="Měsíc" id="month" type="month"><button class="ui-control" id="next" aria-label="Další měsíc"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div><p class="status-message" id="status" role="status"></p><div id="calendar" class="ts-calendar"></div><footer id="footer"></footer></main><nav id="mobile-nav"></nav><script src="assets/shared.js?v=shiftTypes20261214"></script><script src="assets/shift-domain.js"></script><script>
 'use strict';
 const month=document.getElementById('month'),grid=document.getElementById('calendar'),status=document.getElementById('status');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -32,10 +32,21 @@ function render(){
   if(info?.category==='free'||info?.category==='sick')cell.dataset.tone=info.category==='free'?'positive':'negative';
   if(a)cell.href='smena/'+key.replaceAll('-','')+'/';
   cell.title=[key,info?.label,source==='roster'?'Turnus':source==='assigned'?'Přiděleno':source==='actual'?'Evidence':'',perf,changed?'Turnus: '+r:''].filter(Boolean).join(' — ');
-  cell.innerHTML='<div class="calendar-date"><b>'+d.getDate()+'</b>'+(changed?'<s title="Původní turnus">'+esc(r)+'</s>':'')+'</div><div class="calendar-content">'+(code?'<strong class="calendar-type">'+esc(code)+'</strong>':'')+(perf?'<div class="calendar-performance" title="'+esc(perf)+'">'+esc(perf)+'</div>':'')+'</div>';
+  cell.innerHTML='<div class="calendar-date"><b>'+d.getDate()+'</b>'+(changed?'<s title="Původní turnus">'+esc(r)+'</s>':'')+'</div><div class="calendar-content">'+(code?'<strong class="calendar-type">'+esc(code)+'</strong>':'')+'<div class="calendar-performance" title="'+esc(perf)+'"><span>'+esc(perf)+'</span></div>'+'</div>';
   grid.append(cell);
  }
+ fitPerformances();
 }
+function fitPerformances(){
+ for(const row of grid.querySelectorAll('.calendar-performance')){
+  const label=row.firstElementChild;if(!label||!row.clientWidth)continue;
+  label.style.fontSize='';row.scrollLeft=0;
+  const base=parseFloat(getComputedStyle(label).fontSize),natural=label.scrollWidth;
+  if(natural>row.clientWidth&&base>0)label.style.fontSize=Math.max(9,Math.floor(base*row.clientWidth/natural*10)/10)+'px';
+ }
+}
+new ResizeObserver(fitPerformances).observe(grid);
+if(document.fonts)document.fonts.ready.then(fitPerformances);
 function move(n){const [y,m]=month.value.split('-').map(Number);month.value=iso(new Date(y,m-1+n,1)).slice(0,7);render();}
 document.getElementById('prev').onclick=()=>move(-1);document.getElementById('next').onclick=()=>move(1);document.getElementById('today').onclick=()=>{month.value=today().slice(0,7);render();};month.onchange=render;
 async function rows(t){const r=await fetch('api/?table='+t,{cache:'no-store'});if(!r.ok)throw Error(t+': HTTP '+r.status);const data=await r.json();if(!Array.isArray(data.rows))throw Error(t+': neplatná data');return data.rows;}
