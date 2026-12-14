@@ -72,3 +72,20 @@
 .page-calendar .calendar-performance>span{display:inline-block;white-space:nowrap;line-height:inherit}
 .page-calendar .ts-day.ts-out{background:color-mix(in srgb,var(--surface) 75%,var(--surface-heading));opacity:.48}
 @media(max-width:767px){.page-calendar .ts-calendar>strong{font-size:.85rem}.page-calendar .calendar-content{grid-template-rows:1fr 1.1rem 1fr}.page-calendar .calendar-performance{min-height:1.1rem;line-height:1.1rem}}
+
+/* Calendar month selector: shared controls, anchored animated panel. */
+.page-calendar .calendar-month-picker{position:relative;min-width:0;width:100%;z-index:5}
+.page-calendar .calendar-month-trigger{display:grid;grid-template-columns:18px minmax(0,1fr) 18px;align-items:center;width:100%;gap:var(--space-1);text-align:center;cursor:pointer}
+.page-calendar .calendar-month-trigger>span{grid-column:2;white-space:nowrap}
+.page-calendar .calendar-month-trigger>svg{grid-column:3;justify-self:end}
+.page-calendar .calendar-month-trigger[aria-expanded=true]{border-color:var(--interactive-active)}
+.page-calendar .calendar-month-panel{position:absolute;top:calc(100% + var(--space-2));left:50%;width:min(19rem,calc(100vw - 2rem));box-sizing:border-box;padding:var(--space-3);background:var(--control-bg);border:var(--edge-control);box-shadow:0 8px 20px #0005;opacity:0;visibility:hidden;pointer-events:none;transform:translate(-50%,-6px);transition:opacity 150ms ease,transform 150ms ease,visibility 150ms;z-index:10}
+.page-calendar .calendar-month-picker.is-open .calendar-month-panel{opacity:1;visibility:visible;pointer-events:auto;transform:translate(-50%,0)}
+.page-calendar .calendar-picker-year{display:grid;grid-template-columns:auto 1fr auto;align-items:center;text-align:center;padding-bottom:var(--space-3);margin-bottom:var(--space-3);border-bottom:var(--edge)}
+.page-calendar .calendar-picker-year>strong{font-size:1.15rem;font-weight:600}
+.page-calendar .calendar-picker-year>button{display:inline-flex;align-items:center;justify-content:center}
+.page-calendar .calendar-picker-months{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-1)}
+.page-calendar .calendar-picker-months>button{min-width:0;min-height:var(--control-height);padding:var(--space-1);background:var(--surface);text-align:center}
+.page-calendar .calendar-picker-months>button:hover{background:var(--surface-hover)}
+.page-calendar .calendar-picker-months>button[aria-pressed=true]{background:var(--interactive-active);border-color:var(--interactive-active);color:var(--ink);font-weight:600}
+@media(prefers-reduced-motion:reduce){.page-calendar .calendar-month-panel{transition:none}}

@@ -1,10 +1,42 @@
-<!doctype html><html lang="cs"><head><meta charset="utf-8"><base href="/tramstats/"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TramStats – Kalendář</title><link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="assets/app.css"><link rel="stylesheet" href="assets/components.css"><link rel="stylesheet" href="assets/local-admin.css?v=calendarFinal20261214"></head><body class="page-calendar"><header></header><main><div class="page-head calendar-head"><h1>KALENDÁŘ</h1><button class="ui-control" id="today">Dnes</button></div><div class="ts-controls"><button class="ui-control" id="prev" aria-label="Předchozí měsíc"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><input class="ui-control" aria-label="Měsíc" id="month" type="month"><button class="ui-control" id="next" aria-label="Další měsíc"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div><p class="status-message" id="status" role="status"></p><div id="calendar" class="ts-calendar"></div><footer id="footer"></footer></main><nav id="mobile-nav"></nav><script src="assets/shared.js?v=shiftTypes20261214"></script><script src="assets/shift-domain.js"></script><script>
+<!doctype html><html lang="cs"><head><meta charset="utf-8"><base href="/tramstats/"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TramStats – Kalendář</title><link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="assets/app.css"><link rel="stylesheet" href="assets/components.css"><link rel="stylesheet" href="assets/local-admin.css?v=calendarPicker20261215"></head><body class="page-calendar"><header></header><main><div class="page-head calendar-head"><h1>KALENDÁŘ</h1><button class="ui-control" id="today">Dnes</button></div><div class="ts-controls"><button class="ui-control" id="prev" aria-label="Předchozí měsíc"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><div class="calendar-month-picker" id="month-picker"><input id="month" type="hidden"><button type="button" class="ui-control calendar-month-trigger" id="month-trigger" aria-expanded="false" aria-controls="month-panel" aria-label="Vybrat měsíc"><span id="month-label"></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="1"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></button><div class="calendar-month-panel" id="month-panel" role="group" aria-label="Výběr měsíce" inert aria-hidden="true"><div class="calendar-picker-year"><button type="button" class="ui-control" id="year-prev" aria-label="Předchozí rok"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><strong id="picker-year" aria-live="polite"></strong><button type="button" class="ui-control" id="year-next" aria-label="Další rok"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div><div class="calendar-picker-months" id="picker-months"></div></div></div><button class="ui-control" id="next" aria-label="Další měsíc"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div><p class="status-message" id="status" role="status"></p><div id="calendar" class="ts-calendar"></div><footer id="footer"></footer></main><nav id="mobile-nav"></nav><script src="assets/shared.js?v=shiftTypes20261214"></script><script src="assets/shift-domain.js"></script><script>
 'use strict';
 const month=document.getElementById('month'),grid=document.getElementById('calendar'),status=document.getElementById('status');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 const today=()=>iso(new Date());
 month.value=today().slice(0,7);
+const monthNames=['Leden','Únor','Březen','Duben','Květen','Červen','Červenec','Srpen','Září','Říjen','Listopad','Prosinec'];
+const picker=document.getElementById('month-picker'),trigger=document.getElementById('month-trigger'),panel=document.getElementById('month-panel'),monthLabel=document.getElementById('month-label'),pickerMonths=document.getElementById('picker-months'),yearLabel=document.getElementById('picker-year');
+let pickerYear=Number(month.value.slice(0,4)),pickerOpen=false;
+function syncMonthLabel(){
+ const [y,m]=month.value.split('-').map(Number);
+ monthLabel.textContent=monthNames[m-1]+' '+y;
+ trigger.setAttribute('aria-label','Vybrat měsíc: '+monthLabel.textContent);
+}
+function drawPicker(){
+ yearLabel.textContent=pickerYear;
+ const [y,m]=month.value.split('-').map(Number);
+ pickerMonths.querySelectorAll('button').forEach((button,i)=>button.setAttribute('aria-pressed',String(y===pickerYear&&m===i+1)));
+}
+function closePicker(restore=false){
+ if(!pickerOpen)return;
+ if(restore||panel.contains(document.activeElement))trigger.focus({preventScroll:true});
+ pickerOpen=false;trigger.setAttribute('aria-expanded','false');panel.inert=true;panel.setAttribute('aria-hidden','true');picker.classList.remove('is-open');
+}
+function openPicker(){
+ pickerYear=Number(month.value.slice(0,4));drawPicker();pickerOpen=true;
+ panel.inert=false;panel.setAttribute('aria-hidden','false');trigger.setAttribute('aria-expanded','true');picker.classList.add('is-open');
+}
+monthNames.forEach((name,i)=>{
+ const b=document.createElement('button');b.type='button';b.className='ui-control';b.textContent=name;
+ b.addEventListener('click',()=>{month.value=String(pickerYear).padStart(4,'0')+'-'+String(i+1).padStart(2,'0');closePicker(true);render();});
+ pickerMonths.append(b);
+});
+trigger.addEventListener('click',()=>pickerOpen?closePicker():openPicker());
+document.getElementById('year-prev').onclick=()=>{pickerYear=Math.max(100,pickerYear-1);drawPicker();};
+document.getElementById('year-next').onclick=()=>{pickerYear=Math.min(9999,pickerYear+1);drawPicker();};
+document.addEventListener('pointerdown',e=>{if(pickerOpen&&!picker.contains(e.target))closePicker();});
+document.addEventListener('keydown',e=>{if(pickerOpen&&e.key==='Escape'){e.preventDefault();closePicker(true);}});
 let actual=new Map(),planned=new Map(),types=new Map(),rosters=[],rosterDays=new Map(),parts=new Map();
 const typeInfo=(code,planned=false)=>window.TramStatsShared.shiftType(code,types.get(code),planned);
 const dayNumber=d=>Date.parse(d+'T00:00:00Z')/86400000;
@@ -19,6 +51,7 @@ function performance(a){
  return window.TramStatsShiftDomain.compactRows({actualShift:a.shift_type,splitSeq:a.split_seq,parts:parts.get(a.date)||[]}).map(b=>b.groups.map(g=>g.label==='Záloha'?'Z':g.label).join(' · ')).filter(Boolean).join(' | ');
 }
 function render(){
+ syncMonthLabel();
  const [y,m]=month.value.split('-').map(Number);if(!y||!m)return;
  const first=new Date(y,m-1,1),offset=(first.getDay()+6)%7,start=new Date(y,m-1,1-offset),count=Math.ceil((offset+new Date(y,m,0).getDate())/7)*7;
  grid.innerHTML=['Po','Út','St','Čt','Pá','So','Ne'].map(x=>'<strong>'+x+'</strong>').join('');
@@ -47,8 +80,8 @@ function fitPerformances(){
 }
 new ResizeObserver(fitPerformances).observe(grid);
 if(document.fonts)document.fonts.ready.then(fitPerformances);
-function move(n){const [y,m]=month.value.split('-').map(Number);month.value=iso(new Date(y,m-1+n,1)).slice(0,7);render();}
-document.getElementById('prev').onclick=()=>move(-1);document.getElementById('next').onclick=()=>move(1);document.getElementById('today').onclick=()=>{month.value=today().slice(0,7);render();};month.onchange=render;
+function move(n){closePicker();const [y,m]=month.value.split('-').map(Number);month.value=iso(new Date(y,m-1+n,1)).slice(0,7);render();}
+document.getElementById('prev').onclick=()=>move(-1);document.getElementById('next').onclick=()=>move(1);document.getElementById('today').onclick=()=>{closePicker();month.value=today().slice(0,7);render();};
 async function rows(t){const r=await fetch('api/?table='+t,{cache:'no-store'});if(!r.ok)throw Error(t+': HTTP '+r.status);const data=await r.json();if(!Array.isArray(data.rows))throw Error(t+': neplatná data');return data.rows;}
 Promise.all(['shifts','planned_shifts','shift_types','shift_parts','shift_part_lines','rosters','roster_days'].map(rows)).then(([a,p,t,sp,sl,rs,rd])=>{
  types=new Map(t.map(r=>[r.code,r.name]));actual=new Map(a.map(r=>[r.date,r]));planned=new Map(p.map(r=>[r.date,r]));rosters=rs;rosterDays=new Map(rd.map(r=>[String(r.roster_id)+'|'+r.day_no,r.roster_code]));
