@@ -19,20 +19,37 @@
 .shift-detail-section{margin-top:var(--space-5)}
 .shift-detail-section h2{font-size:var(--font-section);margin-bottom:var(--space-3)}
 .shift-part-list{margin:0;padding:0;list-style:none;border:var(--edge);background:var(--card)}
-.shift-part,.shift-table-head{display:grid;grid-template-columns:minmax(65px,1fr) minmax(40px,.55fr) minmax(45px,.65fr) minmax(105px,1.65fr) minmax(45px,.7fr) minmax(75px,1fr) minmax(45px,.65fr) minmax(105px,1.5fr) 42px;align-items:center;gap:var(--space-2);padding:var(--space-2) var(--space-3);font-variant-numeric:tabular-nums}
-.shift-table-head{color:var(--muted);font-size:var(--font-meta);font-weight:600}
-.shift-part{border-bottom:var(--edge);min-height:var(--touch-height);font-size:var(--font-data)}
+
+/* Database-style detail: stable columns, tabular figures and restrained contrast. */
+.entity-detail-top.has-gallery.shift-hero{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0;align-items:stretch;background:var(--surface-heading);border:var(--edge)}
+.shift-hero .shift-summary{border:0;background:var(--surface-heading)}
+.shift-hero-gallery{position:relative;min-width:0;min-height:0;align-self:stretch}
+.shift-hero-gallery .shift-photo-placeholder{position:absolute;inset:0;aspect-ratio:auto}
+.shift-summary-table th,.shift-summary-table td{font-size:var(--font-body);line-height:1.35}
+.shift-summary-table th{color:var(--muted);font-weight:400}
+.shift-summary-table td{font-weight:600;letter-spacing:.015em}
+.shift-summary-table tr:nth-child(even){background:rgba(255,255,255,.025)}
+.shift-summary-table thead th{font-size:var(--font-meta);font-weight:600}
+.shift-detail-section h2{font-weight:600;font-size:var(--font-component);letter-spacing:.025em}
+.shift-part-list{background:var(--surface-heading)}
+.shift-part{display:grid;grid-template-columns:minmax(110px,1.25fr) minmax(105px,1fr) minmax(45px,.5fr) minmax(85px,.85fr) minmax(120px,1.2fr) 40px;grid-template-areas:"performance interval duration km vehicle photo";align-items:center;gap:var(--space-2) var(--space-3);padding:var(--space-2) var(--space-3);min-height:var(--touch-height);border-bottom:var(--edge);font-size:var(--font-data);font-variant-numeric:tabular-nums}
 .shift-part:last-child{border-bottom:0}
 .shift-part>div{min-width:0;overflow-wrap:anywhere}
-.shift-line,.shift-order,.shift-km,.shift-vehicles{font-weight:600;color:var(--text-strong)}
+.shift-performance-cell{grid-area:performance;display:flex;align-items:baseline;gap:var(--space-2);flex-wrap:wrap}
+.shift-line{font-size:var(--font-component);font-weight:700;letter-spacing:.01em;color:var(--text-strong)}
+.shift-order{font:inherit;margin:0}
+.shift-course,.shift-type{font-size:var(--font-meta);color:var(--muted);font-weight:500}
+.shift-interval{grid-area:interval;white-space:nowrap;color:var(--text-secondary)}
+.shift-duration{grid-area:duration;text-align:right;color:var(--text-secondary)}
+.shift-km{grid-area:km;text-align:right;color:var(--text-strong);font-weight:700;font-size:var(--font-emphasis)}
+.shift-vehicle-cell{grid-area:vehicle;display:flex;align-items:baseline;justify-content:flex-end;gap:var(--space-2);flex-wrap:wrap}
+.shift-vehicles{font-size:var(--font-emphasis);font-weight:600;color:var(--text-strong)}
 .shift-line a,.shift-vehicles a{color:inherit;text-decoration:none}
 .shift-line a:hover,.shift-vehicles a:hover{text-decoration:underline;color:var(--link-accent)}
-.shift-course,.shift-type,.shift-detail-missing{color:var(--muted)}
-.shift-photo-action{justify-self:end}
-.shift-part.is-special .shift-line{grid-column:1/3}
-.shift-part.is-special .shift-order{display:none}
+.shift-detail-missing{font-size:var(--font-meta);color:var(--muted)}
+.shift-photo-action{grid-area:photo;justify-self:end}
 .shift-note{grid-column:1/-1;color:var(--text-secondary);font-size:var(--font-meta);margin:0;overflow-wrap:anywhere}
-.shift-bp{display:flex;align-items:baseline;gap:var(--space-2);padding:var(--space-1) var(--space-3);color:var(--muted);font-size:var(--font-meta);border-bottom:var(--edge)}
+.shift-bp{display:flex;align-items:baseline;gap:var(--space-2);padding:var(--space-1) var(--space-3);color:var(--muted);font-size:var(--font-meta);border-bottom:var(--edge);background:rgba(255,255,255,.025)}
 .shift-bp:last-child{border-bottom:0}
 .shift-bp-main{display:inline-flex;align-items:center;gap:var(--space-1);white-space:nowrap}
 .shift-bp-main svg{width:14px;height:14px;flex-shrink:0}
@@ -40,46 +57,19 @@
 .shift-bp-duration{margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
 .shift-block-divider{display:flex;align-items:center;gap:var(--space-2);color:var(--accent-primary);font-size:var(--font-meta);margin:var(--space-3) 0}
 .shift-block-divider:before,.shift-block-divider:after{content:'';flex:1;height:1px;background:currentColor}
-@media(max-width:900px){
-.shift-table-head{display:none}
-.shift-part{grid-template-columns:auto auto minmax(0,1fr) auto auto;gap:var(--space-1) var(--space-2);padding:var(--space-2);grid-template-areas:"line order course interval km" "type vehicles vehicles duration photo"}
-.shift-line{grid-area:line}.shift-order{grid-area:order}.shift-course{grid-area:course}.shift-interval{grid-area:interval;justify-self:end}.shift-km{grid-area:km;justify-self:end}.shift-type{grid-area:type}.shift-vehicles{grid-area:vehicles}.shift-duration{grid-area:duration;justify-self:end}.shift-photo-action{grid-area:photo}
-.shift-line{font-size:var(--font-emphasis)}.shift-order{font-size:var(--font-emphasis);margin-left:calc(-1 * var(--space-1))}
-.shift-order:not(:empty):before{content:"/"}
-.shift-part.is-special .shift-line{grid-column:1/4;grid-row:1}.shift-part.is-special .shift-course{grid-row:2;grid-column:3}
-.shift-part .shift-note{grid-row:3}
-.shift-bp{flex-wrap:wrap;padding:var(--space-1) var(--space-2)}
-.shift-bp-place{order:3;flex:0 0 100%;padding-left:18px}.shift-bp-place:empty{display:none}
-.shift-summary-table th,.shift-summary-table td{padding:var(--space-2)}
-}
-
-/* Compact performance rows: line/order together, then course, time, duration,
-   distance and vehicle information. No redundant column headings. */
-.shift-part{grid-template-columns:minmax(35px, .55fr) minmax(26px,.4fr) minmax(42px,.6fr) minmax(105px,1.55fr) minmax(46px,.65fr) minmax(76px,1fr) minmax(38px,.55fr) minmax(90px,1.35fr) 40px;column-gap:var(--space-2)}
-.shift-line,.shift-order{font-size:var(--font-emphasis)}
-.shift-order:not(:empty):before{content:"/"}
-.shift-order{margin-left:calc(-1 * var(--space-2))}
-.shift-interval,.shift-duration{color:var(--text-secondary)}
-.shift-part .shift-km{text-align:right}
-.shift-part .shift-type{text-align:right}
-.shift-part .shift-vehicles{padding-left:var(--space-1)}
-@media(min-width:901px){
-.shift-part{grid-template-columns:minmax(28px,max-content) minmax(30px,max-content) minmax(42px,1fr) minmax(110px,1.3fr) minmax(48px,.65fr) minmax(80px,1fr) minmax(42px,.65fr) minmax(95px,1.1fr) 40px}
-.shift-part.is-special .shift-line{grid-column:1/3}
-}
-@media(max-width:900px){
-.shift-part{grid-template-columns:max-content max-content minmax(0,1fr) auto auto}
-.shift-order{margin-left:calc(-1 * var(--space-2))}
-.shift-part .shift-type{text-align:left}
-.shift-part .shift-vehicles{padding-left:0}
-}
-
-/* Combined summary and photograph panel. Desktop row height is driven by the table. */
-.entity-detail-top.has-gallery.shift-hero{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0;align-items:stretch;background:var(--card);border:var(--edge)}
-.shift-hero .shift-summary{border:0;background:transparent}
-.shift-hero-gallery{position:relative;min-width:0;min-height:0;align-self:stretch}
-.shift-hero-gallery .shift-photo-placeholder{position:absolute;inset:0;aspect-ratio:auto}
 @media(max-width:1023px){
 .entity-detail-top.has-gallery.shift-hero{grid-template-columns:minmax(0,1fr)}
 .shift-hero-gallery{aspect-ratio:16/9}
 }
+@media(max-width:900px){
+.shift-part{grid-template-columns:minmax(0,1fr) auto auto 36px;grid-template-areas:"performance interval km km" "vehicle vehicle duration photo";gap:var(--space-1) var(--space-2);padding:var(--space-2)}
+.shift-line{font-size:var(--font-emphasis)}
+.shift-vehicle-cell{justify-content:flex-start}
+.shift-interval{justify-self:end;font-size:var(--font-meta)}
+.shift-part .shift-note{grid-row:3}
+.shift-bp{flex-wrap:wrap;padding:var(--space-1) var(--space-2)}
+.shift-bp-place{order:3;flex:0 0 100%;padding-left:18px}.shift-bp-place:empty{display:none}
+.shift-summary-table th,.shift-summary-table td{padding:var(--space-2);font-size:var(--font-data)}
+.shift-summary-table.is-split th,.shift-summary-table.is-split td{font-size:var(--font-meta)}
+}
+@media(max-width:350px){.shift-part{grid-template-columns:minmax(0,1fr) auto 32px;grid-template-areas:"performance km km" "interval duration photo" "vehicle vehicle vehicle"}.shift-part .shift-note{grid-row:4}.shift-interval{justify-self:start}}
