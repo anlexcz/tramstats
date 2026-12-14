@@ -36,8 +36,8 @@
 .shift-part>div{min-width:0;overflow-wrap:anywhere}
 .shift-performance-cell{grid-area:performance;display:flex;align-items:baseline;gap:var(--space-2);flex-wrap:wrap}
 .shift-line{font-size:var(--font-component);font-weight:700;letter-spacing:.01em;color:var(--text-strong)}
-.shift-order{font:inherit;margin:0}
-.shift-course,.shift-type{font-size:var(--font-meta);color:var(--muted);font-weight:500}
+.shift-order{font:inherit;font-weight:400;margin:0}
+.shift-course,.shift-type{font-size:var(--font-meta);color:var(--muted);font-weight:400}
 .shift-interval{grid-area:interval;white-space:nowrap;color:var(--text-secondary)}
 .shift-duration{grid-area:duration;text-align:right;color:var(--text-secondary)}
 .shift-km{grid-area:km;text-align:right;color:var(--text-strong);font-weight:700;font-size:var(--font-emphasis)}
@@ -46,9 +46,9 @@
 .shift-line a,.shift-vehicles a{color:inherit;text-decoration:none}
 .shift-line a:hover,.shift-vehicles a:hover{text-decoration:underline;color:var(--link-accent)}
 .shift-detail-missing{font-size:var(--font-meta);color:var(--muted)}
-.shift-photo-action{grid-area:photo;justify-self:end}
+.shift-photo-action{grid-area:photo;justify-self:end;display:flex;align-items:center;gap:2px}
 .shift-note{grid-column:1/-1;color:var(--text-secondary);font-size:var(--font-meta);margin:0;overflow-wrap:anywhere}
-.shift-bp{display:flex;align-items:baseline;gap:var(--space-2);padding:var(--space-1) var(--space-3);color:var(--muted);font-size:var(--font-meta);border-bottom:var(--edge);background:rgba(255,255,255,.025)}
+.shift-bp{display:flex;align-items:baseline;gap:var(--space-2);padding:var(--space-1) var(--space-3);color:var(--muted);font-size:var(--font-meta);border-bottom:var(--edge);background:transparent}
 .shift-bp:last-child{border-bottom:0}
 .shift-bp-main{display:inline-flex;align-items:center;gap:var(--space-1);white-space:nowrap}
 .shift-bp-main svg{width:14px;height:14px;flex-shrink:0}
@@ -61,36 +61,54 @@
 .shift-hero-gallery{aspect-ratio:16/9}
 }
 
-.shift-more,.shift-extra{display:none}
-@media(max-width:900px){
-.shift-part{grid-template-columns:minmax(0,.92fr) minmax(0,1.35fr) max-content max-content max-content 28px;grid-template-areas:"performance vehicle interval duration km photo";gap:0 6px;padding:var(--space-2) 6px;min-height:var(--touch-height)}
-.shift-part>div{overflow-wrap:normal}
-.shift-part .shift-performance-cell,.shift-part .shift-vehicle-cell{min-width:0;display:block}
-.shift-line,.shift-vehicles{font-size:var(--font-meta);line-height:1.2;white-space:nowrap;letter-spacing:0}
-.shift-performance-cell,.shift-vehicles{overflow:hidden;text-overflow:ellipsis}
-.shift-vehicles{display:block}
-.shift-course,.shift-type,.shift-photo-action>.detail-photo-mark,.shift-part>.shift-note{display:none}
-.shift-interval,.shift-duration,.shift-km{font-size:var(--font-meta);white-space:nowrap;letter-spacing:0}
+
+/* Subtle vertical dividers between performance, vehicle, time and distance. */
+.shift-part{grid-template-columns:minmax(85px,1fr) minmax(120px,1.35fr) minmax(104px,1.15fr) minmax(42px,.55fr) minmax(85px,.85fr) auto;column-gap:var(--space-3)}
+.shift-performance-cell,.shift-vehicle-cell,.shift-km{border-inline-end:var(--edge);padding-inline-end:var(--space-3)}
+.shift-km{border-inline-end:0;border-inline-start:var(--edge);padding-inline-start:var(--space-3);padding-inline-end:0}
+.shift-performance-cell,.shift-vehicle-cell{min-height:22px;align-items:center}
+.shift-line{font-weight:700}.shift-order{font-weight:400}
 .shift-km{font-weight:600}
+.shift-photo-action .ui-control{display:inline-grid;place-items:center;min-width:28px;min-height:30px;padding:3px;background:transparent;border-color:transparent}
+.shift-photo-action .ui-control:hover{background:var(--surface-hover)}
+.shift-photo-action .shift-more,.shift-extra{display:none}
+.shift-bp{flex-wrap:nowrap;align-items:center;white-space:nowrap;min-width:0;font-variant-numeric:tabular-nums}
+.shift-bp-main{flex-shrink:0}
+.shift-bp-place{display:block;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;border-inline-start:var(--edge);padding:0 0 0 var(--space-2);background:transparent;color:inherit;font:inherit;text-align:left;min-height:0;border-radius:0}
+.shift-bp-place:empty{border:0}
+.shift-bp-duration{flex-shrink:0;margin-inline-start:var(--space-2)}
+.shift-bp-dialog{max-width:min(420px,90vw);padding:var(--space-4);background:var(--surface-heading);color:var(--text-strong);border:var(--edge)}
+.shift-bp-dialog::backdrop{background:rgba(0,0,0,.7)}
+.shift-bp-dialog p{overflow-wrap:anywhere}
+@media(max-width:900px){
+.shift-part{grid-template-columns:max-content minmax(0,1fr) max-content max-content max-content auto;grid-template-areas:"performance vehicle interval duration km photo";gap:0 clamp(4px,1.2vw,9px);padding:var(--space-2) 6px;min-height:var(--touch-height)}
+.shift-part>div{overflow-wrap:normal}
+.shift-performance-cell,.shift-vehicle-cell{display:flex;flex-wrap:nowrap;min-width:0;gap:3px;padding-inline-end:5px}
+.shift-line,.shift-vehicles,.shift-type,.shift-course,.shift-interval,.shift-duration,.shift-km{font-size:var(--font-meta);line-height:1.2;white-space:nowrap;letter-spacing:0}
+.shift-type,.shift-course{font-size:var(--font-caption)}
+.shift-vehicles{min-width:0}
+.shift-vehicle-cell{flex-wrap:wrap}
+.shift-part>.shift-note{display:none}
+.shift-km{padding-inline-start:5px}
 .shift-km .metric-unit{display:none}
-.shift-photo-action{width:28px;justify-self:end}
-.shift-more{display:grid;place-items:center;min-width:28px;width:28px;padding:0;min-height:32px;background:transparent;border-color:transparent}
-.shift-more svg{width:17px;height:17px}
+.shift-photo-action{gap:0}
+.shift-photo-action .ui-control{min-width:20px;min-height:30px;padding:1px}
+.shift-photo-action svg{width:15px;height:15px}
+.shift-photo-action .shift-more{display:inline-grid;place-items:center}
 .shift-extra{display:grid;grid-column:1/-1;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .2s ease,opacity .2s ease}
 .shift-extra.is-open{grid-template-rows:1fr;opacity:1}
 .shift-extra-inner{min-height:0;overflow:hidden}
-.shift-extra-content{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-2) var(--space-3);padding:var(--space-2) 0;color:var(--muted);font-size:var(--font-meta)}
-.shift-extra-content p{flex-basis:100%;margin:0;color:var(--text-secondary)}
-.shift-extra-content button{display:inline-flex;align-items:center;gap:var(--space-1)}
-.shift-extra-content svg{width:16px;height:16px}
-.shift-bp{flex-wrap:wrap;padding:var(--space-1) var(--space-2)}
-.shift-bp-place{order:3;flex:0 0 100%;padding-left:18px}.shift-bp-place:empty{display:none}
+.shift-extra-content{margin:0;padding:var(--space-2) 0;color:var(--text-secondary);font-size:var(--font-meta);overflow-wrap:anywhere}
+.shift-bp{padding:var(--space-1) 6px;gap:5px;font-size:var(--font-caption)}
+.shift-bp-place{padding-inline-start:5px}
+.shift-bp-duration{margin-inline-start:0}
 .shift-summary-table th,.shift-summary-table td{padding:var(--space-2);font-size:var(--font-data)}
 .shift-summary-table.is-split th,.shift-summary-table.is-split td{font-size:var(--font-meta);padding-inline:6px}
 }
 @media(max-width:410px){
-.shift-part{column-gap:4px;padding-inline:4px;grid-template-columns:minmax(0,.9fr) minmax(0,1.25fr) max-content max-content max-content 24px}
+.shift-part{column-gap:4px;padding-inline:4px}
 .shift-line,.shift-vehicles,.shift-interval,.shift-duration,.shift-km{font-size:var(--font-caption)}
-.shift-more,.shift-photo-action{width:24px;min-width:24px}
+.shift-performance-cell,.shift-vehicle-cell{padding-inline-end:3px;gap:2px}
+.shift-km{padding-inline-start:3px}
 }
 @media(prefers-reduced-motion:reduce){.shift-extra{transition:none}}
