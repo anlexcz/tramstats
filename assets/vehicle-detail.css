@@ -64,3 +64,27 @@
   .vehicle-history-photo,.vehicle-history-photo-space{grid-column:4;grid-row:1/3}
   .vehicle-history-performance,.vehicle-history-metric{white-space:normal;overflow-wrap:anywhere}
 }
+
+.page-vehicle-detail .vehicle-overview td{text-align:right}
+.vehicle-age{display:block;color:var(--muted);font-size:var(--font-meta);font-weight:400}
+.vehicle-tabs{display:flex;gap:var(--space-2);margin-bottom:var(--space-2);flex-wrap:wrap}
+.vehicle-tabs .ui-control{border:0;border-bottom:2px solid transparent;background:transparent}
+.vehicle-tabs .ui-control[aria-pressed=true]{color:var(--interactive-active);border-bottom-color:var(--interactive-active)}
+.vehicle-stats-note{color:var(--muted);font-size:var(--font-meta)}
+.vehicle-history-heading{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-2)}
+.vehicle-history-heading h2{flex:1;margin:0}
+.vehicle-history-heading input{max-width:100%}
+.vehicle-history-group{margin-top:var(--space-3)}
+.vehicle-year-head{display:flex;align-items:center;gap:var(--space-2);padding:var(--space-2) 0;color:var(--muted);font-size:var(--font-meta);flex-wrap:wrap;border-bottom:var(--edge)}
+.vehicle-year-head h3{margin:0 auto 0 0;color:var(--text-strong);font-size:var(--font-section)}
+.vehicle-history-row{grid-template-columns:minmax(54px,1fr) minmax(52px,1fr) minmax(52px,.8fr) minmax(76px,1fr) 32px}
+.vehicle-history-date,.vehicle-history-performance{white-space:nowrap}
+@media(min-width:768px){.vehicle-history-group .data-panel,.vehicle-stats .data-panel{border:0}}
+@media(max-width:479px){
+ .vehicle-history-row{grid-template-columns:minmax(43px,.75fr) minmax(42px,.85fr) minmax(45px,.75fr) minmax(66px,1fr) 28px;gap:3px;padding:4px 5px}
+ .vehicle-history-row>*{grid-column:auto!important;grid-row:auto!important}
+ .vehicle-history-metric{white-space:nowrap}
+ .vehicle-history-metric svg{width:11px;height:11px}
+ .vehicle-history-metric b{font-size:var(--font-caption)}
+ .vehicle-history-heading label{max-width:55%}
+}

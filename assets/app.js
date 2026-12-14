@@ -84,7 +84,7 @@ function render(){
   }
 }
 
-const LIST_FIELDS={shifts:['query','type','depot','dateFrom','dateTo','workOnly','reviewOnly','pageSize','visibleCount'],vehicles:['vehicleQuery','vehicleFamily','vehiclePeriod']};
+const LIST_FIELDS={shifts:['query','type','depot','dateFrom','dateTo','workOnly','reviewOnly','pageSize','visibleCount'],vehicles:['vehicleQuery','vehicleFamily','vehiclePeriod','vehicleSort','vehicleDirection']};
 const listKey=()=>`tramstats-list-v1:${currentView()}`;
 let returnScroll=0;
 function restoreList(){
