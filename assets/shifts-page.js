@@ -71,12 +71,9 @@ function performancesHTML(rows,s){
   };
   return rows.map((row,i)=>{
     const groups=row.groups;
-    const vehicleList=g=>{
-      const sep=g.snack||g.special?', ':' → ';
-      return g.vehicles.map((v,j)=>'<span class="shift-vehicle-entry'+(!expanded&&j>=2?' shift-vehicle-overflow':'')+'">'+vehicleHTML(v)+(j<g.vehicles.length-1?'<span class="shift-vehicle-separator">'+sep.trim()+'</span>':'')+'</span>').join('')+(!expanded&&g.vehicles.length>2?' <span class="shift-overflow-toggle">'+toggle('+'+(g.vehicles.length-2),'Zobrazit všechny vozy')+'</span>':'');
-    };
     const labels=(row.reserve?lineHTML('Z')+separator:'')+groups.map(label).join(separator);
-    const vehicleGroups=groups.filter(g=>g.vehicles.length);const vehicles=vehicleGroups.map(g=>'<span class="shift-vehicle-group">'+(vehicleGroups.length>1?'<span class="shift-vehicle-context">'+label(g)+': </span>':'')+vehicleList(g)+'</span>').join(separator);
+    const uniqueVehicles=[...new Set(groups.flatMap(g=>g.vehicles))];
+    const vehicles=uniqueVehicles.map((v,j)=>'<span class="shift-vehicle-entry'+(!expanded&&j>=2?' shift-vehicle-overflow':'')+'">'+vehicleHTML(v)+(j<uniqueVehicles.length-1?'<span class="shift-vehicle-separator"> · </span>':'')+'</span>').join('')+(!expanded&&uniqueVehicles.length>2?' <span class="shift-overflow-toggle">'+toggle('+'+(uniqueVehicles.length-2),'Zobrazit všechny vozy')+'</span>':'');
     return '<div class="shift-list-performance"><span class="shift-perf-items">'+labels+'</span><span class="shift-list-range">'+esc(row.interval)+'</span><span class="shift-perf-vehicles">'+vehicles+(expanded&&i===rows.length-1?' '+toggle('Sbalit','Sbalit vozy','shift-overflow-toggle'):'')+'</span></div>';
   }).join('');
 }
