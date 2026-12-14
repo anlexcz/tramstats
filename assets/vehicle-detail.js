@@ -32,11 +32,14 @@ const sorts={years:{key:'name',dir:'desc'},lines:{key:'name',dir:'asc'},pairs:{k
 function galleryHTML(photos){
  return '<div class="entity-detail-gallery shift-hero-gallery">'+(window.TramStatsPhotos?.markup(photos,{label:'Fotografie vozu',scope:'vehicle-photo',hero:true})||'<div class="shift-photo-placeholder"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor"><rect x="3" y="3" width="18" height="18"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 6-6 4 4 3-3 5 5"/></svg><span>Bez fotografie</span></div>')+'</div>';
 }
-function summaryTable(rows){
+function summaryTable(vehicle,rows){
  const total=Domain.summary(rows), oldest=rows.at(-1), newest=rows[0];
+ const known=rows.filter(r=>typeof r.km==='number'&&Number.isFinite(r.km));
+ const longest=known.reduce((best,row)=>!best||row.km>best.km?row:best,null);
+ const recordValue=longest?`<a class="inline-link" href="${shiftHref(longest.date)}" title="${known.length===rows.length?'Otevřít směnu':'Nejdelší doložený výkon; evidence kilometrů je neúplná'}">${known.length===rows.length?'':'≥ '}${fmt(longest.km)} km</a>`:'—';
  const dateValue=r=>`<a class="inline-link" href="${shiftHref(r.date)}">${date(r.date)}</a> <small class="vehicle-age">(${esc(Domain.calendarAge(r.date))})</small>`;
  return `<div class="shift-summary"><table class="shift-summary-table vehicle-overview"><tbody>${[
- ['Počet směn',new Set(rows.map(r=>r.date)).size],['Počet výkonů',total.count],['Počet linek',Domain.lineStats(rows).length],['Kilometry',Shared.metricHTML(total.kmMetric)],['Doba výkonu',Shared.metricHTML(total.durationMetric,'time')],['První výkon',dateValue(oldest)],['Poslední výkon',dateValue(newest)]
+ ['Typ vozu',esc(vehicle.type||vehicle.family||'—')],['Počet výkonů',total.count],['Kilometry',Shared.metricHTML(total.kmMetric)],['Doba výkonu',Shared.metricHTML(total.durationMetric,'time')],['Nejdelší výkon',recordValue],['První výkon',dateValue(oldest)],['Poslední výkon',dateValue(newest)]
  ].map(([label,value])=>`<tr><th scope="row">${label}</th><td>${value}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function statsHTML(vehicle,rows){
@@ -75,8 +78,8 @@ function historyGroups(rows){
 function render(vehicle,rows,photos){
  const photoErrors=window.TramStatsData?.status?.photoErrors||[];
  root.innerHTML=`
- <div class="detail-heading shift-title-group"><h1 class="detail-title"><span>${esc(vehicle.family||vehicle.type||'Vůz')}</span><strong>${esc(vehicle.id)}</strong></h1><a class="ui-control" href="vozy/">← Zpět</a></div>
- <div class="entity-detail-top has-gallery shift-hero">${summaryTable(rows)}${galleryHTML(photos)}</div>
+ <div class="detail-heading shift-title-group"><h1 class="detail-title"><strong>${esc(vehicle.id)}</strong></h1><a class="ui-control" href="vozy/">← Zpět</a></div>
+ <div class="entity-detail-top has-gallery shift-hero">${summaryTable(vehicle,rows)}${galleryHTML(photos)}</div>
  ${photoErrors.length?'<p class="status-message status-warning">Fotografická evidence může být neúplná.</p>':''}
  <div id="vehicle-stats">${statsHTML(vehicle,rows)}</div>${history(rows)}`;
  root.addEventListener('click',e=>{
@@ -118,7 +121,7 @@ async function boot(){
     const rows=Domain.occurrences(db,id);
     if(!rows.length){status.textContent='Pro tento vůz nejsou evidované žádné jízdy.';return;}
     status.textContent='';
-    document.title=`${vehicle.family||vehicle.type||'Vůz'} ${vehicle.id} — TramStats`;
+    document.title=`${vehicle.id} — TramStats`;
     render(vehicle,rows,db.photosForVehicle?.(id)||[]);
   }catch(error){Shared.reportError(status,'Data vozu se nepodařilo načíst.',error);}
 }
