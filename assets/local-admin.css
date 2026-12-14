@@ -40,3 +40,6 @@
  .ts-day>a,.ts-day>span{font-size:var(--font-caption);padding:0 0 0 var(--space-1)}
  .ts-calendar>strong{padding:var(--space-1)}
 }
+
+.page-calendar .ts-day[data-tone=positive],.page-calendar .ts-day[data-tone=negative]{background:color-mix(in srgb,var(--surface) 88%,var(--state-tone))}
+.page-calendar .ts-day[data-tone] > a{color:var(--state-tone);border-inline-start-color:var(--state-tone)}

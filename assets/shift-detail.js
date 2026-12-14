@@ -31,13 +31,13 @@ function timeline(shift,blocks){const remaining=[...(shift.breaks||[])].sort((a,
 }
 function summaryPerformance(parts){return Domain.assignmentGroups(parts).map(g=>g.label);}
 function summary(shift,blocks){const ps=shift.parts||[],r=Domain.blockRange(ps),split=blocks.length>1;
- const type=esc(shift.shiftType?.name||shift.actualShift||'—'),depot=esc(shift.depotMeta?.name||shift.depot||'—');
+ const type=esc(Shared.shiftType(shift.actualShift,shift.shiftType?.name).label||'—'),depot=esc(shift.depotMeta?.name||shift.depot||'—');
  const performance=parts=>summaryPerformance(parts).map(v=>'<span class="shift-summary-performance">'+esc(v)+'</span>').join(' · ')||'—';
  const start=r=>r?clock(r.start):'—',end=r=>r?clock(r.end):'—';
  const distance=parts=>parts.some(p=>p.km!=null||!nonVehicle(p))?km(parts):'';
  const duration=parts=>Shared.metricHTML(Domain.durationMetric({...shift,actualShift:'R',parts}),'time');
  const rows=[['Vozovna',depot],['Typ',type]];
- if(shift.plannedShift&&shift.plannedShift!==shift.actualShift)rows.push(['Plánovaná směna',esc(shift.plannedShiftName||shift.plannedShift)]);
+ if(shift.plannedShift&&shift.plannedShift!==shift.actualShift)rows.push(['Plánovaná směna',esc(Shared.shiftType(shift.plannedShift,shift.plannedShiftName,true).label)]);
  const cells=(label,total,fn)=>[label,total,...(split?blocks.map(b=>fn(b.parts)):[])];
  rows.push(cells('Směna',split?'':performance(ps),performance),cells('Začátek',start(r),p=>start(Domain.blockRange(p))),cells('Konec',end(r),p=>end(Domain.blockRange(p))),cells('Délka',Shared.metricHTML(Domain.durationMetric(shift),'time'),duration),cells('Kilometry',distance(ps),distance));
  return '<section class="shift-summary data-panel" aria-label="Souhrn směny"><table class="shift-summary-table'+(split?' is-split':'')+'">'+(split?'<colgroup><col><col><col><col></colgroup>':'<colgroup><col class="summary-label-col"><col></colgroup>')+'<tbody>'+rows.map(row=>'<tr'+(['Délka','Kilometry'].includes(row[0])?' class="shift-summary-total"':'')+'><th scope="row">'+row[0]+'</th>'+row.slice(1).map((v,i)=>'<td'+(split&&row.length===2?' colspan="3"':split?' aria-label="'+['Celkem','Ranní','Odpolední'][i]+'"':'')+'>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></section>';

@@ -40,7 +40,31 @@ function reportError(node,message,error){
   node.textContent=message;
   node.classList.add('status-error');
 }
-window.TramStatsShared={reportError,measure,metricText,metricHTML,mount,footer};
+// Presentation only: preserve the database's official names and codes.
+const shiftTypeRules=[
+ ['R','Ranní','work'],['O','Odpolední','work'],['CD','Celodenní','work'],['Š','Šejdr','work'],['N','Noční','work'],
+ ['V','Volno','free'],['VVS','Volno za svátek','free'],['D','Dovolená','free'],
+ [null,'Neplacené volno','free',/^neplacené volno/iu],
+ [null,'Osobní překážka','free',/^náhrada osobní překážky/iu],
+ [null,'Překážka zaměstnavatele','free',/^náhrada překážky na straně zaměstnavatele(?!.*covid)/iu],
+ [null,'Překážka – Covid-19','free',/^náhrada překážky na straně zaměstnavatele.*covid/iu],
+ [null,'Sick day','sick',/^placené volno.*nemoc/iu],['PN','Nemocenská','sick',/^dočasná pracovní neschopnost/iu]
+];
+function shiftType(code,name='',planned=false){
+ code=String(code??'');name=String(name??'').trim();
+ if(planned&&code==='MD')return {code,label:'Manipulační den',category:'work',rank:5,official:name};
+ const index=shiftTypeRules.findIndex(([c,l,g,re])=>(c!==null&&c===code)||(re&&re.test(name))||name===l);
+ if(index>=0){const [,label,category]=shiftTypeRules[index];return {code,label,category,rank:index,official:name};}
+ if(code==='SD')return {code,label:'Sick day',category:'sick',rank:12,official:name};
+ const category=/nemoc|neschopnost/iu.test(name)?'sick':/volno|dovolen|překážk/iu.test(name)?'free':'other';
+ return {code,label:name||code,category,rank:99,official:name};
+}
+function shiftTypeGroups(choices,planned=false){
+ const rows=choices.map(t=>shiftType(t.code,t.name,planned)).sort((a,b)=>a.rank-b.rank||a.label.localeCompare(b.label,'cs'));
+ return [['Pracovní','work'],['Volno','free'],['Nemoc','sick'],['Ostatní','other']].map(([label,category])=>({label,rows:rows.filter(t=>t.category===category)})).filter(g=>g.rows.length);
+}
+function isNonworkingShift(code,name){return ['free','sick'].includes(shiftType(code,name).category);}
+window.TramStatsShared={shiftType,shiftTypeGroups,isNonworkingShift,reportError,measure,metricText,metricHTML,mount,footer};
 window.addEventListener('tramstats:data',event=>footer(event.detail));
 mount();
 })();

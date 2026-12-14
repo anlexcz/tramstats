@@ -98,9 +98,10 @@
 .shift-vehicle-overflow{display:none}
 .shift-overflow-toggle{display:inline}
 .shift-vehicle-entry:has(+.shift-vehicle-overflow) .shift-vehicle-separator{display:none}
-.shift-list-absence{grid-template-columns:6rem minmax(0,1fr);align-items:center;min-height:40px}
+.shift-list-absence{grid-template-columns:6rem minmax(0,1fr) auto;align-items:center;min-height:40px}
+.shift-absence-flags{display:flex;align-items:center;gap:var(--space-1);justify-content:flex-end}
+.shift-list-absence-badge{overflow-wrap:anywhere}
 .shift-list-absence[data-tone=positive]{--state-tone:var(--semantic-positive);background:color-mix(in srgb,var(--surface) 88%,var(--semantic-positive))}
-.shift-list-absence[data-tone=holiday]{--state-tone:var(--semantic-warning);background:color-mix(in srgb,var(--surface) 88%,var(--semantic-warning))}
 .shift-list-absence[data-tone=negative]{--state-tone:var(--semantic-negative);background:color-mix(in srgb,var(--surface) 88%,var(--semantic-negative))}
 .shift-month-totals{flex-wrap:wrap}
 @container (width >= 40rem){

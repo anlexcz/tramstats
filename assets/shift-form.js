@@ -56,12 +56,10 @@ async function api(q,body){const r=await fetch('api/?'+q,body?{method:'POST',hea
 const shortTime=v=>String(v??'').replace(/^(\d{2}:\d{2}):00$/,'$1');
 const kmText=v=>v==null||v===''?'—':new Intl.NumberFormat('cs-CZ',{maximumFractionDigits:3}).format(Number(String(v).replace(',','.')));
 const workCodes=['R','O','CD','N','Š'];
-const isNonwork=code=>!!code&&!workCodes.includes(code)&&dict.shift_types.some(t=>t.code===code&&/volno|dovolen|neschopnost|překážk/i.test(t.name));
+const isNonwork=code=>window.TramStatsShared.isNonworkingShift(code,dict.shift_types.find(t=>t.code===code)?.name);
 function shiftChoices(select,choices,planned=false){
- const workCodes=planned?['R','O','CD','N','Š','MD']:['R','O','CD','N','Š'];if(!planned)choices=choices.filter(t=>t.code!=='MD'&&t.code!=='OŠ');
- const groups=[['Pracovní směny',choices.filter(t=>workCodes.includes(t.code)).sort((a,b)=>workCodes.indexOf(a.code)-workCodes.indexOf(b.code))],['Volno a dovolená',choices.filter(t=>/volno|dovolen/i.test(t.name)&&!/nemoc/i.test(t.name)&&!workCodes.includes(t.code))],['Nemoc a překážky v práci',choices.filter(t=>/nemoc|neschopnost|překážk/i.test(t.name)&&!workCodes.includes(t.code))]];
- const used=new Set();for(const [name,rows] of groups){const group=e('optgroup');group.label=name;for(const t of rows){if(used.has(t.code))continue;used.add(t.code);group.append(new Option(t.name||t.code,t.code));}if(group.children.length)select.append(group);}
- const other=choices.filter(t=>!used.has(t.code));if(other.length){const group=e('optgroup');group.label='Ostatní';for(const t of other)group.append(new Option(t.name||t.code,t.code));select.append(group);}
+ if(!planned)choices=choices.filter(t=>t.code!=='MD'&&t.code!=='OŠ');
+ for(const g of window.TramStatsShared.shiftTypeGroups(choices,planned)){const group=e('optgroup');group.label=g.label;for(const t of g.rows)group.append(new Option(t.label,t.code));select.append(group);}
 }
 function classify(parts){
  const sec=v=>{const m=String(v??'').match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);return m&&+m[1]<24&&+m[2]<60&&+(m[3]||0)<60?+m[1]*3600+ +m[2]*60+ +(m[3]||0):null;};
@@ -263,7 +261,7 @@ function showDateCalendar(){
  const footer=e('div');footer.className='shift-date-footer';const info=e('span');info.setAttribute('role','status');const todayBtn=btn('Dnes',()=>{month=new Date(now.getFullYear(),now.getMonth(),1);render();});footer.append(legend,todayBtn);host.append(nav,grid,footer,info);info.className='shift-date-status';
  function move(n){const candidate=new Date(month.getFullYear(),month.getMonth()+n,1);if(candidate.getFullYear()<1000||candidate.getFullYear()>9998)return;month=candidate;render();}
  jump.onchange=()=>{if(!jump.value||!jump.validity.valid)return;const [y,m]=jump.value.split('-').map(Number);month=new Date(y,m-1,1);render();};
- const typeName=code=>dict.shift_types.find(t=>t.code===code)?.name||code||'';
+ const typeName=code=>window.TramStatsShared.shiftType(code,dict.shift_types.find(t=>t.code===code)?.name).label;
  async function choose(key){
   if(opening)return;opening=true;host.inert=true;const target='smena/'+key.replaceAll('-','')+'/upravit/';location.assign(new URL(target,document.baseURI).href);
  }

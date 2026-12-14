@@ -3,7 +3,6 @@
 const root=document.querySelector('#statistics'),status=document.querySelector('#status');
 const Shared=window.TramStatsShared,Domain=window.TramStatsShiftDomain;
 const tabs=[['overview','Přehled'],['shifts','Směny'],['lines','Linky'],['vehicles','Vozy'],['distance','Kilometry'],['time','Čas'],['depots','Vozovny'],['records','Rekordy']];
-const absences=new Set(['V','VVS','KS','D','PN','SD','P16','MD']);
 const nonLines=new Set(['Z','MJ','JP','73']);
 const now=new Date(),today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
 const isoDate=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
@@ -26,7 +25,7 @@ if(params.get('line')){state.tab='lines';state.selectedLine=params.get('line')}
 const statHref=(tab,extra={})=>'statistiky/?'+new URLSearchParams({tab,...extra});
 const shiftHref=date=>'smena/'+date.replaceAll('-','')+'/';
 const metric=values=>Shared.measure(values);
-const work=s=>(s.parts||[]).length>0&&!absences.has(s.actualShift);
+const work=s=>(s.parts||[]).length>0&&!window.TramStatsShared.isNonworkingShift(s.actualShift,s.shiftType?.name)&&s.actualShift!=='MD';
 const workShifts=rows=>rows.filter(work);
 const parts=rows=>rows.flatMap(s=>(s.parts||[]).map(p=>({...p,shift:s})));
 const kmOf=s=>metric((s.parts||[]).map(p=>p.km));
@@ -60,7 +59,7 @@ function aggregate(rows){
   for(const s of w){
     const d=daily.get(s.date)||{date:s.date,shifts:0,kmItems:[],timeItems:[]};
     d.shifts++;d.kmItems.push(...s.parts.map(x=>x.km));d.timeItems.push(timeOf(s).complete?timeOf(s).value:null);daily.set(s.date,d);
-    const ty=s.actualShift||'—';const t=typeMap.get(ty)||{name:ty,shifts:0,kmItems:[],timeItems:[]};
+    const ty=s.actualShift||'—';const t=typeMap.get(ty)||{name:window.TramStatsShared.shiftType(ty,s.shiftType?.name).label,shifts:0,kmItems:[],timeItems:[]};
     t.shifts++;t.kmItems.push(...s.parts.map(x=>x.km));t.timeItems.push(timeOf(s).complete?timeOf(s).value:null);typeMap.set(ty,t);
     if(s.depot){
       const d=depotMap.get(s.depot)||{name:s.depot,shifts:0,kmItems:[],timeItems:[],lines:new Set()};
