@@ -23,15 +23,31 @@ function partRow(p){
  return '<li class="shift-part'+(nonVehicle(p)?' is-nonvehicle':'')+'"><div class="shift-performance-cell"><strong class="shift-line">'+lineLabel(p)+(p.order?'<span class="shift-order">/'+esc(p.order)+'</span>':'')+'</strong>'+(p.course?'<small class="shift-course">'+esc(p.course)+'</small>':'')+'</div><div class="shift-vehicle-cell"><span class="shift-type">'+esc(p.vehicleType||'')+'</span><span class="shift-vehicles">'+vehicle(p).replaceAll(' + ','+')+'</span></div><div class="shift-interval">'+interval(p.start,p.end)+'</div><div class="shift-duration">'+hm(r?.duration)+'</div><div class="shift-km">'+distance+'</div><div class="shift-photo-action">'+photo+more+'</div>'+(p.note?'<p class="shift-note">'+esc(p.note)+'</p><div class="shift-extra" id="'+id+'" inert><div class="shift-extra-inner"><p class="shift-extra-content">'+esc(p.note)+'</p></div></div>':'')+'</li>';
 }
 function bpRow(b){const r=Domain.blockRange([b]);const places=[...new Set([b.from,b.to].filter(Boolean))].join(' → '),full=[places,b.note].filter(Boolean).join(' · ');return '<li class="shift-bp"><span class="shift-bp-main">'+icon('coffee')+'<span aria-label="Bezpečnostní přestávka">'+interval(b.start,b.end)+'</span></span><span class="shift-bp-duration">'+hm(r?.duration)+'</span>'+(full?'<button type="button" class="shift-bp-place" data-bp-place="'+esc(full)+'" title="'+esc(full)+'" aria-label="'+esc(full)+'">'+esc(full)+'</button>':'<span class="shift-bp-place"></span>')+'</li>';}
-function splitDivider(a,b){const x=Domain.blockRange(a.parts),y=Domain.blockRange(b.parts);const gap=x&&y&&y.start>=x.end?y.start-x.end:null;return '<p class="shift-block-divider"><span>Šejdrpauza'+(gap!==null?' · '+hm(gap):'')+'</span></p>';}
+function splitDivider(a,b){const x=Domain.blockRange(a.parts),y=Domain.blockRange(b.parts);const gap=x&&y&&y.start>=x.end?y.start-x.end:null;return '<li class="shift-block-divider"><span>Šejdrpauza'+(gap!==null?' · '+hm(gap):'')+'</span></li>';}
 function timeline(shift,blocks){const remaining=[...(shift.breaks||[])].sort((a,b)=>(Domain.blockRange([a])?.start??Infinity)-(Domain.blockRange([b])?.start??Infinity));let html='';
- for(let i=0;i<blocks.length;i++){const block=blocks[i];if(i)html+=splitDivider(blocks[i-1],block);html+='<ol class="shift-part-list">';for(const p of block.parts){const pr=Domain.blockRange([p]);if(pr){while(remaining.length&&(Domain.blockRange([remaining[0]])?.start??Infinity)<pr.start)html+=bpRow(remaining.shift());}html+=partRow(p);if(pr){while(remaining.length&&(Domain.blockRange([remaining[0]])?.start??Infinity)<pr.end)html+=bpRow(remaining.shift());}}html+='</ol>';}
- if(remaining.length)html+='<ol class="shift-part-list">'+remaining.map(bpRow).join('')+'</ol>';
- return html?'<section class="shift-detail-section"><h2>Průběh směny</h2>'+html+(!shift.breaksAvailable?'<p class="shift-photo-note">Údaje o BP nejsou dostupné.</p>':'')+'</section>':'';
+ for(let i=0;i<blocks.length;i++){const block=blocks[i];if(i)html+=splitDivider(blocks[i-1],block);for(const p of block.parts){const pr=Domain.blockRange([p]);if(pr){while(remaining.length&&(Domain.blockRange([remaining[0]])?.start??Infinity)<pr.start)html+=bpRow(remaining.shift());}html+=partRow(p);if(pr){while(remaining.length&&(Domain.blockRange([remaining[0]])?.start??Infinity)<pr.end)html+=bpRow(remaining.shift());}}}
+ if(remaining.length)html+=remaining.map(bpRow).join('');
+ return html?'<section class="shift-detail-section"><h2>Průběh směny</h2><ol class="shift-part-list">'+html+'</ol>'+(!shift.breaksAvailable?'<p class="shift-photo-note">Údaje o BP nejsou dostupné.</p>':'')+'</section>':'';
+}
+function summaryPerformance(parts){
+ const groups=new Map();
+ for(const p of parts){
+  const line=String(p.line??'').trim(),course=String(p.course??'').trim(),order=String(p.order??'').trim();
+  if(!line||special[line]||!course||!order)continue;
+  if(!groups.has(course))groups.set(course,{orders:new Set(),lines:new Set()});
+  const g=groups.get(course);g.orders.add(line+'/'+order);for(const l of line.split('+').filter(Boolean))g.lines.add(l);
+ }
+ const labels=new Set();
+ for(const p of parts){
+  const line=String(p.line??'').trim(),course=String(p.course??'').trim(),order=String(p.order??'').trim(),g=groups.get(course);
+  if(!line)continue;
+  labels.add(special[line]||(g&&g.orders.size>1&&order?[...g.lines].join('+')+'/'+course:[line,order].filter(Boolean).join('/')));
+ }
+ return [...labels];
 }
 function summary(shift,blocks){const ps=shift.parts||[],r=Domain.blockRange(ps),split=blocks.length>1;
  const type=esc(shift.shiftType?.name||shift.actualShift||'—'),depot=esc(shift.depotMeta?.name||shift.depot||'—');
- const performance=parts=>[...new Set(parts.map(p=>{const l=String(p.line||'');return special[l]||[l,p.order].filter(Boolean).join('/');}).filter(Boolean))].map(esc).join(' · ')||'—';
+ const performance=parts=>summaryPerformance(parts).map(v=>'<span class="shift-summary-performance">'+esc(v)+'</span>').join(' · ')||'—';
  const start=r=>r?clock(r.start):'—',end=r=>r?clock(r.end):'—';
  const distance=parts=>parts.some(p=>p.km!=null||!nonVehicle(p))?km(parts):'';
  const duration=parts=>Shared.metricHTML(Domain.durationMetric({...shift,actualShift:'R',parts}),'time');
@@ -39,7 +55,7 @@ function summary(shift,blocks){const ps=shift.parts||[],r=Domain.blockRange(ps),
  if(shift.plannedShift&&shift.plannedShift!==shift.actualShift)rows.push(['Plánovaná směna',esc(shift.plannedShiftName||shift.plannedShift)]);
  const cells=(label,total,fn)=>[label,total,...(split?blocks.map(b=>fn(b.parts)):[])];
  rows.push(cells('Směna',split?'':performance(ps),performance),cells('Začátek',start(r),p=>start(Domain.blockRange(p))),cells('Konec',end(r),p=>end(Domain.blockRange(p))),cells('Délka',Shared.metricHTML(Domain.durationMetric(shift),'time'),duration),cells('Kilometry',distance(ps),distance));
- return '<section class="shift-summary data-panel" aria-label="Souhrn směny"><table class="shift-summary-table'+(split?' is-split':'')+'">'+(split?'<colgroup><col><col><col><col></colgroup>':'<colgroup><col class="summary-label-col"><col></colgroup>')+'<tbody>'+rows.map(row=>'<tr><th scope="row">'+row[0]+'</th>'+row.slice(1).map((v,i)=>'<td'+(split&&row.length===2?' colspan="3"':split?' aria-label="'+['Celkem','Ranní','Odpolední'][i]+'"':'')+'>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></section>';
+ return '<section class="shift-summary data-panel" aria-label="Souhrn směny"><table class="shift-summary-table'+(split?' is-split':'')+'">'+(split?'<colgroup><col><col><col><col></colgroup>':'<colgroup><col class="summary-label-col"><col></colgroup>')+'<tbody>'+rows.map(row=>'<tr'+(['Délka','Kilometry'].includes(row[0])?' class="shift-summary-total"':'')+'><th scope="row">'+row[0]+'</th>'+row.slice(1).map((v,i)=>'<td'+(split&&row.length===2?' colspan="3"':split?' aria-label="'+['Celkem','Ranní','Odpolední'][i]+'"':'')+'>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></section>';
 }
 function gallery(shift){return '<div class="entity-detail-gallery shift-hero-gallery">'+(Photos?.markup(shift.photos,{label:'Fotografie směny',scope:'shift-photo',hero:true})||'<div class="shift-photo-placeholder">'+icon('image')+'<span>Bez fotografie</span></div>')+'</div>';}
 function back(e){try{const u=new URL(document.referrer);if(u.origin===location.origin&&u.pathname.startsWith('/tramstats/')&&u.pathname!==location.pathname&&history.length>1){e.preventDefault();history.back();}}catch{}}

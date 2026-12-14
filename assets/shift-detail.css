@@ -29,19 +29,22 @@
 .shift-summary-table th,.shift-summary-table td{line-height:1.35}
 .shift-summary-table th{color:var(--muted);font-size:var(--font-data);font-weight:400}
 .shift-summary-table td{font-size:var(--font-emphasis);font-weight:400;color:var(--text-strong)}
-.shift-summary-table tr:nth-last-child(-n+2) td{font-weight:500}
+.shift-summary-table .shift-summary-total td:first-of-type{font-weight:700}
+.shift-summary-performance{display:inline-block;white-space:nowrap}
 .shift-detail-section h2{font-size:var(--font-section);font-weight:600;letter-spacing:0}
 .shift-part-list{background:var(--surface);border:var(--edge-card)}
 .shift-part{display:grid;grid-template-columns:minmax(90px,1fr) minmax(106px,1.25fr) minmax(44px,.55fr) minmax(85px,1fr) minmax(130px,1.5fr) 40px;grid-template-areas:"performance interval duration km vehicle photo";align-items:center;gap:var(--space-2) var(--space-3);padding:var(--space-2) var(--space-3);min-height:var(--touch-height);border-bottom:var(--edge);font-size:var(--font-data);font-variant-numeric:tabular-nums}
 .shift-part:last-child{border-bottom:0}
 .shift-part>div{min-width:0}
 .shift-performance-cell{grid-area:performance;display:flex;align-items:baseline;gap:var(--space-2);flex-wrap:wrap}
+.shift-course{font-size:var(--font-meta);white-space:nowrap}
 .shift-line{font-size:var(--font-emphasis);font-weight:700;color:var(--text-strong)}
 .shift-order{font:inherit;font-weight:400}
-.shift-course,.shift-type{font-size:var(--font-data);color:var(--muted);font-weight:400}
+.shift-course,.shift-type{color:var(--muted);font-weight:400}
+.shift-type{font-size:var(--font-data)}
 .shift-interval{grid-area:interval;white-space:nowrap;color:var(--text-strong)}
 .shift-duration{grid-area:duration;color:var(--muted);white-space:nowrap}
-.shift-km{grid-area:km;color:var(--text-strong);font-size:var(--font-data);font-weight:500;white-space:nowrap}
+.shift-km{grid-area:km;color:var(--text-strong);font-size:var(--font-data);font-weight:600;white-space:nowrap}
 .shift-vehicle-cell{grid-area:vehicle;display:flex;align-items:baseline;gap:var(--space-2);flex-wrap:wrap}
 .shift-vehicles{font-size:var(--font-emphasis);font-weight:500;color:var(--text-strong);overflow-wrap:anywhere}
 .shift-line a,.shift-vehicles a{color:var(--link-accent);text-decoration:none}
@@ -62,7 +65,7 @@
 .shift-bp-dialog{max-width:min(420px,90vw);padding:var(--space-4);background:var(--surface);color:var(--text-strong);border:var(--edge)}
 .shift-bp-dialog::backdrop{background:rgba(0,0,0,.7)}
 .shift-bp-dialog p{overflow-wrap:anywhere}
-.shift-block-divider{display:flex;align-items:center;gap:var(--space-2);color:var(--accent-primary);font-size:var(--font-meta);margin:var(--space-3) 0}
+.shift-block-divider{display:flex;align-items:center;gap:var(--space-2);color:var(--accent-primary);font-size:var(--font-meta);font-weight:500;margin:0;padding:var(--space-1) 0;line-height:1.2}
 .shift-block-divider:before,.shift-block-divider:after{content:'';flex:1;height:1px;background:currentColor}
 @media(max-width:1023px){
 .entity-detail-top.has-gallery.shift-hero{grid-template-columns:minmax(0,1fr)}
@@ -80,9 +83,10 @@
 .shift-summary-table.is-split th,.shift-summary-table.is-split td{font-size:var(--font-data);padding-inline:6px}
 }
 @media(max-width:680px){
-.shift-part{grid-template-columns:minmax(0,1fr) max-content minmax(0,1fr) auto;grid-template-areas:"performance interval km km" "vehicle vehicle duration photo";gap:var(--space-2) var(--space-2);padding:var(--space-2) var(--space-3)}
+.shift-part{grid-template-columns:minmax(0,1fr) max-content minmax(0,1fr) auto;grid-template-areas:"performance interval km km" "vehicle vehicle duration photo";gap:2px var(--space-2);padding:var(--space-2) var(--space-3)}
 .shift-line,.shift-vehicles{font-size:var(--font-emphasis)}
-.shift-interval,.shift-km{font-size:var(--font-data);font-weight:500}
+.shift-interval{font-size:var(--font-data);font-weight:500}
+.shift-km{font-size:var(--font-data);font-weight:600}
 .shift-km,.shift-duration{text-align:right}
 .shift-vehicle-cell{gap:var(--space-2)}
 .shift-photo-action .ui-control{min-width:26px;min-height:28px;padding:2px}
