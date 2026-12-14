@@ -10,7 +10,7 @@ const interval=(a,b)=>time(a)+'–'+time(b);
 const rangeText=r=>r?clock(r.start)+'–'+clock(r.end):'—';
 const icon=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+({camera:'<path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',vehicle:'<rect x="6" y="3" width="12" height="16" rx="2"/><path d="M6 11h12M9 19l-2 3M15 19l2 3M9 15h.01M15 15h.01"/>',coffee:'<path d="M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 9h2a3 3 0 0 1 0 6h-2M7 3v2m5-2v2"/>',image:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="m3 17 6-6 4 4 3-3 5 5M3 3l18 18"/>',edit:'<path d="m4 16 12-12 4 4L8 20H4Z"/>'}[k]||'')+'</svg>';
 const km=ps=>Shared.metricHTML(Shared.measure(ps.map(p=>p.km)));
-const special={Z:'Záloha',MJ:'Manipulační jízda',JP:'Jiné práce','73':'Cvičná jízda','Š':'Školení',PLP:'Lékařská prohlídka',So:'Výstrojní sklad'};
+const special={Z:'Záloha',MJ:'MJ',JP:'Jiné práce','73':'Cvičná jízda','Š':'Školení',PLP:'Lékařská prohlídka',So:'Výstrojní sklad'};
 const nonVehicle=p=>['Z','JP','Š','PLP','So'].includes(p.line);
 const isNumeric=x=>/^\d+$/.test(x);
 function lineLabel(p){const line=String(p.line||'');if(special[line])return esc(special[line]);if(!line)return 'Neznámý výkon';return line.split('+').map(l=>isNumeric(l)?'<a href="statistiky/?tab=lines&period=all&line='+encodeURIComponent(l)+'">'+esc(l)+'</a>':esc(l)).join('+');}
@@ -30,18 +30,34 @@ function timeline(shift,blocks){const remaining=[...(shift.breaks||[])].sort((a,
  return html?'<section class="shift-detail-section"><h2>Průběh směny</h2><ol class="shift-part-list">'+html+'</ol>'+(!shift.breaksAvailable?'<p class="shift-photo-note">Údaje o BP nejsou dostupné.</p>':'')+'</section>':'';
 }
 function summaryPerformance(parts){
- const groups=new Map();
- for(const p of parts){
-  const line=String(p.line??'').trim(),course=String(p.course??'').trim(),order=String(p.order??'').trim();
-  if(!line||special[line]||!course||!order)continue;
-  if(!groups.has(course))groups.set(course,{orders:new Set(),lines:new Set()});
-  const g=groups.get(course);g.orders.add(line+'/'+order);for(const l of line.split('+').filter(Boolean))g.lines.add(l);
+ const records=parts.map(p=>({line:String(p.line??'').trim(),course:String(p.course??'').trim(),order:String(p.order??'').trim()}));
+ const groups=new Map(),normal=p=>p.line.split('+').every(l=>/^\d+$/.test(l)&&!special[l]);
+ for(const p of records){
+  if(!p.line||!normal(p)||!p.course||!p.order)continue;
+  if(!groups.has(p.course))groups.set(p.course,new Set());
+  groups.get(p.course).add(p.order);
  }
- const labels=new Set();
- for(const p of parts){
-  const line=String(p.line??'').trim(),course=String(p.course??'').trim(),order=String(p.order??'').trim(),g=groups.get(course);
-  if(!line)continue;
-  labels.add(special[line]||(g&&g.orders.size>1&&order?[...g.lines].join('+')+'/'+course:[line,order].filter(Boolean).join('/')));
+ const entries=new Map();
+ for(const p of records){
+  if(!p.line||!normal(p)||!p.order)continue;
+  const byCourse=p.course&&groups.get(p.course)?.size>1;
+  const key=byCourse?'course:'+p.course:'order:'+p.order+':'+p.course;
+  if(!entries.has(key))entries.set(key,{lines:new Set(),suffix:byCourse?p.course:p.order});
+  for(const l of p.line.split('+'))entries.get(key).lines.add(l);
+ }
+ const labels=new Set(),night=l=>/^9[1-9]$/.test(l);
+ for(const p of records){
+  if(!p.line)continue;
+  if(p.line==='MJ'){
+   // An ancillary manipulation on the same recorded order is not a separate summary assignment.
+   if(p.order&&records.some(q=>q.line&&normal(q)&&q.order===p.order&&q.course===p.course))continue;
+  }
+  if(normal(p)&&p.order){
+   const key=p.course&&groups.get(p.course)?.size>1?'course:'+p.course:'order:'+p.order+':'+p.course;
+   const g=entries.get(key);
+   const lines=[...g.lines].sort((a,b)=>Number(night(b))-Number(night(a)));
+   labels.add(lines.join('+')+'/'+g.suffix);
+  }else labels.add(special[p.line]||[p.line,p.order].filter(Boolean).join('/'));
  }
  return [...labels];
 }
