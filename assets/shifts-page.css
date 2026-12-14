@@ -126,13 +126,26 @@
  .shift-vehicle-entry:has(+.shift-vehicle-overflow) .shift-vehicle-separator{display:inline}
  .shift-inline-note{grid-row:2}
 }
+/* Compact view: assignment and its interval on the left, vehicles on the right. */
+@container (width < 65rem){
+ .shift-list-work{row-gap:var(--space-1);padding-block:var(--space-2)}
+ .shift-list-performance{grid-template-columns:minmax(5rem, 1fr) max-content minmax(0,1.3fr);column-gap:var(--space-2)}
+ .shift-perf-items{grid-column:1;grid-row:1}
+ .shift-list-range{grid-column:2;grid-row:1;text-align:left}
+ .shift-perf-vehicles{grid-column:3;grid-row:1;text-align:right}
+ .shift-list-meta.shift-duration,.shift-list-meta.shift-km{font-weight:700;gap:var(--space-1)}
+ .shift-list-meta .shift-list-icon{display:inline-block;width:14px;height:14px}
+ .shift-flags{align-self:start}
+ .shift-list-work:has(.shift-flags:empty){grid-template-columns:minmax(0,1fr) 0;column-gap:0}
+}
 @container (width < 25rem){
  .shift-list-card{padding-inline:var(--space-2)}
  .shift-identity{gap:var(--space-1)}
  .shift-list-date strong{min-width:0;font-size:var(--font-data)}
  .shift-list-date small{min-width:0}
- .shift-list-performance{gap:var(--space-1)}
+ .shift-list-performance{grid-template-columns:minmax(4.5rem,1fr) max-content minmax(0,1.1fr);gap:var(--space-1)}
  .shift-list-meta.shift-duration,.shift-list-meta.shift-km,.shift-depot-full{font-size:var(--font-meta)}
+ .shift-list-meta .shift-list-icon{width:12px;height:12px}
  .shift-month-head h2{font-size:var(--font-emphasis)}
  .shift-month-totals{font-size:var(--font-meta);gap:var(--space-2)}
 }
@@ -140,7 +153,7 @@
  .shift-identity{grid-template-columns:max-content max-content minmax(0,1fr) max-content max-content}
  .shift-list-performance{grid-template-columns:minmax(0,1fr) max-content}
  .shift-list-range{grid-column:2}
- .shift-perf-vehicles:not(:empty){grid-column:1/-1;grid-row:2}
+ .shift-perf-vehicles:not(:empty){grid-column:1/-1;grid-row:2;text-align:right}
  .shift-perf-vehicles:empty{display:none}
 }
 @media (width < 768px){.page-shifts .page-head>div{flex-direction:column;align-items:flex-start;gap:var(--space-1)}}
