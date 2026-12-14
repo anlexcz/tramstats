@@ -29,38 +29,7 @@ function timeline(shift,blocks){const remaining=[...(shift.breaks||[])].sort((a,
  if(remaining.length)html+=remaining.map(bpRow).join('');
  return html?'<section class="shift-detail-section"><h2>Průběh směny</h2><ol class="shift-part-list">'+html+'</ol>'+(!shift.breaksAvailable?'<p class="shift-photo-note">Údaje o BP nejsou dostupné.</p>':'')+'</section>':'';
 }
-function summaryPerformance(parts){
- const records=parts.map(p=>({line:String(p.line??'').trim(),course:String(p.course??'').trim(),order:String(p.order??'').trim()}));
- const groups=new Map(),normal=p=>p.line.split('+').every(l=>/^\d+$/.test(l)&&!special[l]);
- for(const p of records){
-  if(!p.line||!normal(p)||!p.course||!p.order)continue;
-  if(!groups.has(p.course))groups.set(p.course,new Set());
-  groups.get(p.course).add(p.order);
- }
- const entries=new Map();
- for(const p of records){
-  if(!p.line||!normal(p)||!p.order)continue;
-  const byCourse=p.course&&groups.get(p.course)?.size>1;
-  const key=byCourse?'course:'+p.course:'order:'+p.order+':'+p.course;
-  if(!entries.has(key))entries.set(key,{lines:new Set(),suffix:byCourse?p.course:p.order});
-  for(const l of p.line.split('+'))entries.get(key).lines.add(l);
- }
- const labels=new Set(),night=l=>/^9[1-9]$/.test(l);
- for(const p of records){
-  if(!p.line)continue;
-  if(p.line==='MJ'){
-   // An ancillary manipulation on the same recorded order is not a separate summary assignment.
-   if(p.order&&records.some(q=>q.line&&normal(q)&&q.order===p.order&&q.course===p.course))continue;
-  }
-  if(normal(p)&&p.order){
-   const key=p.course&&groups.get(p.course)?.size>1?'course:'+p.course:'order:'+p.order+':'+p.course;
-   const g=entries.get(key);
-   const lines=[...g.lines].sort((a,b)=>Number(night(b))-Number(night(a)));
-   labels.add(lines.join('+')+'/'+g.suffix);
-  }else labels.add(special[p.line]||[p.line,p.order].filter(Boolean).join('/'));
- }
- return [...labels];
-}
+function summaryPerformance(parts){return Domain.assignmentGroups(parts).map(g=>g.label);}
 function summary(shift,blocks){const ps=shift.parts||[],r=Domain.blockRange(ps),split=blocks.length>1;
  const type=esc(shift.shiftType?.name||shift.actualShift||'—'),depot=esc(shift.depotMeta?.name||shift.depot||'—');
  const performance=parts=>summaryPerformance(parts).map(v=>'<span class="shift-summary-performance">'+esc(v)+'</span>').join(' · ')||'—';

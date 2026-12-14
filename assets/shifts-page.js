@@ -5,7 +5,7 @@ const Domain=window.TramStatsShiftDomain;
 const ABSENCES={
   V:{label:'Volno',tone:'positive'},
   VVS:{label:'Volno vzniklé svátkem',tone:'positive'},
-  D:{label:'Dovolená',tone:'positive'},
+  D:{label:'Dovolená',tone:'holiday'},
   PN:{label:'Nemocenská',tone:'negative'},
   SD:{label:'Sick day',tone:'negative'},
   MD:{label:'Mateřská dovolená',tone:'positive'}
@@ -67,7 +67,7 @@ function performancesHTML(rows,s){
   const label=g=>{
     if(g.special){const code=g.lines?.[0]||(g.key==='Z'?'Z':'');return code?lineHTML(code):'<span class="shift-line-token"><strong class="shift-line-number">'+esc(g.label)+'</strong></span>';}
     const slash=g.label.lastIndexOf('/'),suffix=slash>=0?g.label.slice(slash+1):'';
-    return (g.lines?.length?g.lines:[g.label]).map(l=>lineHTML(l,suffix)).join('<span class="shift-perf-separator"> + </span>');
+    const lines=g.lines?.length?g.lines:[g.label];return '<span class="shift-assignment-label">'+lines.map((l,i)=>lineHTML(l,i===lines.length-1?suffix:'')).join('<span class="shift-line-plus">+</span>')+'</span>';
   };
   return rows.map((row,i)=>{
     const groups=row.groups;
@@ -76,7 +76,7 @@ function performancesHTML(rows,s){
       return g.vehicles.map((v,j)=>'<span class="shift-vehicle-entry'+(!expanded&&j>=2?' shift-vehicle-overflow':'')+'">'+vehicleHTML(v)+(j<g.vehicles.length-1?'<span class="shift-vehicle-separator">'+sep.trim()+'</span>':'')+'</span>').join('')+(!expanded&&g.vehicles.length>2?' <span class="shift-overflow-toggle">'+toggle('+'+(g.vehicles.length-2),'Zobrazit všechny vozy')+'</span>':'');
     };
     const labels=(row.reserve?lineHTML('Z')+separator:'')+groups.map(label).join(separator);
-    const vehicles=groups.filter(g=>g.vehicles.length).map(g=>'<span class="shift-vehicle-group">'+(groups.length>1?'<span class="shift-vehicle-context">'+label(g)+': </span>':'')+vehicleList(g)+'</span>').join(separator);
+    const vehicleGroups=groups.filter(g=>g.vehicles.length);const vehicles=vehicleGroups.map(g=>'<span class="shift-vehicle-group">'+(vehicleGroups.length>1?'<span class="shift-vehicle-context">'+label(g)+': </span>':'')+vehicleList(g)+'</span>').join(separator);
     return '<div class="shift-list-performance"><span class="shift-perf-items">'+labels+'</span><span class="shift-list-range">'+esc(row.interval)+'</span><span class="shift-perf-vehicles">'+vehicles+(expanded&&i===rows.length-1?' '+toggle('Sbalit','Sbalit vozy','shift-overflow-toggle'):'')+'</span></div>';
   }).join('');
 }
@@ -92,7 +92,7 @@ function shiftCard(s){
   const type='<span class="shift-list-type" title="'+esc(m.type)+'"><span class="shift-type-full">'+esc(m.type)+'</span><span class="shift-type-short">'+esc(aliases[m.type]||m.type)+'</span></span>';
   const depot='<span class="shift-depot-full" title="'+esc(m.depot)+'">'+iconDepot+'<span>'+esc(m.depot)+'</span></span><span class="shift-depot-short" title="'+esc(m.depot)+'">'+iconDepot+'<span>'+esc(s.depot||'')+'</span></span>';
   const metrics=metaItem(iconClock,m.duration,'shift-duration')+metaItem(iconKm,m.km,'shift-km');
-  return '<div class="shift-list-card shift-list-work row-link" data-shift-date="'+esc(s.date)+'"><div class="shift-identity">'+dateCell+type+'<span class="shift-flags">'+flags+'</span></div><div class="shift-metrics">'+depot+metrics+'</div><div class="shift-list-performances">'+performancesHTML(m.performances,s)+'</div>'+(notes.length?'<div class="shift-inline-note" id="shift-note-'+esc(s.date)+'"'+(expandedNotes.has(s.date)?'':' hidden')+'>'+notes.map(n=>'<p>'+esc(n)+'</p>').join('')+'</div>':'')+'</div>';
+  return '<div class="shift-list-card shift-list-work row-link" data-shift-date="'+esc(s.date)+'"><div class="shift-identity">'+dateCell+type+depot+metrics+'</div><div class="shift-flags">'+flags+'</div><div class="shift-list-performances">'+performancesHTML(m.performances,s)+'</div>'+(notes.length?'<div class="shift-inline-note" id="shift-note-'+esc(s.date)+'"'+(expandedNotes.has(s.date)?'':' hidden')+'>'+notes.map(n=>'<p>'+esc(n)+'</p>').join('')+'</div>':'')+'</div>';
 }
 function monthGroups(list,shown){
   const groups=new Map();
