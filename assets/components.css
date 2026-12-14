@@ -226,3 +226,10 @@
 .data-performance .performance-order{color:var(--muted);font-weight:500}
 .data-performance.is-special{color:var(--muted);font-weight:500}
 .data-secondary{color:var(--muted);font-weight:500}
+
+/* Shared sortable data-table heading. */
+.table-sort{display:flex;align-items:center;justify-content:flex-end;gap:var(--space-1);min-width:0;min-height:36px;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;text-align:right;white-space:nowrap}
+.table-sort:first-child{justify-content:flex-start;text-align:left}
+.table-sort:hover{color:var(--text-strong)}
+.table-sort svg{width:15px;height:15px;flex-shrink:0;stroke:currentColor;fill:none}
+.table-sort-arrow{color:var(--interactive-active);font-weight:700;line-height:1}
