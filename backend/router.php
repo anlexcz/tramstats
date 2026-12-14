@@ -48,6 +48,13 @@ if(in_array($relative,['sprava/fotografie','sprava/fotografie/'],true)){
     header('Content-Type: text/html; charset=utf-8');header('Cache-Control: no-store');
     readfile(__DIR__.'/public/photo-library.html');return;
 }
+$adminPages=['sprava/audit'=>'admin-audit','sprava/import'=>'admin-import','sprava/ciselniky'=>'admin-dictionaries','sprava/uzivatele'=>'admin-users','sprava/servis'=>'admin-service'];
+$adminPage=$adminPages[rtrim($relative,'/')]??null;
+if($adminPage!==null){
+    if($user['role']!=='admin'){http_response_code(403);exit;}
+    header('Content-Type: text/html; charset=utf-8');header('Cache-Control: no-store');
+    readfile(__DIR__.'/public/'.$adminPage.'.html');return;
+}
 if(in_array($relative,['kalendar','kalendar/','sprava','sprava/'],true)){
     $admin=str_starts_with($relative,'sprava');
     if($admin&&$user['role']!=='admin'){http_response_code(403);exit;}

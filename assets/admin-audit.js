@@ -1,0 +1,6 @@
+(()=>{'use strict';
+async function api(q,body){const r=await fetch('api/?'+q,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error??'HTTP '+r.status);return d;}
+
+document.getElementById('audit-form').onsubmit=async e=>{e.preventDefault();const node=document.getElementById('audit-result');node.replaceChildren();try{const {audit:a}=await api('action=shift_audit&date='+encodeURIComponent(e.currentTarget.elements.date.value));const link=document.createElement('a');link.className='ui-control';link.href='smena/'+a.date.replaceAll('-','')+'/upravit/';link.textContent='Upravit směnu';node.append(link);const p=document.createElement('p');p.textContent=a.parts.length+' částí · '+a.breaks.length+' BP · '+a.km_known.toFixed(3)+' známých km · '+a.km_missing+' neznámých vzdáleností';node.append(p);for(const warning of a.warnings){const line=document.createElement('p');line.textContent=warning;node.append(line);}if(!a.warnings.length){const line=document.createElement('p');line.textContent='Bez zjištěných nesrovnalostí v provedených kontrolách.';node.append(line);}}catch(x){node.textContent=x.message;}};
+
+})();
