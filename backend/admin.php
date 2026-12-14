@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__.'/records.php';
 require_once __DIR__.'/shift-audit.php';
+require_once __DIR__.'/evidence-audit.php';
 require_once __DIR__.'/shift-editor.php';
 require_once __DIR__.'/photo-upload.php';
 require_once __DIR__.'/photo-library.php';
@@ -9,6 +10,7 @@ require_once __DIR__.'/photo-upload-v2.php';
 require_once __DIR__.'/photo-admin.php';
 function admin_action(PDO $db,array $user,string $action): void {
     if($user['role']!=='admin')respond(403,['ok'=>false,'error'=>'Admin required']);
+    if($action==='evidence_audit')evidence_action($db,$user,$action);
     if($action==='km_audit'){
         if(($_SERVER['REQUEST_METHOD']??'')!=='GET')respond(405,['ok'=>false,'error'=>'GET required']);
         $sql="SELECT p.shift_date,p.part_no,p.order_no,p.course,p.km AS total_km,GROUP_CONCAT(l.line ORDER BY l.seq SEPARATOR '+') AS lines,GROUP_CONCAT(IF(l.km IS NULL,l.line,NULL) ORDER BY l.seq SEPARATOR '+') AS missing_lines,COUNT(CASE WHEN l.km IS NULL THEN 1 END) AS missing_count,COALESCE(SUM(l.km),0) AS known_km FROM shift_parts p JOIN shift_part_lines l ON l.shift_date=p.shift_date AND l.part_no=p.part_no GROUP BY p.shift_date,p.part_no,p.order_no,p.course,p.km HAVING missing_count>0 ORDER BY p.shift_date DESC,p.part_no";
@@ -84,6 +86,7 @@ function admin_action(PDO $db,array $user,string $action): void {
     }
     $body=json_decode(file_get_contents('php://input'),true);
     if(!is_array($body))respond(400,['ok'=>false,'error'=>'Invalid JSON']);
+    if(in_array($action,['evidence_accept','evidence_reopen'],true))evidence_action($db,$user,$action,$body);
     if($action==='photo_locations_recalculate'){
         if(!photos_v2($db)||!photo_location_enabled($db))respond(409,['ok'=>false,'error'=>'Vyžaduje migraci 005.']);
         $ids=$body['ids']??null;if(!is_array($ids)||!array_is_list($ids)||count($ids)<1||count($ids)>100)respond(400,['ok'=>false,'error'=>'Vyberte 1 až 100 fotografií.']);
