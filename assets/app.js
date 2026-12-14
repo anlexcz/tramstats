@@ -92,6 +92,7 @@ function restoreList(){
     const saved=JSON.parse(sessionStorage.getItem(listKey())||'null');
     if(!saved)return;
     for(const key of LIST_FIELDS[currentView()]||[]){
+      if(currentView()==='vehicles'&&key==='vehiclePeriod'&&!/\/vuz\/[^/]+\/?$/.test(new URL(document.referrer||location.href,location.href).pathname)&&performance.getEntriesByType('navigation')[0]?.type!=='back_forward')continue;
       const value=saved.values?.[key];
       if(['pageSize','visibleCount'].includes(key)){
         if(Number.isInteger(value)&&value>0&&value<=100000&&(key!=='pageSize'||[25,50,100,200].includes(value)))state[key]=value;

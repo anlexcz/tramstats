@@ -51,11 +51,16 @@ function sortHead(){
    return `<button type="button" class="table-sort${['first','last'].includes(key)?' vehicle-desktop-date':''}" data-vehicle-sort="${key}" aria-label="Řadit: ${title||label}" title="${title||label}" data-sorted="${active?dir:''}">${label}${active?'<span class="table-sort-arrow" aria-hidden="true">'+(dir==='asc'?'↑':'↓')+'</span>':''}</button>`;
  }).join('');
 }
+const typeLabel=vehicle=>vehicle.type||vehicle.family||'Vůz';
+function familySelect(map){
+ const families=[...new Set([...map.values()].map(r=>r.vehicle.family).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'cs',{numeric:true}));
+ return `<select class="ui-control vehicles-family-select" id="vehicle-family" aria-label="Typ vozu"><option value="">Všechny typy</option>${families.map(f=>`<option value="${esc(f)}" ${state.vehicleFamily===f?'selected':''}>${esc(f)}</option>`).join('')}</select>`;
+}
 const dateLabel=iso=>iso?new Date(iso+'T12:00:00').toLocaleDateString('cs-CZ'):'—';
 function vehicleRow(record,metrics){
   const vehicle=record.vehicle, occurrences=state.vehiclePeriod==='all'?record.rows:metrics.rows||[];
   return `<a class="vehicles-row data-row row-link" href="vuz/${encodeURIComponent(vehicle.id)}/">
-    <span class="vehicles-id"><small>${esc(vehicle.family||vehicle.type||'Vůz')}</small><strong>${esc(vehicle.id)}</strong></span>
+    <span class="vehicles-id"><small>${esc(typeLabel(vehicle))}</small><strong>${esc(vehicle.id)}</strong></span>
     <span class="vehicles-metric data-metric"><b>${metrics.count}</b></span>
     <span class="vehicles-metric data-metric"><b>${window.TramStatsShared.metricHTML(metrics.kmMetric)}</b></span>
     <span class="vehicles-metric data-metric"><b>${window.TramStatsShared.metricHTML(metrics.durationMetric,'time')}</b></span>
@@ -66,7 +71,7 @@ function renderVehicles(db){
   if(!db)return'<div class="empty">Načítám vozy…</div>';
   const {map,years,rows}=vehicleRows(db);
   return `<section class="vehicles-controls">
-      <div class="vehicles-toolbar">${familyChips(map)}<div class="vehicles-query"><input class="ui-control" id="vehicle-search" type="search" placeholder="Hledat EČ…" value="${esc(state.vehicleQuery)}" aria-label="Hledat vůz">${periodChips(years)}</div><div class="vehicles-count">${rows.length} vozů</div></div>
+      <div class="vehicles-toolbar">${familyChips(map)}${familySelect(map)}<div class="vehicles-query"><input class="ui-control" id="vehicle-search" type="search" placeholder="Hledat EČ…" value="${esc(state.vehicleQuery)}" aria-label="Hledat vůz">${periodChips(years)}</div></div>
     </section>
     <section class="vehicles-table data-panel" aria-label="Seznam vozů">
       <div class="vehicles-head">${sortHead()}</div>
@@ -74,7 +79,18 @@ function renderVehicles(db){
     </section>`;
 }
 vehicleList=renderVehicles;
-window.vehiclesMounted=()=>{};
+window.vehiclesMounted=()=>{
+ const table=document.querySelector('.vehicles-table');if(!table||!state.db)return;
+ const measure=()=>{
+   const sample=table.querySelector('.vehicles-id small');if(!sample)return;
+   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');if(!ctx)return;
+   const style=getComputedStyle(sample);ctx.font=[style.fontWeight,style.fontSize,style.fontFamily].join(' ');
+   const names=(state.db.tables?.vehicles||[]).map(typeLabel);
+   const width=Math.ceil(Math.max(0,...names.map(n=>ctx.measureText(n).width)))+2;
+   table.style.setProperty('--vehicle-type-width',width+'px');
+ };
+ measure();document.fonts?.ready.then(()=>{if(table.isConnected)measure();});
+};
 
 document.addEventListener('input',event=>{
   if(event.target.id!=='vehicle-search')return;
@@ -94,7 +110,7 @@ document.addEventListener('click',event=>{
 });
 
 document.addEventListener('change',event=>{
-  const field=event.target.id==='vehicle-period'?'vehiclePeriod':null;
+  const field=event.target.id==='vehicle-period'?'vehiclePeriod':event.target.id==='vehicle-family'?'vehicleFamily':null;
   if(field){state[field]=event.target.value;render();document.getElementById(event.target.id)?.focus();}
 });
 if(state.db&&state.view==='vehicles')render();
