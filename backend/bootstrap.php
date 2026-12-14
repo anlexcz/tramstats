@@ -25,6 +25,8 @@ function tramstats_tables(): array {
         'lines'=>'SELECT * FROM `lines` ORDER BY code',
         'shift_types'=>'SELECT * FROM shift_types ORDER BY code',
         'breaks'=>'SELECT * FROM breaks ORDER BY shift_date,break_no',
+        'rosters'=>'SELECT * FROM rosters ORDER BY valid_from,id',
+        'roster_days'=>'SELECT * FROM roster_days ORDER BY roster_id,day_no',
         'shift_courses'=>'SELECT * FROM shift_courses ORDER BY shift_date,course',
         'photos'=>'SELECT id,original_file,taken_at,description FROM photos ORDER BY id',
         'photo_variants'=>'SELECT * FROM photo_variants ORDER BY photo_id,variant',
