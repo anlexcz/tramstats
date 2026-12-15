@@ -5,10 +5,11 @@ require_once __DIR__.'/shift-km.php';
 
 function evidence_blank($v): bool {return $v===null||trim((string)$v)==='';}
 function evidence_nonwork(array $s): bool {
+ if(isset($s['type_category']))return in_array($s['type_category'],['free','sick'],true);
  return in_array($s['shift_type'],['V','VVS','D','PN','SD'],true)||preg_match('/volno|dovolen|nemoc|neschopnost|překážk/iu',$s['type_name']??'')===1;
 }
 function evidence_km($v): ?int {return evidence_blank($v)?null:editor_km_meters((string)$v);}
-function evidence_findings(?array $s,array $parts,array $lines,array $breaks,array $courses,array $vehicles): array {
+function evidence_findings(?array $s,array $parts,array $lines,array $breaks,array $courses,array $vehicles,array $dictionary=[]): array {
  $out=[];
  $add=static function(string $rule,string $target,string $severity,string $message,array $values)use(&$out):void{
   $out[]=['rule_code'=>$rule,'target_key'=>$target,'severity'=>$severity,'message'=>$message,'fingerprint'=>hash('sha256',json_encode([$rule,$target,$values],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR))];
@@ -18,7 +19,7 @@ function evidence_findings(?array $s,array $parts,array $lines,array $breaks,arr
  if($work&&!$parts)$add('K02','shift','missing','Pracovní směna bez částí',[$type]);
  if($nonwork&&($parts||$breaks||$courses))$add('K03','shift','error','Nepracovní směna obsahuje výkon, BP nebo kurz',[$type,count($parts),count($breaks),$courses]);
  // Depot is optional only when every recorded part is explicitly a non-driving activity.
- $nonDepotCodes=['Š','PLP','So','JP'];
+ $nonDepotCodes=$dictionary?array_keys(array_filter($dictionary,static fn($r)=>in_array($r['category'],['other_work','partial_leave'],true))):['Š','PLP','So','JP'];
  $partCodes=[];foreach($lines as $l)$partCodes[$l['part_no']][]=$l['line'];
  $onlyNonDepot=count($parts)>0;
  foreach($parts as $p){
@@ -34,7 +35,7 @@ function evidence_findings(?array $s,array $parts,array $lines,array $breaks,arr
   $n=(int)$p['part_no'];$target='part:'.($p['id']??$n);$rows=$byPart[$n]??[];$codes=array_column($rows,'line');
   $ctx=[$codes,$p['start_time'],$p['end_time'],(int)$p['start_day_offset']];
   $reserve=$codes===['Z'];$regular=false;$driving=false;
-  foreach($codes as $code){if(ctype_digit((string)$code)&&$code!=='73')$regular=true;if(ctype_digit((string)$code)||$code==='MJ')$driving=true;}
+  foreach($codes as $code){$meta=$dictionary[$code]??null;if($meta){if(in_array($meta['category'],['day','night','replacement','special_service'],true)||($meta['category']==='manipulation'&&ctype_digit((string)$code)))$regular=true;if($meta['km_policy']==='required')$driving=true;}else{if(ctype_digit((string)$code)&&$code!=='73')$regular=true;if(ctype_digit((string)$code)||$code==='MJ')$driving=true;}}
   $front=$p['front_vehicle'];$rear=$p['rear_vehicle'];$vt=$p['vehicle_type'];$km=evidence_km($p['km']);
   if($driving&&evidence_blank($front))$add('V01',$target,'missing',"Část $n: chybí přední vůz",$ctx);
   if(!$codes)$add('V02',$target,'missing',"Část $n: chybí linka nebo druh výkonu",$ctx);
@@ -97,7 +98,8 @@ function evidence_overview(PDO $db,?string $only=null): array {
  if($from<$first||$from>=$today)return ['from'=>$first,'to'=>$today,'rows'=>[]];
  $fetch=static function(string $sql)use($db,$from,$to):array{$q=$db->prepare($sql);$q->execute([$from,$to]);return $q->fetchAll();};
  // Build indexes explicitly; avoids per-date queries.
- $shifts=[];foreach($fetch('SELECT s.*,t.name AS type_name FROM shifts s JOIN shift_types t ON t.code=s.shift_type WHERE s.date>=? AND s.date<?') as $s)$shifts[$s['date']]=$s;
+ $dictionary=[];$ready=dictionary_ready($db);if($ready)foreach($db->query('SELECT code,category,km_policy FROM `lines`')->fetchAll() as $row)$dictionary[$row['code']]=$row;
+ $shifts=[];foreach($fetch('SELECT s.*,'.($ready?'COALESCE(t.display_name,t.name) AS type_name,t.category AS type_category':'t.name AS type_name').' FROM shifts s JOIN shift_types t ON t.code=s.shift_type WHERE s.date>=? AND s.date<?') as $s)$shifts[$s['date']]=$s;
  $sets=[];foreach(['shift_parts'=>'part_no','shift_part_lines'=>'part_no,seq','breaks'=>'break_no','shift_courses'=>'course'] as $table=>$order){
   $sets[$table]=[];foreach($fetch("SELECT * FROM $table WHERE shift_date>=? AND shift_date<? ORDER BY shift_date,$order") as $r)$sets[$table][$r['shift_date']][]=$r;
  }
@@ -106,7 +108,7 @@ function evidence_overview(PDO $db,?string $only=null): array {
  $rows=[];
  for($d=new DateTimeImmutable($from);$d->format('Y-m-d')<$to;$d=$d->modify('+1 day')){
   $date=$d->format('Y-m-d');$s=$shifts[$date]??null;$p=$sets['shift_parts'][$date]??[];$l=$sets['shift_part_lines'][$date]??[];
-  $issues=evidence_findings($s,$p,$l,$sets['breaks'][$date]??[],$sets['shift_courses'][$date]??[],$vehicles);
+  $issues=evidence_findings($s,$p,$l,$sets['breaks'][$date]??[],$sets['shift_courses'][$date]??[],$vehicles,$dictionary);
   if(!$issues)continue;
   foreach($issues as &$issue){$e=$exceptions[$date.'|'.$issue['rule_code'].'|'.$issue['target_key'].'|'.$issue['fingerprint']]??null;$issue['accepted']=$e!==null;$issue['reason']=$e['reason']??null;}unset($issue);
   $performance=[];foreach($p as $part){$codes=[];foreach($l as $line)if($line['part_no']===$part['part_no'])$codes[]=$line['line'];$label=implode('+',$codes);if($label&&($part['order_no']||$part['course']))$label.='/'.($part['order_no']?:$part['course']);if($label&&!in_array($label,$performance,true))$performance[]=$label;}
