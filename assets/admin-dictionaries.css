@@ -1,13 +1,48 @@
-.dict-tabs,.dict-toolbar{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center;margin-bottom:var(--space-3)}
-.dict-tabs button[aria-pressed=true]{border-color:var(--interactive-active);color:var(--interactive-active);font-weight:600}
-.dict-toolbar input{flex:1;min-width:9rem}.dict-toolbar select{max-width:15rem}
-.dict-table-wrap{overflow-x:auto;background:var(--surface);border:var(--edge)}
-.dict-table{width:100%;border-collapse:collapse;font-size:var(--font-meta);text-align:left}
-.dict-table :is(th,td){padding:var(--space-2) var(--space-3);border-bottom:var(--edge);white-space:nowrap}
-.dict-table th{color:var(--muted);background:var(--surface-heading);font-weight:600}
-.dict-table td:first-child{font-weight:700;color:var(--ink)}.dict-table td:last-child{text-align:right}
+#dictionaries{min-width:0;max-width:100%}
+#dictionaries [hidden]{display:none!important}
+.dict-tabs,.dict-toolbar{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center;margin-bottom:var(--space-3);min-width:0}
+.dict-tabs{gap:0;border-bottom:var(--edge)}
+.dict-tabs button{border:0;border-bottom:2px solid transparent;background:transparent;white-space:nowrap}
+.dict-tabs button[aria-pressed=true]{border-bottom-color:var(--interactive-active);color:var(--interactive-active);font-weight:600;background:transparent}
+.dict-toolbar .status-message{margin:0 auto 0 0;padding:0;min-width:0;color:var(--muted)}
+.dict-icon{display:inline-flex;align-items:center;justify-content:center;min-width:var(--control-height);padding:0 var(--space-2)}
+.dict-icon:is([aria-expanded=true],.has-value){color:var(--interactive-active);border-color:var(--interactive-active)}
+.dict-reveal{display:flex;flex-wrap:wrap;gap:var(--space-2);max-height:0;opacity:0;overflow:hidden;visibility:hidden;transition:max-height .2s,opacity .2s,visibility .2s,margin .2s;margin-bottom:0}
+.dict-reveal.is-open{max-height:12rem;opacity:1;visibility:visible;margin-bottom:var(--space-3)}
+.dict-reveal input{width:100%;min-width:0}.dict-reveal select{min-width:0;max-width:100%}
+.dict-table-wrap{min-width:0;max-width:100%;overflow-x:auto;background:var(--surface);border:var(--edge)}
+.dict-table{width:100%;border-collapse:collapse;font-size:.95rem;text-align:left}
+.dict-table :is(th,td){padding:var(--space-2) var(--space-3);border-bottom:var(--edge);white-space:normal;overflow-wrap:anywhere}
+.dict-table th{color:var(--muted);background:var(--surface-heading);font-weight:600;font-size:var(--font-meta)}
+.dict-table td:first-child{font-weight:700;color:var(--ink)}.dict-table td:last-child{text-align:right;width:1%;white-space:nowrap}
 .dict-table tbody tr:last-child td{border-bottom:0}.dict-table tbody tr:hover{background:var(--surface-hover)}
-.dict-table td .ui-control{min-height:1.75rem;padding:2px 8px;font-size:inherit}
+.dict-table td .ui-control{min-height:1.75rem;padding:2px 6px;font-size:inherit}
+.dict-table :is(th,td):first-child{width:12%}
+.dict-vehicles :is(th,td):nth-child(2){width:25%}
+.dict-lines :is(th,td):nth-child(2){width:9%}
+.dict-lines :is(th,td):nth-child(3){width:29%}
+.dict-shift_types :is(th,td):nth-child(2){width:30%}
 #dictionaries>button{margin-top:var(--space-3)}.dict-dialog .ui-actions{justify-content:flex-end}
 .dict-hint{color:var(--muted);font-size:var(--font-meta)}.dict-error{color:var(--semantic-danger)}.dict-error:empty{display:none}
-@media(width < 768px){.dict-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-1)}.dict-tabs button{white-space:normal;min-width:0;padding:var(--space-1)}.dict-toolbar input{flex-basis:100%}.dict-table :is(th,td){padding:var(--space-2)}.dict-table td .ui-control{min-height:2rem}}
+@media(width < 768px){
+ .dict-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}
+ .dict-tabs button{white-space:normal;min-width:0;padding:var(--space-1)}
+ .dict-toolbar{gap:var(--space-1);flex-wrap:wrap}.dict-toolbar .status-message{flex:1;min-width:5rem;font-size:var(--font-meta)}
+ .dict-toolbar .dict-icon{min-width:2.25rem;padding:0 6px}
+ .dict-table-wrap{overflow:visible}
+ .dict-table,.dict-table tbody{display:block;width:100%;min-width:0}
+ .dict-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .dict-table tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:4px 10px;padding:10px;border-bottom:var(--edge);align-items:center}
+ .dict-table tr:last-child{border-bottom:0}
+ .dict-table tr td{width:auto!important;min-width:0;padding:0;border:0!important;white-space:normal;font-size:.86rem}
+ .dict-table tr td:first-child{font-size:1rem}
+ .dict-table td:not(:first-child):not(:nth-child(2)):not(.dict-edit){font-size:.77rem;color:var(--muted)}
+ .dict-table td:not(:first-child):not(:nth-child(2)):not(.dict-edit)::before{content:attr(data-label) ': ';font-weight:500}
+ .dict-table td.dict-edit{grid-column:3;grid-row:1 / span 2;align-self:center;justify-self:end}
+ .dict-table td.dict-edit .ui-control{min-width:2.25rem;min-height:2.25rem}
+ .dict-table td:nth-child(2){font-weight:600}
+ .dict-lines td:nth-child(3){grid-column:1 / span 2}
+ .dict-shift_types td:nth-child(2){overflow-wrap:anywhere}
+ .dict-dialog{box-sizing:border-box;max-width:calc(100vw - 24px)}
+}
+@media(prefers-reduced-motion:reduce){.dict-reveal{transition:none}}
