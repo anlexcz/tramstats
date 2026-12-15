@@ -25,10 +25,10 @@ function import_payload(array $input): array {
     $rows=editor_list($input['shifts']);if(!$rows||count($rows)>100)throw new InvalidArgumentException('Import vyžaduje 1–100 směn.');
     $result=[];
     foreach($rows as $s){
-        import_keys($s,['date','ps','ss','depot','split_seq','note','parts','breaks'],['courses']);
+        import_keys($s,['date','depot','note','parts','breaks'],['ps','ss','split_seq','courses']);
         $date=record_value('date',$s['date'],true);
         if(isset($result[$date]))throw new InvalidArgumentException('Duplicitní datum '.$date);
-        $header=['planned_shift'=>import_scalar($s['ps']),'shift_type'=>record_value('shift_type',$s['ss'],true),'depot'=>import_scalar($s['depot']),'split_seq'=>record_value('split_seq',$s['split_seq'],false),'note'=>import_scalar($s['note'])];
+        $header=['planned_shift'=>import_scalar($s['ps']??null),'shift_type'=>record_value('shift_type',$s['ss']??null,false),'depot'=>import_scalar($s['depot']),'split_seq'=>record_value('split_seq',$s['split_seq']??null,false),'note'=>import_scalar($s['note'])];
         $parts=[];$courses=[];
         foreach(editor_list($s['parts']) as $p){
             import_keys($p,['course','lines','order','vehicles','from','to','km','note'],['source_part_no','is_snack']);
@@ -56,11 +56,42 @@ function import_payload(array $input): array {
             import_keys($b,['from','to','from_place','to_place','note']);
             $breaks[]=['start_time'=>import_clock($b['from']),'end_time'=>import_clock($b['to']),'start_day_offset'=>0,'from_place'=>import_scalar($b['from_place']),'to_place'=>import_scalar($b['to_place']),'note'=>import_scalar($b['note'])];
         }
-        $result[$date]=['date'=>$date,'shift'=>$header,'parts'=>$parts,'breaks'=>$breaks,'course_types'=>$courses,'auto_evidence'=>true,'confirm_remove_parts'=>true];
+        $result[$date]=['date'=>$date,'shift'=>$header,'parts'=>$parts,'breaks'=>$breaks,'course_types'=>$courses,'ps_auto'=>!array_key_exists('ps',$s),'split_auto'=>!array_key_exists('split_seq',$s),'auto_evidence'=>true,'confirm_remove_parts'=>true];
     }
     ksort($result);return $result;
 }
+// Same classification thresholds as assets/shift-form.js.
+function import_classify(array $parts): array {
+    $day=0;$prev=null;$blocks=[];
+    foreach($parts as $i=>$p){
+        $clock=shift_interval([...$p,'start_day_offset'=>0])[0];
+        if($prev!==null&&$clock<$prev)$day++;
+        $prev=$clock;
+        [$a,$b]=shift_interval([...$p,'start_day_offset'=>$day]);
+        $last=count($blocks)-1;
+        if($last>=0&&$a<$blocks[$last]['end'])throw new InvalidArgumentException('Překryv částí: určete SS ručně.');
+        if($last>=0&&$a-$blocks[$last]['end']<7200)$blocks[$last]['end']=$b;
+        else $blocks[]=['start'=>$a,'end'=>$b,'index'=>$i];
+    }
+    if(count($blocks)===2)return ['code'=>'Š','split'=>$blocks[1]['index']];
+    if(count($blocks)!==1)throw new InvalidArgumentException('SS nelze určit automaticky. Uveďte ss.');
+    $a=$blocks[0]['start'];$b=$blocks[0]['end'];$length=$b-$a;$mid=($a+$b)/2;
+    $code=$b>=28*3600?'N':($length>=12*3600||($length>10*3600&&abs($mid-(14*3600+15*60))<=($length-10*3600)/2)?'CD':($a<10.5*3600&&$mid<14*3600?'R':'O'));
+    return ['code'=>$code,'split'=>null];
+}
 function import_prepare(array $body,array $old): array {
+    if($body['ps_auto']??false)$body['shift']['planned_shift']=!empty($old['shift'])?($old['shift']['planned_shift']??null):($old['roster_code']??null);
+    if($body['shift']['shift_type']===null){
+        $classified=import_classify($body['parts']);
+        $body['shift']['shift_type']=$classified['code'];
+        if($body['split_auto']??false)$body['shift']['split_seq']=$classified['split'];
+    }elseif($body['shift']['shift_type']==='Š'&&($body['split_auto']??false)){
+        $classified=import_classify($body['parts']);
+        if($classified['code']!=='Š')throw new InvalidArgumentException('Určete hranici šejdru.');
+        $body['shift']['split_seq']=$classified['split'];
+    }
+    if($body['shift']['shift_type']==='Š'&&$body['shift']['split_seq']===null)throw new InvalidArgumentException('Chybí hranice šejdru.');
+    unset($body['ps_auto'],$body['split_auto']);
     $existing=array_column($old['parts'],null,'part_no');$used=[];
     $oldLines=[];foreach($old['lines'] as $l)$oldLines[$l['part_no']][]=$l['line'];
     // Reserve explicitly mapped identities first so automatic matches cannot steal them.
@@ -114,7 +145,13 @@ function import_check_dictionaries(PDO $db,array $body): void {
     foreach($checks as [$table,$column,$value]){
         if($value===null)continue;
         $q=$db->prepare("SELECT 1 FROM `$table` WHERE `$column`=?");$q->execute([$value]);
-        if(!$q->fetchColumn())throw new InvalidArgumentException('Neznámý údaj v číselníku '.$table.': '.$value);
+        if(!$q->fetchColumn()){
+            if($table==='shift_types'&&$value===$body['shift']['planned_shift']&&$value!==$body['shift']['shift_type']){
+                $q=$db->prepare('SELECT 1 FROM roster_days WHERE roster_code=? LIMIT 1');$q->execute([$value]);
+                if($q->fetchColumn()||$value==='MD')continue;
+            }
+            throw new InvalidArgumentException('Neznámý údaj v číselníku '.$table.': '.$value);
+        }
     }
 }
 function shift_import_action(PDO $db,array $user,string $action,array $request): void {
@@ -123,7 +160,7 @@ function shift_import_action(PDO $db,array $user,string $action,array $request):
         $payload=$request['payload']??null;if(!is_array($payload))throw new InvalidArgumentException('Chybí payload.');
         $rows=import_payload($payload);$commit=$action==='shift_import_commit';
         $db->beginTransaction();$old=[];$prepared=[];$revisions=[];
-        foreach($rows as $date=>$body){$old[$date]=editor_snapshot($db,$date,true);$revisions[$date]=$old[$date]['revision'];$prepared[$date]=import_prepare($body,$old[$date]);import_check_dictionaries($db,$body);}
+        foreach($rows as $date=>$body){$old[$date]=editor_snapshot($db,$date,true);$revisions[$date]=$old[$date]['revision'];$prepared[$date]=import_prepare($body,$old[$date]);import_check_dictionaries($db,$prepared[$date]);}
         $token=hash('sha256',json_encode([$payload,$revisions],JSON_THROW_ON_ERROR));
         if($commit&&(!is_string($request['token']??null)||!hash_equals($token,$request['token'])))throw new RuntimeException('Náhled již není aktuální.');
         $results=[];
