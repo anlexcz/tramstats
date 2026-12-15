@@ -113,7 +113,7 @@ function import_check_dictionaries(PDO $db,array $body): void {
     }
     foreach($checks as [$table,$column,$value]){
         if($value===null)continue;
-        $q=$db->prepare("SELECT 1 FROM $table WHERE $column=?");$q->execute([$value]);
+        $q=$db->prepare("SELECT 1 FROM `$table` WHERE `$column`=?");$q->execute([$value]);
         if(!$q->fetchColumn())throw new InvalidArgumentException('Neznámý údaj v číselníku '.$table.': '.$value);
     }
 }

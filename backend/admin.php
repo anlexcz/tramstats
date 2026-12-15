@@ -14,7 +14,7 @@ function admin_action(PDO $db,array $user,string $action): void {
     if($action==='evidence_audit')evidence_action($db,$user,$action);
     if($action==='km_audit'){
         if(($_SERVER['REQUEST_METHOD']??'')!=='GET')respond(405,['ok'=>false,'error'=>'GET required']);
-        $sql="SELECT p.shift_date,p.part_no,p.order_no,p.course,p.km AS total_km,GROUP_CONCAT(l.line ORDER BY l.seq SEPARATOR '+') AS lines,GROUP_CONCAT(IF(l.km IS NULL,l.line,NULL) ORDER BY l.seq SEPARATOR '+') AS missing_lines,COUNT(CASE WHEN l.km IS NULL THEN 1 END) AS missing_count,COALESCE(SUM(l.km),0) AS known_km FROM shift_parts p JOIN shift_part_lines l ON l.shift_date=p.shift_date AND l.part_no=p.part_no GROUP BY p.shift_date,p.part_no,p.order_no,p.course,p.km HAVING missing_count>0 ORDER BY p.shift_date DESC,p.part_no";
+        $sql="SELECT p.shift_date,p.part_no,p.order_no,p.course,p.km AS total_km,GROUP_CONCAT(l.line ORDER BY l.seq SEPARATOR '+') AS `lines`,GROUP_CONCAT(IF(l.km IS NULL,l.line,NULL) ORDER BY l.seq SEPARATOR '+') AS missing_lines,COUNT(CASE WHEN l.km IS NULL THEN 1 END) AS missing_count,COALESCE(SUM(l.km),0) AS known_km FROM shift_parts p JOIN shift_part_lines l ON l.shift_date=p.shift_date AND l.part_no=p.part_no GROUP BY p.shift_date,p.part_no,p.order_no,p.course,p.km HAVING missing_count>0 ORDER BY p.shift_date DESC,p.part_no";
         $rows=$db->query($sql)->fetchAll();
         $unknown=$db->query("SELECT shift_date,part_no,order_no FROM shift_parts WHERE km IS NULL ORDER BY shift_date DESC,part_no")->fetchAll();
         respond(200,['ok'=>true,'rows'=>$rows,'unknown_totals'=>$unknown]);
