@@ -28,7 +28,9 @@ const depotLabel=s=>s.depotMeta?.name||s.depot||'';
 const durationLabel=s=>window.TramStatsShared.metricText(Domain.durationMetric(s),'time');
 const performanceRows=s=>Domain.compactRows(s);
 const isAdmin=()=>!!document.querySelector('.add-shift');
-const needsReview=s=>s.completionStatus==='incomplete'||s.completionStatus==='unreviewed';
+const todayISO=()=>{const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Prague',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const get=k=>p.find(x=>x.type===k).value;return get('year')+'-'+get('month')+'-'+get('day');};
+const isUpcoming=s=>s.date>=todayISO();
+const needsReview=s=>!isUpcoming(s)&&(s.completionStatus==='incomplete'||s.completionStatus==='unreviewed');
 const shortDate=s=>new Date(s.date+'T12:00:00').toLocaleDateString('cs-CZ',{day:'numeric',month:'numeric'});
 const shortDay=s=>s.day||fullDay(s.date).slice(0,2);
 const expandedDates=new Set();
@@ -77,7 +79,7 @@ function shiftCard(s){
   const dateCell='<span class="shift-list-date"><strong>'+esc(shortDate(s))+'</strong><small>'+esc(shortDay(s))+'</small></span>';
   const notes=[...new Set([s.note,...(s.parts||[]).filter(p=>p.line!=='JP').map(p=>p.note)].map(n=>String(n||'').trim()).filter(n=>n&&!/^jiné práce\s*$/i.test(n)))],photos=!!s.photos?.length||(s.parts||[]).some(p=>p.photos?.length);
   const flagIcon=(title,path,cls='')=>'<span class="'+cls+'" title="'+title+'" aria-label="'+title+'"><svg class="shift-list-icon" viewBox="0 0 24 24" aria-hidden="true">'+path+'</svg></span>';
-  const flags=(notes.length?'<button type="button" class="shift-note-toggle" data-note-date="'+esc(s.date)+'" aria-label="Provozní poznámka" aria-controls="shift-note-'+esc(s.date)+'" aria-expanded="'+expandedNotes.has(s.date)+'">'+flagIcon('Provozní poznámka','<path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/>')+'</button>':'')+(photos?flagIcon('Fotografie','<path d="M3 7h5l2-3h4l2 3h5v13H3z"/><circle cx="12" cy="13" r="3"/>'):'')+(isAdmin()&&s.completionStatus==='incomplete'?flagIcon('Potvrzená neúplnost','<path d="M12 3 2 21h20L12 3zM12 9v5M12 17v.1"/>','shift-review'):'');
+  const flags=(notes.length?'<button type="button" class="shift-note-toggle" data-note-date="'+esc(s.date)+'" aria-label="Provozní poznámka" aria-controls="shift-note-'+esc(s.date)+'" aria-expanded="'+expandedNotes.has(s.date)+'">'+flagIcon('Provozní poznámka','<path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/>')+'</button>':'')+(photos?flagIcon('Fotografie','<path d="M3 7h5l2-3h4l2 3h5v13H3z"/><circle cx="12" cy="13" r="3"/>'):'')+(isAdmin()&&!isUpcoming(s)&&s.completionStatus==='incomplete'?flagIcon('Potvrzená neúplnost','<path d="M12 3 2 21h20L12 3zM12 9v5M12 17v.1"/>','shift-review'):'');
   if(absence)return '<div class="shift-list-card shift-list-absence" data-tone="'+esc(absence.tone)+'" data-shift-date="'+esc(s.date)+'">'+dateCell+'<span class="shift-list-absence-badge" title="'+esc(info.official)+'">'+esc(absence.label)+'</span><span class="shift-absence-flags">'+flags+'</span>'+(notes.length?'<div class="shift-inline-note" id="shift-note-'+esc(s.date)+'"'+(expandedNotes.has(s.date)?'':' hidden')+'>'+notes.map(n=>'<p>'+esc(n)+'</p>').join('')+'</div>':'')+'</div>';
   const aliases={Ranní:'R',Odpolední:'O',Celodenní:'C',Šejdr:'Š',Noční:'N'};
   const type='<span class="shift-list-type" title="'+esc(m.type)+'"><span class="shift-type-full">'+esc(m.type)+'</span><span class="shift-type-short">'+esc(aliases[m.type]||m.type)+'</span></span>';
@@ -91,12 +93,12 @@ function monthGroups(list,shown){
   let remaining=shown,html='';
   for(const [key,all] of groups){
     if(remaining<=0)break;
-    const work=all.filter(worked),shared=window.TramStatsShared;
+    const cutoff=todayISO(),work=all.filter(s=>s.date<cutoff&&worked(s)),upcoming=all.filter(s=>s.date>=cutoff&&worked(s)).length,shared=window.TramStatsShared;
     const km=shared.measure(work.flatMap(s=>(s.parts||[]).map(p=>p.km)));
     const duration=shared.measure(work.map(s=>Domain.durationMetric(s).value));duration.complete=duration.complete&&work.every(s=>Domain.durationMetric(s).complete);
     const label=new Date(key+'-01T12:00:00').toLocaleDateString('cs-CZ',{month:'long',year:'numeric'});
     const filtered=!!(state.query||state.type||state.depot||state.dateFrom||state.dateTo||state.workOnly||state.reviewOnly);
-    html+='<section class="shift-month"><div class="shift-month-head"><h2>'+esc(label)+'</h2><span class="shift-month-totals" title="'+(filtered?'Součet filtrovaných pracovních směn':'Součet všech evidovaných pracovních směn v měsíci')+'">'+(filtered?'Výběr · ':'')+'<span>'+work.length+' směn</span><span>'+iconKm+(work.length?shared.metricHTML(km):'0 km')+'</span><span>'+iconClock+(work.length?shared.metricHTML(duration,'time'):'0:00')+'</span>'+'</span></div>'+all.slice(0,remaining).map(shiftCard).join('')+'</section>';
+    html+='<section class="shift-month"><div class="shift-month-head"><h2>'+esc(label)+'</h2><span class="shift-month-totals" title="'+(filtered?'Součet filtrovaných pracovních směn do včerejška':'Součet evidovaných pracovních směn do včerejška')+'">'+(filtered?'Výběr · ':'')+'<span>'+work.length+' směn</span><span>'+iconKm+(work.length?shared.metricHTML(km):'0 km')+'</span><span>'+iconClock+(work.length?shared.metricHTML(duration,'time'):'0:00')+'</span>'+(upcoming?'<span class="shift-month-upcoming" title="Dnešní a budoucí pracovní směny">+ '+upcoming+' plán.</span>':'')+'</span></div>'+all.slice(0,remaining).map(shiftCard).join('')+'</section>';
     remaining-=all.length;
   }
   return html;
