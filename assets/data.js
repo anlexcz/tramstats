@@ -111,8 +111,8 @@
       family:text(v.family)
     }]));
     const depotByCode=new Map(raw.depots.map(d=>[String(d.code),{code:String(d.code),name:text(d.name)}]));
-    const lineByCode=new Map(raw.lines.map(l=>[String(l.code),{code:String(l.code),alias:text(l.alias),name:text(l.name)}]));
-    const shiftTypeByCode=new Map(raw.shift_types.map(t=>[String(t.code),{code:String(t.code),name:text(t.name)}]));
+    const lineByCode=new Map(raw.lines.map(l=>[String(l.code),{code:String(l.code),alias:text(l.alias),name:text(l.name),category:text(l.category),km_policy:text(l.km_policy),show_overview:text(l.show_overview)}]));
+    const shiftTypeByCode=new Map(raw.shift_types.map(t=>[String(t.code),{code:String(t.code),name:text(t.name),display_name:text(t.display_name),category:text(t.category),sort_order:num(t.sort_order),allow_ps:t.allow_ps,allow_ss:t.allow_ss,active:t.active}]));
 
     const courseFlags=new Map((raw.shift_courses||[]).map(r=>[`${r.shift_date}|${r.course}`,/^(1|true)$/i.test(String(r.is_snack))]));
     const linesByPart=new Map();
@@ -140,9 +140,9 @@
       const masterType=frontVehicle&&(!rearVehicle||rearVehicle.type===frontVehicle.type)?frontVehicle.type:null;
       // Only explicitly non-driving parts without recorded vehicles may default unknown mileage to zero.
       const rawKm=num(row.km);
-      const nonDriving=lineParts.length>0&&lineParts.every(l=>['Z','Š','PLP','So','JP'].includes(l.line))&&!row.front_vehicle&&!row.rear_vehicle;
+      const nonDriving=lineParts.length>0&&lineParts.every(l=>l.lineMeta?.km_policy?l.lineMeta.km_policy==='zero_if_missing':['Z','Š','PLP','So','JP','P13'].includes(l.line))&&!row.front_vehicle&&!row.rear_vehicle;
       const zeroKm=rawKm===null&&nonDriving&&lineParts.every(l=>l.km===null||l.km===0);
-      if(zeroKm)for(const l of lineParts)if(l.km===null)l.km=0;
+      if(nonDriving&&(zeroKm||rawKm===0))for(const l of lineParts)if(l.km===null)l.km=0;
       return {
         shiftDate:row.shift_date,
         partNo,
