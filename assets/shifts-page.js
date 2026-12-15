@@ -22,7 +22,7 @@ state.visibleCount=Number(state.visibleCount)||state.pageSize;
 
 const norm=value=>String(value??'').toLocaleLowerCase('cs').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
 const fullDay=iso=>DAY_NAMES[new Date(iso+'T12:00:00').getDay()]||'';
-const typeInfo=s=>Types.shiftType(s.actualShift,s.shiftType?.name);
+const typeInfo=s=>Types.shiftType(s.actualShift,s.shiftType);
 const typeLabel=s=>typeInfo(s).label;
 const depotLabel=s=>s.depotMeta?.name||s.depot||'';
 const durationLabel=s=>window.TramStatsShared.metricText(Domain.durationMetric(s),'time');
@@ -187,8 +187,8 @@ function controls(ss,prefix='',values=state){
   const id=x=>prefix+x;
   const types=[...new Set(ss.map(s=>s.actualShift).filter(Boolean))].sort();
   const depots=[...new Set(ss.map(s=>s.depot).filter(Boolean))].sort();
-  const typeNames=new Map(ss.map(s=>[s.actualShift,s.shiftType?.name||s.actualShift]));
-  const typeOptions=Types.shiftTypeGroups(types.map(code=>({code,name:typeNames.get(code)}))).map(g=>'<optgroup label="'+esc(g.label)+'">'+g.rows.map(t=>'<option value="'+esc(t.code)+'" '+(values.type===t.code?'selected':'')+'>'+esc(t.label)+'</option>').join('')+'</optgroup>').join('');
+  const typeNames=new Map(ss.map(s=>[s.actualShift,s.shiftType||{code:s.actualShift,name:s.actualShift}]));
+  const typeOptions=Types.shiftTypeGroups(types.map(code=>typeNames.get(code)||{code,name:code})).map(g=>'<optgroup label="'+esc(g.label)+'">'+g.rows.map(t=>'<option value="'+esc(t.code)+'" '+(values.type===t.code?'selected':'')+'>'+esc(t.label)+'</option>').join('')+'</optgroup>').join('');
   const depotNames=new Map(ss.map(s=>[s.depot,depotLabel(s)]));
   const dateField=window.TramStatsDateRange?.field(prefix,values)||'';
   return `<label>TYP SMĚNY<select class="ui-control" id="${id('shift-type-filter')}"><option value="">Všechny typy směn</option>${typeOptions}</select></label>
