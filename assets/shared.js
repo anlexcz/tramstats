@@ -51,7 +51,9 @@ const shiftTypeRules=[
  [null,'Sick day','sick',/^placené volno.*nemoc/iu],['PN','Nemocenská','sick',/^dočasná pracovní neschopnost/iu]
 ];
 function shiftType(code,name='',planned=false){
- code=String(code??'');name=String(name??'').trim();
+ code=String(code??'');
+ if(name&&typeof name==='object'){const t=name;if(t.category)return {code,label:t.display_name||t.name||code,category:t.category,rank:Number(t.sort_order??99),official:t.name||''};name=t.name;}
+ name=String(name??'').trim();
  if(planned&&code==='MD')return {code,label:'Manipulační den',category:'work',rank:5,official:name};
  const index=shiftTypeRules.findIndex(([c,l,g,re])=>(c!==null&&c===code)||(re&&re.test(name))||name===l);
  if(index>=0){const [,label,category]=shiftTypeRules[index];return {code,label,category,rank:index,official:name};}
@@ -60,7 +62,7 @@ function shiftType(code,name='',planned=false){
  return {code,label:name||code,category,rank:99,official:name};
 }
 function shiftTypeGroups(choices,planned=false){
- const rows=choices.map(t=>shiftType(t.code,t.name,planned)).sort((a,b)=>a.rank-b.rank||a.label.localeCompare(b.label,'cs'));
+ const rows=choices.map(t=>shiftType(t.code,t,planned)).sort((a,b)=>a.rank-b.rank||a.label.localeCompare(b.label,'cs'));
  return [['Pracovní','work'],['Volno','free'],['Nemoc','sick'],['Ostatní','other']].map(([label,category])=>({label,rows:rows.filter(t=>t.category===category)})).filter(g=>g.rows.length);
 }
 function isNonworkingShift(code,name){return ['free','sick'].includes(shiftType(code,name).category);}
