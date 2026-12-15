@@ -46,3 +46,14 @@
  .dict-dialog{box-sizing:border-box;max-width:calc(100vw - 24px)}
 }
 @media(prefers-reduced-motion:reduce){.dict-reveal{transition:none}}
+
+/* Vehicle records: keep the desktop table intact, combine metadata on narrow screens. */
+.dict-table td.dict-vehicle-mobile-meta{display:none}
+@media(width < 768px){
+ .dict-vehicles tr{grid-template-columns:max-content minmax(0,1fr) auto;gap:3px 12px;padding:8px 10px}
+ .dict-vehicles td:nth-child(3),.dict-vehicles td:nth-child(4),.dict-vehicles td:nth-child(5){display:none}
+ .dict-vehicles td:first-child{grid-column:1;grid-row:1}
+ .dict-vehicles td:nth-child(2){grid-column:2;grid-row:1}
+ .dict-vehicles td.dict-vehicle-mobile-meta{display:block;grid-column:1 / span 2;grid-row:2;font-size:.82rem;color:var(--muted)}
+ .dict-vehicles td.dict-vehicle-mobile-meta::before{content:none}
+}
