@@ -11,6 +11,10 @@ require_once __DIR__.'/photo-upload-v2.php';
 require_once __DIR__.'/photo-admin.php';
 function admin_action(PDO $db,array $user,string $action): void {
     if($user['role']!=='admin')respond(403,['ok'=>false,'error'=>'Admin required']);
+    if($action==='dictionaries'){
+        if(($_SERVER['REQUEST_METHOD']??'')!=='GET')respond(405,['ok'=>false,'error'=>'GET required']);
+        dictionary_action($db,$user,$action);
+    }
     if($action==='evidence_audit')evidence_action($db,$user,$action);
     if($action==='km_audit'){
         if(($_SERVER['REQUEST_METHOD']??'')!=='GET')respond(405,['ok'=>false,'error'=>'GET required']);
@@ -86,6 +90,8 @@ function admin_action(PDO $db,array $user,string $action): void {
     }
     $body=json_decode(file_get_contents('php://input'),true);
     if(!is_array($body))respond(400,['ok'=>false,'error'=>'Invalid JSON']);
+    if($action==='dictionary_save')dictionary_action($db,$user,$action,$body);
+    if($action==='save_record'&&is_string($body['entity']??null)&&isset(dictionary_specs()[$body['entity']])&&dictionary_ready($db))dictionary_action($db,$user,$action,$body);
     if(in_array($action,['evidence_accept','evidence_reopen'],true))evidence_action($db,$user,$action,$body);
     if($action==='photo_locations_recalculate'){
         if(!photos_v2($db)||!photo_location_enabled($db))respond(409,['ok'=>false,'error'=>'Vyžaduje migraci 005.']);
@@ -133,7 +139,15 @@ function admin_action(PDO $db,array $user,string $action): void {
         if($depot==='')$depot=null;if($note==='')$note=null;
         if(($depot!==null&&!is_string($depot))||($note!==null&&!is_string($note)))respond(400,['ok'=>false,'error'=>'Invalid value']);
         $q=$db->prepare('INSERT INTO shifts(date,shift_type,depot,note) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE shift_type=VALUES(shift_type),depot=VALUES(depot),note=VALUES(note)');
-        $q->execute([$date,$type,$depot,$note]);respond(200,['ok'=>true]);
+        try{
+            $db->beginTransaction();
+            if(dictionary_ready($db)){
+                $old=$db->prepare('SELECT shift_type FROM shifts WHERE date=? FOR UPDATE');$old->execute([$date]);
+                dictionary_shift_allowed($db,$type,'ss',$old->fetchColumn()?:null);
+            }
+            $q->execute([$date,$type,$depot,$note]);$db->commit();respond(200,['ok'=>true]);
+        }catch(InvalidArgumentException $e){if($db->inTransaction())$db->rollBack();respond(400,['ok'=>false,'error'=>$e->getMessage()]);}
+        catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
     }
     respond(404,['ok'=>false,'error'=>'Unknown admin action']);
 }
