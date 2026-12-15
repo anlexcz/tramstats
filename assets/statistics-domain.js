@@ -168,5 +168,34 @@ function lineSeries(a,detail,from,to,grain,field){
   return {...bucket,value:!rows.length&&(bucket.missing||uncertain)?null:m.value,complete:m.complete&&!bucket.missing&&!uncertain};
  });
 }
-window.TramStatsStatisticsDomain={lineAnalysis,lineSeries,shiftAnalysis,calendarDays,series,milestones,aggregate,monthly,kmOf,timeOf,previousYearDate,cumulativeMonths,statisticalLine};
+function firstVehicles(rows){
+ const first=new Map();
+ for(const s of workShifts(rows).sort((a,b)=>a.date.localeCompare(b.date)))for(const p of s.parts||[])for(const [id,meta] of [[p.frontVehicle,p.frontVehicleMeta],[p.rearVehicle,p.rearVehicleMeta]])if(id&&!first.has(id))first.set(id,{id,date:s.date,family:meta?.family||p.vehicleType||null});
+ return [...first.values()];
+}
+function familyAnalysis(a,code){
+ const days=new Map(),vehicles=new Set();
+ for(const s of a.w)for(const p of s.parts||[]){
+  const ids=[...new Set([p.frontVehicle,p.rearVehicle].filter(Boolean))];
+  const families=ids.map(id=>(id===p.frontVehicle?p.frontVehicleMeta:p.rearVehicleMeta)?.family||p.vehicleType||null);
+  if(!families.includes(code))continue;
+  ids.forEach((id,i)=>{if(families[i]===code)vehicles.add(id);});
+  const values=days.get(s.date)||[];values.push(families.every(x=>x===code)?p.km:null);days.set(s.date,values);
+ }
+ return {days,vehicles,shifts:days.size,km:metric([...days.values()].flat())};
+}
+function familyHistory(a,from,to){
+ const buckets=series(a,from,to,'year','km');
+ return buckets.map(b=>{
+  const groups=new Map(),rows=a.w.filter(s=>s.date>=b.from&&s.date<=b.to);
+  for(const s of rows)for(const p of s.parts||[]){
+   const ids=[...new Set([p.frontVehicle,p.rearVehicle].filter(Boolean))];
+   const families=new Set(ids.map(id=>(id===p.frontVehicle?p.frontVehicleMeta:p.rearVehicleMeta)?.family||p.vehicleType||null));
+   const key=families.size===1&&![...families].includes(null)?[...families][0]:'__unknown';
+   const list=groups.get(key)||[];list.push(p.km);groups.set(key,list);
+  }
+  return {...b,groups:new Map([...groups].map(([key,v])=>[key,metric(v)]))};
+ });
+}
+window.TramStatsStatisticsDomain={firstVehicles,familyAnalysis,familyHistory,lineAnalysis,lineSeries,shiftAnalysis,calendarDays,series,milestones,aggregate,monthly,kmOf,timeOf,previousYearDate,cumulativeMonths,statisticalLine};
 })();

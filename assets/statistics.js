@@ -197,13 +197,46 @@ function mountLines(a,b,from,to,prev){
  const ht=root.querySelector('#line-history-table');ht.innerHTML='<table class="stats-table"><thead><tr><th>Rok</th>'+top.map(x=>'<th>'+esc(x.name)+'</th>').join('')+'</tr></thead><tbody>'+keys.map((k,i)=>'<tr><td>'+esc(k)+'</td>'+datasets.map(ds=>'<td>'+esc(fmt(ds[i]))+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
  try{const c=Charts?.mount(history,{...base,grid:{...base.grid,top:38},legend:{textStyle:{color:'#aaa'}},xAxis:{...base.xAxis,data:keys},tooltip:{trigger:'axis',confine:true,formatter:p=>{const i=p[0]?.dataIndex??0;return esc(keys[i])+top.map((x,j)=>'<br>'+esc(x.name+': '+fmt(datasets[j][i]))).join('');}},series:top.map((x,i)=>make(datasets[i],x.name,colors[i],'line'))});if(!c){history.hidden=true;ht.parentElement.open=true;}}catch(e){console.error(e);history.hidden=true;ht.parentElement.open=true;}
 }
-function vehicleStats(a){
- const vehicleList=new Map([...a.vehicleMap].map(([k,v])=>[k,{...v,name:k}]));
- return panel('Typy tramvají',bars(a.familyMap,x=>x.shifts.size,x=>x.name,30),'Počet směn s výskytem typu, nikoliv součet vozokilometrů.')+
- panel('Nejčastější jednotlivé vozy',bars(vehicleList,x=>x.days.size,x=>x.name,20,'vehicle'),'Počet různých pracovních dnů s vozem.')+
- panel('Souhrn podle typů', '<div class="stats-table-wrap"><table class="stats-table"><thead><tr><th>Typ</th><th>Vozů</th><th>Směn</th></tr></thead><tbody>'+
- [...a.familyMap.values()].sort((x,y)=>y.shifts.size-x.shifts.size).map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+x.vehicles.size+'</td><td>'+x.shifts.size+'</td></tr>').join('')+'</tbody></table></div>',
- 'U souprav nesčítáme stejné osobní kilometry dvakrát do celkového nájezdu.',true);
+let familyMetric='km',vehicleMetric='shifts',selectedFamily=null,vehicleExpanded=false,vehicleFamilyOnly=false;
+const familyColors={'14T':'#60b9c9','15T':'#d5b16a','T3':'#8f91b9','KT':'#72928b','52T':'#b97b60'};
+const familyColor=name=>familyColors[name]||'#92969c';
+function vehicleStats(a,from,to){
+ const fresh=Stats.firstVehicles(state.db.shifts.filter(s=>s.date<today)).filter(x=>x.date>=from&&x.date<=to);
+ const families=[...a.familyMap.values()].map(x=>({...x,m:metric(x.kmItems)}));
+ const fv=x=>familyMetric==='km'?x.m.value:familyMetric==='shifts'?x.shifts.size:x.vehicles.size;
+ families.sort((x,y)=>(fv(y)??-1)-(fv(x)??-1)||x.name.localeCompare(y.name,'cs'));
+ if(!families.some(x=>x.name===selectedFamily))selectedFamily=families[0]?.name||null;
+ const selected=families.find(x=>x.name===selectedFamily),q=selected?Stats.familyAnalysis(a,selected.name):null;
+ const switches=(items,attr,current)=>'<div class="stats-mini-switch">'+items.map(([key,label])=>'<button type="button" '+attr+'="'+key+'" aria-pressed="'+(current===key)+'">'+label+'</button>').join('')+'</div>';
+ const info=(label,value)=>'<div><span>'+label+'</span><strong>'+value+'</strong></div>';
+ const summary='<div class="stats-shift-metrics">'+info('Různé vozy',a.vehicles)+info('Nově odjeté vozy',fresh.length)+info('Rodiny tramvají',families.length)+'</div>';
+ const total=families.reduce((n,x)=>n+(fv(x)??0),0),unique=familyMetric==='count'?new Set(families.flatMap(x=>[...x.vehicles])).size:0;
+ const shareAllowed=familyMetric==='km'?families.every(x=>x.m.complete)&&a.km.complete&&Math.abs(total-a.km.value)<.001:familyMetric==='count'&&unique===a.vehicles&&total===unique;
+ const strip=total>0&&shareAllowed?'<div class="stats-family-strip">'+families.filter(x=>fv(x)>0).map(x=>'<span style="flex:'+fv(x)+';background:'+familyColor(x.name)+'" title="'+esc(x.name)+'"></span>').join('')+'</div>':'';
+ const composition=switches([['km','km'],['shifts','Směny'],['count','Vozy']],'data-family-metric',familyMetric)+strip+'<div class="stats-line-ranking">'+families.map(x=>'<button type="button" class="stats-family-select" data-select-family="'+esc(x.name)+'" aria-pressed="'+(x===selected)+'"><i style="background:'+familyColor(x.name)+'"></i><strong>'+esc(x.name)+'</strong><span class="stats-line-track"><i style="width:'+((fv(x)??0)/Math.max(1,...families.map(f=>fv(f)??0))*100)+'%;background:'+familyColor(x.name)+'"></i></span><span class="stats-line-value">'+(familyMetric==='km'?shown(x.m):fv(x)+' ×')+'</span><span aria-hidden="true">›</span></button>').join('')+'</div>';
+ const detail=q?'<div class="stats-shift-metrics">'+info('Osobní km',shown(q.km))+info('Směny',q.shifts)+info('Různé vozy',q.vehicles.size)+'</div><h3>Vývoj nájezdu</h3><div id="family-chart" class="stats-small-chart" role="img" aria-label="Nájezd rodiny"></div><details class="stats-chart-data"><summary>Datové hodnoty</summary><div id="family-chart-table"></div></details><button type="button" class="stats-line-more" data-family-vehicles>Zobrazit vozy této rodiny →</button>':'<div class="empty">Bez doložených rodin.</div>';
+ const list=[...a.vehicleMap.values()].filter(x=>!vehicleFamilyOnly||q?.vehicles.has(x.name)).map(x=>({...x,m:metric(x.kmItems)})).sort((x,y)=>(vehicleMetric==='km'?(y.m.value??-1)-(x.m.value??-1):y.days.size-x.days.size)||x.name.localeCompare(y.name,'cs',{numeric:true}));
+ const max=Math.max(1,...list.map(x=>vehicleMetric==='km'?x.m.value??0:x.days.size));
+ const ranking=switches([['shifts','Směny'],['km','Kilometry']],'data-vehicle-metric',vehicleMetric)+(vehicleFamilyOnly?'<p>Rodina '+esc(selectedFamily)+' · <button type="button" class="stats-line-more" data-family-vehicles>Všechny rodiny</button></p>':'')+'<div class="stats-line-ranking">'+list.slice(0,vehicleExpanded?list.length:10).map((x,i)=>'<a class="stats-line-rank stats-vehicle-rank" href="vuz/'+encodeURIComponent(x.name)+'/"><span class="stats-rank-number">'+(i+1)+'.</span><strong>'+esc(x.name)+'</strong><span class="stats-line-track"><i style="width:'+((vehicleMetric==='km'?x.m.value??0:x.days.size)/max*100)+'%"></i></span><span class="stats-line-value">'+(vehicleMetric==='km'?shown(x.m):x.days.size+' ×')+'</span><span aria-hidden="true">›</span></a>').join('')+'</div>'+(list.length>10?'<button type="button" class="stats-line-more" data-vehicle-expand>'+ (vehicleExpanded?'Zobrazit méně':'Všechny vozy ('+list.length+')')+'</button>':'');
+ const recent=[...fresh].sort((x,y)=>y.date.localeCompare(x.date)||x.id.localeCompare(y.id)).slice(0,8);
+ const newPanel='<div id="new-vehicles-chart" class="stats-small-chart" role="img" aria-label="Nově odjeté vozy"></div><details class="stats-chart-data"><summary>Datové hodnoty</summary><div id="new-vehicles-table"></div></details><h3>Poslední první výskyty</h3>'+ (recent.map(x=>'<div class="stats-family-row"><a href="vuz/'+encodeURIComponent(x.id)+'/">'+esc(x.id)+'</a><span>'+esc(x.family||'—')+'</span><strong><a href="'+shiftHref(x.date)+'">'+esc(dateLabel(x.date))+'</a></strong></div>').join('')||'<p>V období žádné nové doložené vozy.</p>');
+ return panel('',summary,'',true)+panel('Skladba vozového parku',composition,shareAllowed?'':'Pruhy porovnávají hodnoty; nejde o podíly celku.')+panel(selected?'Rodina '+selected.name:'Detail rodiny',detail)+panel('Nejčastější jednotlivé vozy','<div id="stats-vehicle-ranking">'+ranking+'</div>','Počet směn s vozem nebo km osobně odjeté s vozem. Km jednotlivých vozů v soupravě se nesčítají do osobního nájezdu.')+panel('Nově odjeté vozy',newPanel,'První doložený výskyt v celé historii evidence.')+panel('Vývoj skladby vozového parku','<div id="family-history-chart" class="stats-chart" role="img" aria-label="Historická skladba rodin"></div><details class="stats-chart-data"><summary>Datové hodnoty</summary><div id="family-history-table"></div></details>','Podíl z doložených kilometrů v jednotlivých letech. Smíšené či nepřiřazené km jsou zvlášť.',true);
+}
+function mountVehicles(a,b,from,to,prev){
+ const span=(new Date(to+'T12:00:00')-new Date(from+'T12:00:00'))/86400000,grain=span<=45?'day':span<=730?'month':'year';
+ const base={grid:{left:8,right:12,top:25,bottom:28,containLabel:true},xAxis:{type:'category',axisLabel:{color:'#aaa',hideOverlap:true}},yAxis:{type:'value',min:0,axisLabel:{color:'#aaa'},splitLine:{lineStyle:{color:'#414348'}}}};
+ const mount=(id,tableId,keys,datasets,extra={})=>{
+  const el=root.querySelector('#'+id),table=root.querySelector('#'+tableId);if(!el||!table)return;
+  const fmt=x=>x?.value==null?'—':(x.complete===false?'≥ ':'')+format(x.value,1)+(extra.unit||'');
+  table.innerHTML='<table class="stats-table"><thead><tr><th>Období</th>'+datasets.map(x=>'<th>'+esc(x.name)+'</th>').join('')+'</tr></thead><tbody>'+keys.map((key,i)=>'<tr><td>'+esc(key)+'</td>'+datasets.map(x=>'<td>'+esc(fmt(x.rows[i]))+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+  try{const c=Charts?.mount(el,{...base,grid:{...base.grid,top:datasets.length>1?45:25},legend:datasets.length>1?{textStyle:{color:'#aaa'}}:undefined,xAxis:{...base.xAxis,data:keys},yAxis:{...base.yAxis,...(extra.percent?{max:100,axisLabel:{color:'#aaa',formatter:'{value} %'}}:{})},tooltip:{trigger:'axis',confine:true,formatter:p=>{const i=p[0]?.dataIndex??0;return esc(keys[i])+datasets.map(x=>'<br>'+esc(x.name+': '+fmt(x.rows[i]))).join('');}},series:datasets.map(x=>({name:x.name,type:'bar',stack:extra.percent?'families':undefined,itemStyle:{color:x.color},data:x.rows.map(v=>v?.value==null?null:{value:v.value,itemStyle:{opacity:v.complete===false?.55:1}})}))});if(c)return;}catch(e){console.error(e);}el.hidden=true;table.parentElement.open=true;
+ };
+ if(selectedFamily){const q=Stats.familyAnalysis(a,selectedFamily),rows=Stats.lineSeries(a,q,from,to,grain,'km'),datasets=[{name:selectedFamily,color:familyColor(selectedFamily),rows}];if(state.compare){const prior=Stats.lineSeries(b,Stats.familyAnalysis(b,selectedFamily),prev.from,prev.to>=today?dayAdd(today,-1):prev.to,grain,'km');datasets.push({name:'Srovnání',color:'#92969c',rows:rows.map((_,i)=>prior[i])});}mount('family-chart','family-chart-table',rows.map(x=>x.key),datasets,{unit:' km'});}
+ const fresh=Stats.firstVehicles(state.db.shifts.filter(s=>s.date<today)),buckets=Stats.series(a,from,to,grain,'shifts');
+ const newRows=buckets.map(x=>({value:fresh.filter(v=>v.date>=x.from&&v.date<=x.to).length,complete:true}));mount('new-vehicles-chart','new-vehicles-table',buckets.map(x=>x.key),[{name:'První výskyty',color:'#60b9c9',rows:newRows}]);
+ const hist=Stats.familyHistory(a,from,to),names=[...new Set(hist.flatMap(x=>[...x.groups.keys()]))].sort((x,y)=>x==='__unknown'?1:y==='__unknown'?-1:x.localeCompare(y,'cs'));
+ const datasets=names.map(name=>({name:name==='__unknown'?'Nepřiřazené / smíšené':name,color:name==='__unknown'?'#55585d':familyColor(name),rows:hist.map(x=>{const total=[...x.groups.values()].reduce((n,m)=>n+(m.value??0),0),m=x.groups.get(name);return {value:total>0?(m?.value??0)/total*100:null,complete:x.complete&&[...x.groups.values()].every(m=>m.complete)};})}));
+ mount('family-history-chart','family-history-table',hist.map(x=>x.key),datasets,{unit:' %',percent:true});
 }
 function distanceStats(a){
  const complete=a.w.map(s=>({s,m:kmOf(s)})).filter(x=>x.m.complete&&x.m.value!=null);
@@ -291,18 +324,19 @@ function render(){
  (state.compare&&state.manual?'<label class="stats-field">Srovnat od<input class="ui-control" type="date" id="stats-compare-from" value="'+esc(state.compareFrom)+'"></label><label class="stats-field">Srovnat do<input class="ui-control" type="date" id="stats-compare-to" value="'+esc(state.compareTo)+'"></label>':'')+'</div>'+
  (state.drill?'<div class="stats-selected"><span>Detail: '+esc(dateLabel(state.drill.from))+' – '+esc(dateLabel(state.drill.to))+'</span><button class="ui-control" id="stats-back">Zpět na období</button></div>':'')+
  '<p class="stats-caption">Období: '+esc(valid?dateLabel(from)+' – '+dateLabel(to):'Neplatný rozsah')+(state.compare?' · Srovnání: '+esc(dateLabel(prev.from)+' – '+dateLabel(prev.to)):'')+' · Dnešní neuzavřený den a budoucí směny nejsou započteny.</p>'+
- (['overview','shifts','lines'].includes(state.tab)?'':summary(a,b))+
+ (['overview','shifts','lines','vehicles'].includes(state.tab)?'':summary(a,b))+
  '<div class="stats-grid" role="tabpanel" tabindex="0" id="stats-panel" aria-labelledby="stats-tab-'+state.tab+'">'+(
  state.tab==='overview'
  ? overview(a,b,from,to,prev)
  :state.tab==='shifts'?shiftStats(a,from,to)
  :state.tab==='lines'?lineStats(a,b,from,to)
- :state.tab==='vehicles'?vehicleStats(a)
+ :state.tab==='vehicles'?vehicleStats(a,from,to)
  :recordStats(a)
  )+'</div>';;
  if(state.tab==='overview'&&valid)mountOverview(a,b,from,to,prev);
  if(state.tab==='shifts'&&valid)mountShifts(a,from,to);
  if(state.tab==='lines'&&valid)mountLines(a,b,from,to,prev);
+ if(state.tab==='vehicles'&&valid)mountVehicles(a,b,from,to,prev);
  root.querySelector('#stats-period').value=state.period;
  if(root.querySelector('#stats-year'))root.querySelector('#stats-year').value=state.year;
  if(root.querySelector('#stats-month'))root.querySelector('#stats-month').value=state.month;
@@ -335,6 +369,7 @@ root.addEventListener('change',e=>{
  if(changes[id]){state[changes[id]]=value;state.drill=null;if(state.period==='all'&&!state.manual)state.compare=false;render()}
 });
 root.addEventListener('click',e=>{
+ const fm=e.target.closest('[data-family-metric]'),sf=e.target.closest('[data-select-family]'),vm=e.target.closest('[data-vehicle-metric]');if(fm){familyMetric=fm.dataset.familyMetric;render();return;}if(sf){selectedFamily=sf.dataset.selectFamily;render();root.querySelector('[data-select-family][aria-pressed=true]')?.focus({preventScroll:true});return;}if(vm){vehicleMetric=vm.dataset.vehicleMetric;render();return;}if(e.target.closest('[data-vehicle-expand]')){vehicleExpanded=!vehicleExpanded;render();return;}if(e.target.closest('[data-family-vehicles]')){vehicleFamilyOnly=!vehicleFamilyOnly;vehicleExpanded=false;render();root.querySelector('#stats-vehicle-ranking')?.scrollIntoView({block:'nearest'});return;}
  const lm=e.target.closest('[data-line-metric]'),ls=e.target.closest('[data-select-line]');if(lm){lineMetric=lm.dataset.lineMetric;render();return;}if(ls){state.selectedLine=ls.dataset.selectLine;render();root.querySelector('[data-select-line][aria-pressed=true]')?.focus({preventScroll:true});return;}if(e.target.closest('[data-line-expand]')){lineExpanded=!lineExpanded;render();return;}
  const calendar=e.target.closest('[data-calendar-mode]'),typ=e.target.closest('[data-shift-type-mode]'),depot=e.target.closest('[data-depot-mode]');if(calendar){calendarMode=calendar.dataset.calendarMode;render();return;}if(typ){typeMode=typ.dataset.shiftTypeMode;render();return;}if(depot){depotMode=depot.dataset.depotMode;render();return;}
  if(e.target.closest('[data-open-records]')){const tab=root.querySelector('[data-tab="records"]');if(tab)selectTab(tab);return;}
