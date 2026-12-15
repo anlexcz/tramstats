@@ -38,17 +38,16 @@ function editor_list(mixed $v): array {
     foreach($v as $r)if(!is_array($r))throw new InvalidArgumentException('Invalid row');
     return $v;
 }
-function editor_save(PDO $db,array $user,array $body): void {
-    try{
+function editor_apply(PDO $db,array $user,array $body): array {
+    if(!$db->inTransaction())throw new LogicException('Transaction required');
         $date=record_value('date',$body['date']??null,true);
         $header=$body['shift']??null;
         if(!is_array($header))throw new InvalidArgumentException('Missing shift');
         $parts=editor_list($body['parts']??null);
         $breaks=editor_list($body['breaks']??null);
-        $db->beginTransaction();
         $old=editor_snapshot($db,$date,true);
         if(!is_string($body['revision']??null)||!hash_equals($old['revision'],$body['revision'])){
-            $db->rollBack();respond(409,['ok'=>false,'error'=>'Směna byla změněna. Načtěte ji znovu.']);
+            throw new RuntimeException('Směna byla změněna. Načtěte ji znovu.');
         }
         $auto=($body['auto_evidence']??false)===true;
         if($auto){$header['completion_status']=$old['shift']['completion_status']??'unreviewed';$header['closure_reason']=$old['shift']['closure_reason']??null;}
@@ -190,7 +189,14 @@ function editor_save(PDO $db,array $user,array $body): void {
         if(!$auto&&$h['completion_status']==='complete'&&$audit['warnings']&&!trim((string)$h['closure_reason']))throw new InvalidArgumentException('Směna má upozornění; doplňte důvod uzavření.');
         $after=editor_snapshot($db,$date);
         editor_insert($db,'audit_log',['user_id'=>$user['id'],'action'=>'save_shift_editor','entity'=>'shift','entity_key'=>$date,'before_data'=>json_encode($old,JSON_THROW_ON_ERROR),'after_data'=>json_encode($after,JSON_THROW_ON_ERROR)]);
-        $db->commit();respond(200,['ok'=>true,'editor'=>$after,'audit'=>$audit]);
+        return ['ok'=>true,'editor'=>$after,'audit'=>$audit];
+}
+function editor_save(PDO $db,array $user,array $body): void {
+    try{
+        $date=$body['date']??'';
+        $db->beginTransaction();
+        $result=editor_apply($db,$user,$body);
+        $db->commit();respond(200,$result);
     }catch(InvalidArgumentException $e){if($db->inTransaction())$db->rollBack();respond(400,['ok'=>false,'error'=>$e->getMessage()]);}
     catch(Throwable $e){if($db->inTransaction())$db->rollBack();error_log('Shift save '.$date.': '.$e->getMessage());$code=$e instanceof PDOException?($e->errorInfo[1]??null):null;$hint=match($code){1452=>'Některá hodnota nemá odpovídající záznam v číselníku.',1062=>'Duplicitní záznam.',1406=>'Některá hodnota je příliš dlouhá.',default=>'Podrobnosti jsou v PHP error logu.'};respond(409,['ok'=>false,'error'=>'Směnu nelze uložit. '.$hint.' Žádné změny nebyly provedeny.']);}
 }

@@ -4,6 +4,7 @@ require_once __DIR__.'/records.php';
 require_once __DIR__.'/shift-audit.php';
 require_once __DIR__.'/evidence-audit.php';
 require_once __DIR__.'/shift-editor.php';
+require_once __DIR__.'/shift-import.php';
 require_once __DIR__.'/photo-upload.php';
 require_once __DIR__.'/photo-library.php';
 require_once __DIR__.'/photo-upload-v2.php';
@@ -105,6 +106,7 @@ function admin_action(PDO $db,array $user,string $action): void {
         if(!photos_v2($db))respond(409,['ok'=>false,'error'=>'Vyžaduje nové fotografické schéma.']);
         photo_admin_save($db,$body);
     }
+    if(in_array($action,['shift_import_preview','shift_import_commit'],true))shift_import_action($db,$user,$action,$body);
     if($action==='save_shift_editor')editor_save($db,$user,$body);
     if(in_array($action,['save_record','delete_record'],true))record_action($db,$action,$body);
     if($action==='create_user'){
