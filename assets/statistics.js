@@ -155,28 +155,47 @@ function mountShifts(a,from,to){
  histogram('shift-starts',Array.from({length:24},(_,i)=>String(i).padStart(2,'0')),q.starts);
  histogram('shift-lengths',['0–2 h','2–4 h','4–6 h','6–8 h','8–10 h','10–12 h','12+ h'],q.lengths);
 }
-function lineStats(a){
- const lines=[...a.lineMap.values()].sort((x,y)=>y.shifts.size-x.shifts.size);
- const selection=state.selectedLine&&a.lineMap.get(state.selectedLine);
- const list=panel('Nejčastější linky',bars(a.lineMap,x=>x.shifts.size,x=>x.name,30,true),'Počet směn, ve kterých se linka vyskytuje. Klikni na linku pro detail.')+
- panel('Kilometry podle linek',bars(a.lineMap,x=>metric(x.kmItems),x=>x.name,30,true),'Nedoložený rozpad kilometrů není odhadován.');
- let details='';
- if(selection){
-   const m=metric(selection.kmItems);
-   const days=[...selection.shifts].sort().reverse().slice(0,25);
-   details=panel('Linka '+selection.name,
-    '<div class="stats-actions"><a class="context-link" href="'+statHref('lines',{line:selection.name})+'">Odkaz na detail</a><a class="context-link" href="smeny/">Všechny směny</a></div><div class="stats-records">'+
-    '<div class="stats-record data-card panel-padded"><span>Směny</span><strong>'+selection.shifts.size+'</strong></div>'+
-    '<div class="stats-record data-card panel-padded"><span>Části výkonu</span><strong>'+selection.parts.size+'</strong></div>'+
-    '<div class="stats-record data-card panel-padded"><span>Kilometry</span><strong>'+shown(m)+'</strong></div>'+
-    '<div class="stats-record data-card panel-padded"><span>Různé vozy</span><strong>'+selection.vehicles.size+'</strong></div>'+
-    '<div class="stats-record data-card panel-padded"><span>Vozovny</span><strong>'+esc([...selection.depots].sort().join(', ')||'—')+'</strong></div>'+
-    '<div class="stats-record data-card panel-padded"><span>První / poslední výskyt</span><strong>'+dateLabel(selection.first)+' / '+dateLabel(selection.last)+'</strong></div></div>',
-   'Kilometry jsou osobní, pouze podle doloženého rozdělení po linkách.',true)+panel('Poslední směny na lince '+selection.name,
-    '<div class="stats-history link-group">'+days.map(d=>'<a class="context-link" href="'+shiftHref(d)+'">'+esc(dateLabel(d))+'</a>').join('')+'</div>',
-    'Maximálně 25 posledních doložených směn.',true);
+let lineMetric='shifts',lineExpanded=false;
+function lineStats(a,b,from,to){
+ const ranked=[...a.lineMap.values()].map(x=>({...x,m:metric(x.kmItems)}));
+ const sort=field=>[...ranked].sort((x,y)=>(field==='km'?(y.m.value??-1)-(x.m.value??-1):y.shifts.size-x.shifts.size)||x.name.localeCompare(y.name,'cs',{numeric:true}));
+ const ordered=sort(lineMetric),topShifts=sort('shifts')[0],topKm=sort('km').find(x=>x.m.value!=null);
+ if(!ordered.some(x=>x.name===state.selectedLine))state.selectedLine=ordered[0]?.name||null;
+ const selected=ordered.find(x=>x.name===state.selectedLine);
+ const visible=lineExpanded?ordered:ordered.slice(0,10);if(selected&&!visible.includes(selected))visible.push(selected);
+ const value=x=>lineMetric==='km'?x.m.value:x.shifts.size,max=Math.max(1,...ordered.map(x=>value(x)??0));
+ const switches='<div class="stats-mini-switch">'+[['shifts','Směny'],['km','Kilometry']].map(([key,label])=>'<button type="button" data-line-metric="'+key+'" aria-pressed="'+(lineMetric===key)+'">'+label+'</button>').join('')+'</div>';
+ const ranking=switches+'<div class="stats-line-ranking">'+visible.map(x=>'<button type="button" class="stats-line-rank" data-select-line="'+esc(x.name)+'" aria-pressed="'+(x===selected)+'"><span class="stats-rank-number">'+(ordered.indexOf(x)+1)+'.</span><strong>'+esc(x.name)+'</strong><span class="stats-line-track"><i style="width:'+((value(x)??0)/max*100)+'%"></i></span><span class="stats-line-value">'+(lineMetric==='km'?shown(x.m):format(x.shifts.size,0)+' ×')+'</span><span aria-hidden="true">›</span></button>').join('')+'</div>'+(ordered.length>10?'<button type="button" class="stats-line-more" data-line-expand>'+ (lineExpanded?'Zobrazit méně':'Všechny linky ('+ordered.length+')')+'</button>':'');
+ const info=(label,value)=>'<div><span>'+label+'</span><strong>'+value+'</strong></div>';
+ const summary='<div class="stats-shift-metrics">'+info('Různé linky',a.lines)+info('Nejčastější linka',topShifts?esc(topShifts.name)+' <small>· '+topShifts.shifts.size+'×</small>':'—')+info('Nejvíce kilometrů',topKm?esc(topKm.name)+' <small>· '+shown(topKm.m)+'</small>':'—')+'</div>';
+ let detail='<div class="empty">V období nejsou doložené linky.</div>';
+ if(selected){
+  const q=Stats.lineAnalysis(a,selected.name),prior=Stats.lineAnalysis(b,selected.name);
+  const share=q.km.complete&&a.km.complete&&a.km.value>0?format(q.km.value/a.km.value*100,1)+' %':'—';
+  const fam=[...q.families.values()].sort((x,y)=>y.days.size-x.days.size);
+  const familyRows=fam.map(x=>'<div class="stats-family-row"><span>'+esc(x.name)+'</span><strong>'+x.days.size+' ×</strong></div>').join('');
+  const dates=[...q.days.keys()].sort().reverse();
+  detail='<div class="stats-shift-metrics">'+info('Osobní km',shown(q.km))+info('Směny',q.shifts)+info('Různé vozy',q.vehicles.size)+info('Různá pořadí',q.orders.size)+info('Podíl osobních km',share)+info('První / poslední výskyt',esc(dateLabel(selected.first))+' / '+esc(dateLabel(selected.last)))+'</div>'+
+  (state.compare?'<p>'+ (lineMetric==='km'?(q.km.complete&&prior.km.complete?delta(q.km.value,prior.km.value,'km'):'Srovnání km není úplné'):delta(q.shifts,prior.shifts,'směn',0))+'</p>':'')+
+  '<h3>Vývoj v čase</h3><div id="line-chart" class="stats-small-chart" role="img" aria-label="Vývoj linky"></div><details class="stats-chart-data"><summary>Datové hodnoty</summary><div id="line-chart-table"></div></details><h3>Rodiny tramvají</h3>'+ (familyRows||'<p>Bez doložených rodin.</p>')+'<p>Počet směn s rodinou; jedna směna může zahrnovat více rodin.</p><details class="stats-chart-data"><summary>Směny na lince ('+dates.length+')</summary><div class="stats-line-dates">'+dates.map(date=>'<a href="'+shiftHref(date)+'">'+esc(dateLabel(date))+'</a>').join('')+'</div></details>';
  }
- return details+list;
+ return panel('',summary,'',true)+panel('Žebříček linek',ranking,'Podle doložených směn nebo osobních kilometrů.')+panel(selected?'Linka '+selected.name:'Detail linky',detail)+(state.period==='all'&&ordered.length?panel('Dlouhodobý vývoj nejčastějších linek','<div id="line-history-chart" class="stats-chart" role="img" aria-label="Vývoj nejčastějších linek"></div><details class="stats-chart-data"><summary>Datové hodnoty</summary><div id="line-history-table"></div></details>','Pět linek podle zvolené metriky za celé období.',true):'');
+}
+function mountLines(a,b,from,to,prev){
+ const code=state.selectedLine,el=root.querySelector('#line-chart');if(!code||!el)return;
+ const span=(new Date(to+'T12:00:00')-new Date(from+'T12:00:00'))/86400000,grain=span<=45?'day':span<=730?'month':'year';
+ const values=(agg,c,f,t,g)=>Stats.lineSeries(agg,Stats.lineAnalysis(agg,c),f,t,g,lineMetric);
+ const current=values(a,code,from,to,grain),prior=state.compare?values(b,code,prev.from,prev.to>=today?dayAdd(today,-1):prev.to,grain):[];
+ const label=x=>x.key,fmt=x=>x?.value==null?'—':(x.complete?'':'≥ ')+format(x.value,lineMetric==='km'?1:0)+(lineMetric==='km'?' km':' ×');
+ const table=root.querySelector('#line-chart-table');table.innerHTML='<table class="stats-table"><thead><tr><th>Období</th><th>Hodnota</th>'+(state.compare?'<th>Srovnání</th>':'')+'</tr></thead><tbody>'+current.map((x,i)=>'<tr><td>'+esc(label(x))+'</td><td>'+esc(fmt(x))+'</td>'+(state.compare?'<td>'+esc(fmt(prior[i]))+'</td>':'')+'</tr>').join('')+'</tbody></table>';
+ const base={grid:{left:8,right:12,top:25,bottom:28,containLabel:true},xAxis:{type:'category',data:current.map(label),axisLabel:{color:'#aaa',hideOverlap:true}},yAxis:{type:'value',min:0,axisLabel:{color:'#aaa'},splitLine:{lineStyle:{color:'#414348'}}}};
+ const make=(rows,name,color,type='bar')=>({name,type,connectNulls:false,itemStyle:{color},lineStyle:{color},data:rows.map(x=>x?.value==null?null:{value:x.value,itemStyle:{color,opacity:x.complete?1:.55}})});
+ try{const c=Charts?.mount(el,{...base,tooltip:{trigger:'axis',confine:true,formatter:p=>{const i=p[0]?.dataIndex??0;return esc(label(current[i]))+'<br>'+esc(fmt(current[i]))+(state.compare?'<br>Srovnání: '+esc(fmt(prior[i])):'');}},series:[make(current,'Linka '+code,'#60b9c9'),...(state.compare?[make(current.map((_,i)=>prior[i]),'Srovnání','#92969c')]:[])]});if(!c){el.hidden=true;table.parentElement.open=true;}}catch(e){console.error(e);el.hidden=true;table.parentElement.open=true;}
+ const history=root.querySelector('#line-history-chart');if(!history)return;
+ const top=[...a.lineMap.values()].sort((x,y)=>lineMetric==='km'?(metric(y.kmItems).value??-1)-(metric(x.kmItems).value??-1):y.shifts.size-x.shifts.size).slice(0,5),colors=['#60b9c9','#d5b16a','#8f91b9','#72928b','#b97b60'];
+ const datasets=top.map(x=>values(a,x.name,from,to,'year')),keys=datasets[0]?.map(label)||[];
+ const ht=root.querySelector('#line-history-table');ht.innerHTML='<table class="stats-table"><thead><tr><th>Rok</th>'+top.map(x=>'<th>'+esc(x.name)+'</th>').join('')+'</tr></thead><tbody>'+keys.map((k,i)=>'<tr><td>'+esc(k)+'</td>'+datasets.map(ds=>'<td>'+esc(fmt(ds[i]))+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+ try{const c=Charts?.mount(history,{...base,grid:{...base.grid,top:38},legend:{textStyle:{color:'#aaa'}},xAxis:{...base.xAxis,data:keys},tooltip:{trigger:'axis',confine:true,formatter:p=>{const i=p[0]?.dataIndex??0;return esc(keys[i])+top.map((x,j)=>'<br>'+esc(x.name+': '+fmt(datasets[j][i]))).join('');}},series:top.map((x,i)=>make(datasets[i],x.name,colors[i],'line'))});if(!c){history.hidden=true;ht.parentElement.open=true;}}catch(e){console.error(e);history.hidden=true;ht.parentElement.open=true;}
 }
 function vehicleStats(a){
  const vehicleList=new Map([...a.vehicleMap].map(([k,v])=>[k,{...v,name:k}]));
@@ -272,17 +291,18 @@ function render(){
  (state.compare&&state.manual?'<label class="stats-field">Srovnat od<input class="ui-control" type="date" id="stats-compare-from" value="'+esc(state.compareFrom)+'"></label><label class="stats-field">Srovnat do<input class="ui-control" type="date" id="stats-compare-to" value="'+esc(state.compareTo)+'"></label>':'')+'</div>'+
  (state.drill?'<div class="stats-selected"><span>Detail: '+esc(dateLabel(state.drill.from))+' – '+esc(dateLabel(state.drill.to))+'</span><button class="ui-control" id="stats-back">Zpět na období</button></div>':'')+
  '<p class="stats-caption">Období: '+esc(valid?dateLabel(from)+' – '+dateLabel(to):'Neplatný rozsah')+(state.compare?' · Srovnání: '+esc(dateLabel(prev.from)+' – '+dateLabel(prev.to)):'')+' · Dnešní neuzavřený den a budoucí směny nejsou započteny.</p>'+
- (['overview','shifts'].includes(state.tab)?'':summary(a,b))+
+ (['overview','shifts','lines'].includes(state.tab)?'':summary(a,b))+
  '<div class="stats-grid" role="tabpanel" tabindex="0" id="stats-panel" aria-labelledby="stats-tab-'+state.tab+'">'+(
  state.tab==='overview'
  ? overview(a,b,from,to,prev)
  :state.tab==='shifts'?shiftStats(a,from,to)
- :state.tab==='lines'?lineStats(a)
+ :state.tab==='lines'?lineStats(a,b,from,to)
  :state.tab==='vehicles'?vehicleStats(a)
  :recordStats(a)
  )+'</div>';;
  if(state.tab==='overview'&&valid)mountOverview(a,b,from,to,prev);
  if(state.tab==='shifts'&&valid)mountShifts(a,from,to);
+ if(state.tab==='lines'&&valid)mountLines(a,b,from,to,prev);
  root.querySelector('#stats-period').value=state.period;
  if(root.querySelector('#stats-year'))root.querySelector('#stats-year').value=state.year;
  if(root.querySelector('#stats-month'))root.querySelector('#stats-month').value=state.month;
@@ -315,6 +335,7 @@ root.addEventListener('change',e=>{
  if(changes[id]){state[changes[id]]=value;state.drill=null;if(state.period==='all'&&!state.manual)state.compare=false;render()}
 });
 root.addEventListener('click',e=>{
+ const lm=e.target.closest('[data-line-metric]'),ls=e.target.closest('[data-select-line]');if(lm){lineMetric=lm.dataset.lineMetric;render();return;}if(ls){state.selectedLine=ls.dataset.selectLine;render();root.querySelector('[data-select-line][aria-pressed=true]')?.focus({preventScroll:true});return;}if(e.target.closest('[data-line-expand]')){lineExpanded=!lineExpanded;render();return;}
  const calendar=e.target.closest('[data-calendar-mode]'),typ=e.target.closest('[data-shift-type-mode]'),depot=e.target.closest('[data-depot-mode]');if(calendar){calendarMode=calendar.dataset.calendarMode;render();return;}if(typ){typeMode=typ.dataset.shiftTypeMode;render();return;}if(depot){depotMode=depot.dataset.depotMode;render();return;}
  if(e.target.closest('[data-open-records]')){const tab=root.querySelector('[data-tab="records"]');if(tab)selectTab(tab);return;}
  const m=e.target.closest('[data-metric]'),mode=e.target.closest('[data-chart-mode]');if(m){overviewMetric=m.dataset.metric;render();return;}if(mode){overviewMode=mode.dataset.chartMode;render();return;}

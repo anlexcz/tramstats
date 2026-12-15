@@ -145,5 +145,28 @@ function calendarDays(a,from,to,year,today){
  }
  return out;
 }
-window.TramStatsStatisticsDomain={shiftAnalysis,calendarDays,series,milestones,aggregate,monthly,kmOf,timeOf,previousYearDate,cumulativeMonths,statisticalLine};
+function lineAnalysis(a,code){
+ const days=new Map(),orders=new Set(),families=new Map(),vehicles=new Set();
+ for(const s of a.w)for(const p of s.parts||[]){
+  const entries=p.lineParts||[],tokens=String(p.line||'').split('+');
+  const matches=entries.filter(e=>e.line===code);
+  if(!matches.length&&(entries.length||!tokens.includes(code)))continue;
+  const values=matches.length?matches.map(e=>e.km):[tokens.length===1?p.km:null];
+  const day=days.get(s.date)||[];day.push(...values);days.set(s.date,day);
+  if(p.order!=null&&p.order!=='')orders.add(String(p.order));
+  const ids=[...new Set([p.frontVehicle,p.rearVehicle].filter(Boolean))];ids.forEach(id=>vehicles.add(id));
+  const fs=new Set(ids.map(id=>(id===p.frontVehicle?p.frontVehicleMeta:p.rearVehicleMeta)?.family||p.vehicleType||null));
+  for(const family of fs){if(!family)continue;const group=families.get(family)||{name:family,days:new Set(),kmItems:[]};group.days.add(s.date);group.kmItems.push(...(fs.size===1?values:[null]));families.set(family,group);}
+ }
+ return {days,orders,vehicles,families,km:metric([...days.values()].flat()),shifts:days.size};
+}
+function lineSeries(a,detail,from,to,grain,field){
+ return series(a,from,to,grain,'shifts').map(bucket=>{
+  const rows=[...detail.days].filter(([date])=>date>=bucket.from&&date<=bucket.to);
+  const m=field==='shifts'?{value:rows.length,complete:true}:rows.length?metric(rows.flatMap(([,v])=>v)):{value:0,complete:true};
+  const uncertain=a.w.some(s=>s.date>=bucket.from&&s.date<=bucket.to&&!(s.parts||[]).length);
+  return {...bucket,value:!rows.length&&(bucket.missing||uncertain)?null:m.value,complete:m.complete&&!bucket.missing&&!uncertain};
+ });
+}
+window.TramStatsStatisticsDomain={lineAnalysis,lineSeries,shiftAnalysis,calendarDays,series,milestones,aggregate,monthly,kmOf,timeOf,previousYearDate,cumulativeMonths,statisticalLine};
 })();
