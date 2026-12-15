@@ -17,7 +17,7 @@ function tramstats_db(): PDO {
 }
 function tramstats_tables(): array {
     return [
-        'shifts'=>"SELECT s.date,s.shift_type,s.depot,s.split_seq,s.note,s.completion_status,s.closure_reason,s.closed_at,p.shift_type AS planned_shift FROM shifts s LEFT JOIN planned_shifts p ON p.date=s.date AND p.status='planned' ORDER BY s.date",
+        'shifts'=>"SELECT s.date,s.shift_type,s.depot,s.split_seq,s.note,s.completion_status,s.closure_reason,s.closed_at,s.planned_shift FROM shifts s ORDER BY s.date",
         'shift_parts'=>'SELECT * FROM shift_parts ORDER BY shift_date,part_no',
         'shift_part_lines'=>'SELECT * FROM shift_part_lines ORDER BY shift_date,part_no,seq',
         'vehicles'=>'SELECT * FROM vehicles ORDER BY id',

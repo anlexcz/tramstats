@@ -26,7 +26,6 @@ try {
     if($action!=='')admin_action($db,$user,$action);
     if(($_SERVER['REQUEST_METHOD']??'')!=='GET')respond(405,['ok'=>false,'error'=>'GET required']);
     $table=$_GET['table']??'';
-    if($table==='planned_shifts')respond(200,['ok'=>true,'rows'=>$db->query('SELECT * FROM planned_shifts ORDER BY date')->fetchAll()]);
     if(!is_string($table)||($table!=='health'&&!isset(tramstats_tables()[$table])))respond(400,['ok'=>false,'error'=>'Unknown table']);
     if ($table === 'health') {
         $db->query('SELECT 1')->fetchColumn();

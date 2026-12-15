@@ -1,0 +1,2 @@
+# JSON import – F2A model
+One shift per start date. PS is shifts.planned_shift; SS is shifts.shift_type. Existing historical PS remains NULL unless documented. New editor defaults PS from roster. Future records use the same structure; audit/statistics exclude today and future dates. Legacy planned_shifts is no longer read or written by application, and is retained for migration verification only. Migration 008 refuses standalone or richer legacy assignments. Import implementation follows in F2B.

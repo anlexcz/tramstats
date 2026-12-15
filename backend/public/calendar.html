@@ -37,7 +37,7 @@ document.getElementById('year-prev').onclick=()=>{pickerYear=Math.max(100,picker
 document.getElementById('year-next').onclick=()=>{pickerYear=Math.min(9999,pickerYear+1);drawPicker();};
 document.addEventListener('pointerdown',e=>{if(pickerOpen&&!picker.contains(e.target))closePicker();});
 document.addEventListener('keydown',e=>{if(pickerOpen&&e.key==='Escape'){e.preventDefault();closePicker(true);}});
-let actual=new Map(),planned=new Map(),types=new Map(),rosters=[],rosterDays=new Map(),parts=new Map();
+let actual=new Map(),types=new Map(),rosters=[],rosterDays=new Map(),parts=new Map();
 const typeInfo=(code,planned=false)=>window.TramStatsShared.shiftType(code,types.get(code),planned);
 const dayNumber=d=>Date.parse(d+'T00:00:00Z')/86400000;
 function rosterCode(key){
@@ -56,16 +56,16 @@ function render(){
  const first=new Date(y,m-1,1),offset=(first.getDay()+6)%7,start=new Date(y,m-1,1-offset),count=Math.ceil((offset+new Date(y,m,0).getDate())/7)*7;
  grid.innerHTML=['Po','Út','St','Čt','Pá','So','Ne'].map(x=>'<strong>'+x+'</strong>').join('');
  for(let i=0;i<count;i++){
-  const d=new Date(start);d.setDate(d.getDate()+i);const key=iso(d),a=actual.get(key),p=planned.get(key),r=rosterCode(key),assigned=p&&p.status==='planned'?p:null;
-  const code=a?.shift_type||assigned?.shift_type||r,source=a?'actual':assigned?'assigned':r?'roster':'empty',info=code?typeInfo(code,!a):null;
-  const perf=a?performance(a):assigned?.course||'',changed=r&&code&&r!==code;
+  const d=new Date(start);d.setDate(d.getDate()+i);const key=iso(d),a=actual.get(key),r=rosterCode(key);
+  const code=a?.shift_type||r,source=a?'actual':r?'roster':'empty',info=code?typeInfo(code,!a):null;
+  const perf=a?performance(a):'',original=a?.planned_shift||r,changed=original&&code&&original!==code;
   const cell=document.createElement(a?'a':'div');
   cell.className='ts-day'+(d.getMonth()!==m-1?' ts-out':'')+([0,6].includes(d.getDay())?' ts-weekend':'')+(key===today()?' ts-today':'');
   cell.dataset.source=source;
   if(info?.category==='free'||info?.category==='sick')cell.dataset.tone=info.category==='free'?'positive':'negative';
   if(a)cell.href='smena/'+key.replaceAll('-','')+'/';
-  cell.title=[key,info?.label,source==='roster'?'Turnus':source==='assigned'?'Přiděleno':source==='actual'?'Evidence':'',perf,changed?'Turnus: '+r:''].filter(Boolean).join(' — ');
-  cell.innerHTML='<div class="calendar-date"><b>'+d.getDate()+'</b>'+(changed?'<s title="Původní turnus">'+esc(r)+'</s>':'')+'</div><div class="calendar-content">'+(code?'<strong class="calendar-type">'+esc(code)+'</strong>':'')+'<div class="calendar-performance" title="'+esc(perf)+'"><span>'+esc(perf)+'</span></div>'+'</div>';
+  cell.title=[key,info?.label,source==='roster'?'Turnus':source==='actual'?'Evidence':'',perf,changed?'PS: '+original:''].filter(Boolean).join(' — ');
+  cell.innerHTML='<div class="calendar-date"><b>'+d.getDate()+'</b>'+(changed?'<s title="Původní turnus">'+esc(original)+'</s>':'')+'</div><div class="calendar-content">'+(code?'<strong class="calendar-type">'+esc(code)+'</strong>':'')+'<div class="calendar-performance" title="'+esc(perf)+'"><span>'+esc(perf)+'</span></div>'+'</div>';
   grid.append(cell);
  }
  fitPerformances();
@@ -83,8 +83,8 @@ if(document.fonts)document.fonts.ready.then(fitPerformances);
 function move(n){closePicker();const [y,m]=month.value.split('-').map(Number);month.value=iso(new Date(y,m-1+n,1)).slice(0,7);render();}
 document.getElementById('prev').onclick=()=>move(-1);document.getElementById('next').onclick=()=>move(1);document.getElementById('today').onclick=()=>{closePicker();month.value=today().slice(0,7);render();};
 async function rows(t){const r=await fetch('api/?table='+t,{cache:'no-store'});if(!r.ok)throw Error(t+': HTTP '+r.status);const data=await r.json();if(!Array.isArray(data.rows))throw Error(t+': neplatná data');return data.rows;}
-Promise.all(['shifts','planned_shifts','shift_types','shift_parts','shift_part_lines','rosters','roster_days'].map(rows)).then(([a,p,t,sp,sl,rs,rd])=>{
- types=new Map(t.map(r=>[r.code,r.name]));actual=new Map(a.map(r=>[r.date,r]));planned=new Map(p.map(r=>[r.date,r]));rosters=rs;rosterDays=new Map(rd.map(r=>[String(r.roster_id)+'|'+r.day_no,r.roster_code]));
+Promise.all(['shifts','shift_types','shift_parts','shift_part_lines','rosters','roster_days'].map(rows)).then(([a,t,sp,sl,rs,rd])=>{
+ types=new Map(t.map(r=>[r.code,r.name]));actual=new Map(a.map(r=>[r.date,r]));rosters=rs;rosterDays=new Map(rd.map(r=>[String(r.roster_id)+'|'+r.day_no,r.roster_code]));
  const lines=new Map();for(const l of sl){const k=l.shift_date+'|'+l.part_no;if(!lines.has(k))lines.set(k,[]);lines.get(k).push(l);}
  for(const part of sp){const k=part.shift_date;if(!parts.has(k))parts.set(k,[]);parts.get(k).push({partNo:part.part_no,line:(lines.get(k+'|'+part.part_no)||[]).sort((a,b)=>a.seq-b.seq).map(l=>l.line).join('+'),course:part.course,order:part.order_no,start:part.start_time,end:part.end_time,startDayOffset:part.start_day_offset});}
  for(const list of parts.values())list.sort((a,b)=>a.partNo-b.partNo);

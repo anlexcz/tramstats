@@ -7,7 +7,6 @@ function record_specs(?PDO $db=null): array {
         'parts'=>['shift_parts',['shift_date','part_no'],['course','order_no','vehicle_type','front_vehicle','rear_vehicle','start_time','end_time','start_day_offset','km','note'],['start_time','end_time','start_day_offset']],
         'part_lines'=>['shift_part_lines',['shift_date','part_no','seq'],['line','km'],['line']],
         'breaks'=>['breaks',['shift_date','break_no'],['start_time','end_time','start_day_offset','from_place','to_place','note'],['start_time','end_time','start_day_offset']],
-        'plans'=>['planned_shifts',['date'],['shift_type','depot','course','start_time','end_time','status'],['status']],
         'courses'=>['shift_courses',['shift_date','course'],['is_snack'],['is_snack']],
         'vehicles'=>['vehicles',['id'],['type','family'],['type','family']],
         'vehicle_types'=>['vehicle_types',['code'],['family'],['family']],
@@ -18,7 +17,7 @@ function record_specs(?PDO $db=null): array {
         'part_photos'=>['shift_part_photos',['shift_date','part_no','photo_id'],[],[]],
         'vehicle_photos'=>['vehicle_photos',['vehicle_id','photo_id'],[],[]],
         'photos'=>['photos',['id'],['original_file','taken_at','description'],['original_file']],
-        'shifts'=>['shifts',['date'],['shift_type','depot','split_seq','note','completion_status','closure_reason'],['shift_type','completion_status']],
+        'shifts'=>['shifts',['date'],['shift_type','planned_shift','depot','split_seq','note','completion_status','closure_reason'],['shift_type','completion_status']],
     ];
     if($db!==null&&photos_v2($db))foreach(['photos','shift_photos','part_photos','vehicle_photos'] as $key)unset($specs[$key]);
     return $specs;

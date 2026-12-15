@@ -4,7 +4,7 @@ require_once __DIR__.'/shift-km.php';
 require_once __DIR__.'/photos.php';
 // Whole-shift editor. Existing part numbers are source identities for this save.
 function editor_snapshot(PDO $db,string $date,bool $lock=false): array {
-    $spec=['shift'=>['shifts','date','date'],'plan'=>['planned_shifts','date','date'],
+    $spec=['shift'=>['shifts','date','date'],
         'parts'=>['shift_parts','shift_date','part_no'],'lines'=>['shift_part_lines','shift_date','part_no,seq'],
         'breaks'=>['breaks','shift_date','break_no'],'tags'=>['shift_part_tags','shift_date','part_no,tag_id'],
         'part_photos'=>['shift_part_photos','shift_date','part_no,photo_id'],
@@ -52,30 +52,23 @@ function editor_save(PDO $db,array $user,array $body): void {
         }
         $auto=($body['auto_evidence']??false)===true;
         if($auto){$header['completion_status']=$old['shift']['completion_status']??'unreviewed';$header['closure_reason']=$old['shift']['closure_reason']??null;}
-        $h=editor_fields($header,['shift_type','depot','split_seq','note','completion_status','closure_reason'],['shift_type','completion_status']);
+        if(!array_key_exists('planned_shift',$header))$header['planned_shift']=$old['shift']['planned_shift']??($old['shift']?null:$old['roster_code']);
+        $ps=record_value('planned_shift',$header['planned_shift'],false);
+        if($ps!==null){
+            $q=$db->prepare('SELECT 1 FROM shift_types WHERE code=?');$q->execute([$ps]);
+            if(!$q->fetchColumn()){
+                $q=$db->prepare('SELECT 1 FROM roster_days WHERE roster_code=? LIMIT 1');$q->execute([$ps]);
+                if(!$q->fetchColumn()&&$ps!=='MD')throw new InvalidArgumentException('Neznámý kód PS.');
+                $q=$db->prepare('INSERT INTO shift_types(code,name) VALUES (?,?) ON DUPLICATE KEY UPDATE code=VALUES(code)');$q->execute([$ps,$ps==='MD'?'Manipulační den':$ps]);
+            }
+        }
+        $h=editor_fields($header,['shift_type','planned_shift','depot','split_seq','note','completion_status','closure_reason'],['shift_type','completion_status']);
         if($h['split_seq']!==null&&((int)$h['split_seq']>=count($parts)||$h['shift_type']!=='Š'))throw new InvalidArgumentException('Invalid split');
         $h['closed_at']=$h['completion_status']==='complete'?($old['shift']['closed_at']??gmdate('Y-m-d H:i:s')):null;
         if($old['shift']){
             $set=implode(',',array_map(static fn($k)=>"`$k`=?",array_keys($h)));
             $q=$db->prepare("UPDATE shifts SET $set WHERE date=?");$q->execute([...array_values($h),$date]);
         }else editor_insert($db,'shifts',['date'=>$date,...$h]);
-        if(array_key_exists('plan',$body)&&$body['plan']!==null){
-            if(!is_array($body['plan']))throw new InvalidArgumentException('Invalid plan');
-            $plan=editor_fields($body['plan'],['shift_type','depot','course','start_time','end_time','status'],['status']);
-            if($plan['shift_type']!==null){
-                $q=$db->prepare('SELECT 1 FROM shift_types WHERE code=?');$q->execute([$plan['shift_type']]);
-                if(!$q->fetchColumn()){
-                    $q=$db->prepare('SELECT 1 FROM roster_days WHERE roster_code=? LIMIT 1');$q->execute([$plan['shift_type']]);
-                    if(!$q->fetchColumn())throw new InvalidArgumentException('Neznámý kód plánované směny.');
-                    $name=$plan['shift_type']==='MD'?'Manipulační den':$plan['shift_type'];
-                    $q=$db->prepare('INSERT INTO shift_types(code,name) VALUES (?,?) ON DUPLICATE KEY UPDATE code=VALUES(code)');$q->execute([$plan['shift_type'],$name]);
-                }
-            }
-            if($old['plan']){
-                $q=$db->prepare('UPDATE planned_shifts SET shift_type=?,depot=?,course=?,start_time=?,end_time=?,status=? WHERE date=?');
-                $q->execute([...array_values($plan),$date]);
-            }else editor_insert($db,'planned_shifts',['date'=>$date,...$plan,'source'=>($body['plan']['source']??'')==='roster'?'roster':'manual']);
-        }
         if(array_key_exists('courses',$body)){
             $courses=editor_list($body['courses']);
             $q=$db->prepare('DELETE FROM shift_courses WHERE shift_date=?');$q->execute([$date]);
