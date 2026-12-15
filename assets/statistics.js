@@ -3,7 +3,8 @@
 const root=document.querySelector('#statistics'),status=document.querySelector('#status');
 const Shared=window.TramStatsShared,Domain=window.TramStatsShiftDomain;
 const tabs=[['overview','Přehled'],['shifts','Směny'],['lines','Linky'],['vehicles','Vozy'],['distance','Kilometry'],['time','Čas'],['depots','Vozovny'],['records','Rekordy']];
-const nonLines=new Set(['Z','MJ','JP','73']);
+const nonLines=new Set(['Z','MJ','JP','73','Š','PLP','So','P13']);
+const statisticalLine=(code,meta)=>meta?.category&&meta.category!=='unclassified'?['day','night','replacement','special_service'].includes(meta.category):!nonLines.has(code);
 const now=new Date(),today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
 const isoDate=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 const dayAdd=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return isoDate(d)};
@@ -25,7 +26,7 @@ if(params.get('line')){state.tab='lines';state.selectedLine=params.get('line')}
 const statHref=(tab,extra={})=>'statistiky/?'+new URLSearchParams({tab,...extra});
 const shiftHref=date=>'smena/'+date.replaceAll('-','')+'/';
 const metric=values=>Shared.measure(values);
-const work=s=>(s.parts||[]).length>0&&!window.TramStatsShared.isNonworkingShift(s.actualShift,s.shiftType?.name)&&s.actualShift!=='MD';
+const work=s=>(s.parts||[]).length>0&&!window.TramStatsShared.isNonworkingShift(s.actualShift,s.shiftType)&&s.actualShift!=='MD';
 const workShifts=rows=>rows.filter(work);
 const parts=rows=>rows.flatMap(s=>(s.parts||[]).map(p=>({...p,shift:s})));
 const kmOf=s=>metric((s.parts||[]).map(p=>p.km));
@@ -59,7 +60,7 @@ function aggregate(rows){
   for(const s of w){
     const d=daily.get(s.date)||{date:s.date,shifts:0,kmItems:[],timeItems:[]};
     d.shifts++;d.kmItems.push(...s.parts.map(x=>x.km));d.timeItems.push(timeOf(s).complete?timeOf(s).value:null);daily.set(s.date,d);
-    const ty=s.actualShift||'—';const t=typeMap.get(ty)||{name:window.TramStatsShared.shiftType(ty,s.shiftType?.name).label,shifts:0,kmItems:[],timeItems:[]};
+    const ty=s.actualShift||'—';const t=typeMap.get(ty)||{name:window.TramStatsShared.shiftType(ty,s.shiftType).label,shifts:0,kmItems:[],timeItems:[]};
     t.shifts++;t.kmItems.push(...s.parts.map(x=>x.km));t.timeItems.push(timeOf(s).complete?timeOf(s).value:null);typeMap.set(ty,t);
     if(s.depot){
       const d=depotMap.get(s.depot)||{name:s.depot,shifts:0,kmItems:[],timeItems:[],lines:new Set()};
@@ -79,7 +80,7 @@ function aggregate(rows){
         t.shifts.add(s.date);distinct.forEach(id=>t.vehicles.add(id));t.kmItems.push(part.km);t.timeItems.push(window.TramStatsVehicleDomain.partDuration(part));familyMap.set(family,t);
       }
       const entries=part.lineParts||[];
-      const valid=entries.filter(x=>x.line&&!nonLines.has(x.line));
+      const valid=entries.filter(x=>x.line&&statisticalLine(x.line,x.lineMeta));
       const hasSplit=valid.length>0;
       for(const e of valid){
         dayLines.add(e.line);
@@ -91,9 +92,9 @@ function aggregate(rows){
         if(!l.first||s.date<l.first)l.first=s.date;if(!l.last||s.date>l.last)l.last=s.date;
         lineMap.set(e.line,l);
       }
-      if(!hasSplit&&part.line){
+      if(!entries.length&&part.line){
         // Do not invent line splits when no line association is available.
-        for(const line of part.line.split('+').filter(x=>x&&!nonLines.has(x))){
+        for(const line of part.line.split('+').filter(x=>x&&statisticalLine(x,state.db.indexes.lineByCode.get(x)))){
           dayLines.add(line);
           const l=lineMap.get(line)||{name:line,shifts:new Set(),parts:new Set(),kmItems:[],vehicles:new Set(),depots:new Set(),first:null,last:null};
           l.shifts.add(s.date);l.parts.add(s.date+'|'+part.partNo);
