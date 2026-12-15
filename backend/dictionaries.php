@@ -55,7 +55,7 @@ function dictionary_usage(PDO $db,string $entity,string $key): array {
         'tags'=>['parts'=>'SELECT COUNT(*) FROM shift_part_tags WHERE tag_id=?'],
         default=>throw new InvalidArgumentException('Neznámý číselník.'),
     };
-    $out=[];foreach($sql as $label=>$query)$out[$label]=(int)dictionary_one($db,$query,array_fill(0,substr_count($query,'?'),$key));return $out;
+    $out=[];foreach($sql as $label=>$query){if($label==='legacy_plans'&&!dictionary_one($db,"SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='planned_shifts'",[])){$out[$label]=0;continue;}$out[$label]=(int)dictionary_one($db,$query,array_fill(0,substr_count($query,'?'),$key));}return $out;
 }
 function dictionary_revision(array $row): string {
     ksort($row);return hash('sha256',json_encode($row,JSON_THROW_ON_ERROR));
