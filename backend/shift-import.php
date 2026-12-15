@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/shift-audit.php';
 // Import shares editor validation, transaction, identity and photo reconciliation.
 function import_keys(array $row,array $required,array $optional=[]): void {
     foreach($required as $k)if(!array_key_exists($k,$row))throw new InvalidArgumentException('Chybí pole '.$k);
