@@ -138,6 +138,11 @@
       const frontVehicle=row.front_vehicle?vehicleById.get(String(row.front_vehicle))||null:null;
       const rearVehicle=row.rear_vehicle?vehicleById.get(String(row.rear_vehicle))||null:null;
       const masterType=frontVehicle&&(!rearVehicle||rearVehicle.type===frontVehicle.type)?frontVehicle.type:null;
+      // Only explicitly non-driving parts without recorded vehicles may default unknown mileage to zero.
+      const rawKm=num(row.km);
+      const nonDriving=lineParts.length>0&&lineParts.every(l=>['Z','Š','PLP','So','JP'].includes(l.line))&&!row.front_vehicle&&!row.rear_vehicle;
+      const zeroKm=rawKm===null&&nonDriving&&lineParts.every(l=>l.km===null||l.km===0);
+      if(zeroKm)for(const l of lineParts)if(l.km===null)l.km=0;
       return {
         shiftDate:row.shift_date,
         partNo,
@@ -153,7 +158,7 @@
         end:text(row.end_time),
         startDayOffset:num(row.start_day_offset)??0,
         duration:duration(row.start_time,row.end_time,row.start_day_offset),
-        km:num(row.km),
+        km:zeroKm?0:rawKm,
         note:text(row.note),
         lineParts,
         line:lineParts.map(x=>x.line).filter(Boolean).join('+')||null,
