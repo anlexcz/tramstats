@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__.'/shift-km.php';
 require_once __DIR__.'/photos.php';
+require_once __DIR__.'/dictionaries.php';
 // Whole-shift editor. Existing part numbers are source identities for this save.
 function editor_snapshot(PDO $db,string $date,bool $lock=false): array {
     $spec=['shift'=>['shifts','date','date'],
@@ -52,16 +53,22 @@ function editor_apply(PDO $db,array $user,array $body): array {
         $auto=($body['auto_evidence']??false)===true;
         if($auto){$header['completion_status']=$old['shift']['completion_status']??'unreviewed';$header['closure_reason']=$old['shift']['closure_reason']??null;}
         if(!array_key_exists('planned_shift',$header))$header['planned_shift']=$old['shift']['planned_shift']??($old['shift']?null:$old['roster_code']);
-        $ps=record_value('planned_shift',$header['planned_shift'],false);
-        if($ps!==null){
-            $q=$db->prepare('SELECT 1 FROM shift_types WHERE code=?');$q->execute([$ps]);
-            if(!$q->fetchColumn()){
-                $q=$db->prepare('SELECT 1 FROM roster_days WHERE roster_code=? LIMIT 1');$q->execute([$ps]);
-                if(!$q->fetchColumn()&&$ps!=='MD')throw new InvalidArgumentException('Neznámý kód PS.');
-                $q=$db->prepare('INSERT INTO shift_types(code,name) VALUES (?,?) ON DUPLICATE KEY UPDATE code=VALUES(code)');$q->execute([$ps,$ps==='MD'?'Manipulační den':$ps]);
+        $h=editor_fields($header,['shift_type','planned_shift','depot','split_seq','note','completion_status','closure_reason'],['shift_type','completion_status']);
+        if(dictionary_ready($db)){
+            dictionary_shift_allowed($db,$h['planned_shift'],'ps',$old['shift']['planned_shift']??null);
+            dictionary_shift_allowed($db,$h['shift_type'],'ss',$old['shift']['shift_type']??null);
+        }else{
+            // Preserve compatibility before the F3 migration; 009 removes implicit dictionary creation.
+            $ps=$h['planned_shift'];
+            if($ps!==null){
+                $q=$db->prepare('SELECT 1 FROM shift_types WHERE code=?');$q->execute([$ps]);
+                if(!$q->fetchColumn()){
+                    $q=$db->prepare('SELECT 1 FROM roster_days WHERE roster_code=? LIMIT 1');$q->execute([$ps]);
+                    if(!$q->fetchColumn()&&$ps!=='MD')throw new InvalidArgumentException('Neznámý kód PS.');
+                    $q=$db->prepare('INSERT INTO shift_types(code,name) VALUES (?,?) ON DUPLICATE KEY UPDATE code=VALUES(code)');$q->execute([$ps,$ps==='MD'?'Manipulační den':$ps]);
+                }
             }
         }
-        $h=editor_fields($header,['shift_type','planned_shift','depot','split_seq','note','completion_status','closure_reason'],['shift_type','completion_status']);
         if($h['split_seq']!==null&&((int)$h['split_seq']>=count($parts)||$h['shift_type']!=='Š'))throw new InvalidArgumentException('Invalid split');
         $h['closed_at']=$h['completion_status']==='complete'?($old['shift']['closed_at']??gmdate('Y-m-d H:i:s')):null;
         if($old['shift']){
