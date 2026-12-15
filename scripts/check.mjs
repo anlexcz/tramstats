@@ -78,6 +78,23 @@ assert.equal(vehicleDomain.summary(vehicleRows).count,1);
 assert.equal(vehicleDomain.summary(vehicleRows).km,30);
 assert.equal(vehicleDomain.yearly(vehicleRows)[0].year,'2026');
 
+const statsCtx=vm.createContext({window:{TramStatsShared:shared,TramStatsShiftDomain:domain,TramStatsVehicleDomain:vehicleDomain}});
+vm.runInContext(read('assets/statistics-domain.js'),statsCtx);
+const stats=statsCtx.window.TramStatsStatisticsDomain;
+const ag=stats.aggregate(db.shifts);
+assert.equal(ag.km.value,30);
+assert.equal(ag.familyMap.get('T3').kmItems.join(','),'30');
+assert.equal(ag.vehicles,2);
+assert.equal(ag.lineMap.get('6').kmItems[0],10);
+assert.equal(stats.previousYearDate('2024-02-29'),'2023-02-28');
+const missing=stats.aggregate([...db.shifts,{date:'2026-02-01',actualShift:'R',parts:[]}]);
+assert.equal(missing.shifts,2);
+assert.equal(missing.km.complete,false);
+assert.equal(stats.cumulativeMonths(missing)[1].complete,false);
+const mixed=stats.aggregate([{...db.shifts[0],parts:[{...db.shifts[0].parts[0],rearVehicleMeta:{family:'KT'}}]}]);
+assert.equal(mixed.km.value,30);
+assert.equal(mixed.familyMap.get('T3').kmItems[0],null);
+assert.equal(mixed.familyMap.get('KT').vehicles.size,1);
 let appCode=read('assets/app.js');
 appCode+='\nglobalThis.api={groups,worked,sumKm,state};';
 const appCtx=vm.createContext({Intl,Date,Set,Map,Number,String,Object,Math,JSON,console,sessionStorage:{getItem(){return null}},window:{TramStatsShared:shared,addEventListener(){}},document:{querySelector(){return null},addEventListener(){}},location:{pathname:'/tramstats/'}});
@@ -97,7 +114,7 @@ assert.equal(api.worked({actualShift:'SD',parts:[{}]}),false);
 const runtimeFiles=[
   'assets/data.js','assets/shift-domain.js','assets/vehicle-domain.js','assets/app.js','assets/dashboard-v2.js',
   'assets/shared.js','assets/shifts-page.js','assets/shifts-date-range.js','assets/shift-detail.js',
-  'assets/vehicles-page.js','assets/vehicle-detail.js','assets/vehicle-links.js','assets/photo-gallery.js','assets/statistics.js',
+  'assets/vehicles-page.js','assets/vehicle-detail.js','assets/vehicle-links.js','assets/photo-gallery.js','assets/statistics-domain.js','assets/statistics.js',
   'assets/app.css','assets/components.css','assets/dashboard-v2.css','assets/shifts-page.css','assets/shifts-date-range.css',
   'assets/detail-layout.css','assets/shift-detail.css','assets/vehicles-page.css','assets/vehicle-detail.css','assets/photo-gallery.css','assets/statistics.css',
   'index.html','smeny/index.html','vozy/index.html','statistiky/index.html','smena/20261023/index.html','404.html'
@@ -245,8 +262,8 @@ assert.ok(exists('assets/statistics.js'));
 assert.ok(exists('assets/statistics.css'));
 assert.match(read('statistiky/index.html'), /assets\/statistics\.js/);
 assert.match(read('assets/shared.js'), /\['statistics','Statistiky','statistiky\/'\]/);
-assert.match(read('assets/statistics.js'), /const nonLines=new Set/);
-assert.match(read('assets/statistics.js'), /Shared\.measureMetrics\(w\.map\(timeOf\)\)/);
+assert.match(read('assets/statistics-domain.js'), /const nonLines=new Set/);
+assert.match(read('assets/statistics-domain.js'), /Shared\.measureMetrics\(w\.map\(timeOf\)\)/);
 
 assert.match(read('assets/shared.js'), /\['statistics','Statistiky','statistiky\/'\]/);
 assert.match(read('assets/shift-detail.js'), /tab=lines&period=all/);

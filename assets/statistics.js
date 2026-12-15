@@ -3,8 +3,8 @@
 const root=document.querySelector('#statistics'),status=document.querySelector('#status');
 const Shared=window.TramStatsShared,Domain=window.TramStatsShiftDomain;
 const tabs=[['overview','Přehled'],['shifts','Směny'],['lines','Linky'],['vehicles','Vozy'],['distance','Kilometry'],['time','Čas'],['depots','Vozovny'],['records','Rekordy']];
-const nonLines=new Set(['Z','MJ','JP','73','Š','PLP','So','P13']);
-const statisticalLine=(code,meta)=>meta?.category&&meta.category!=='unclassified'?['day','night','replacement','special_service'].includes(meta.category):!nonLines.has(code);
+const Stats=window.TramStatsStatisticsDomain;
+const {monthly,kmOf,timeOf}=Stats;
 const now=new Date(),today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
 const isoDate=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 const dayAdd=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return isoDate(d)};
@@ -25,12 +25,7 @@ if(/^\d{4}-\d{2}-\d{2}$/.test(params.get('to')||''))state.to=params.get('to');
 if(params.get('line')){state.tab='lines';state.selectedLine=params.get('line')}
 const statHref=(tab,extra={})=>'statistiky/?'+new URLSearchParams({tab,...extra});
 const shiftHref=date=>'smena/'+date.replaceAll('-','')+'/';
-const metric=values=>Shared.measure(values);
-const work=Shared.isWorkingShift;
-const workShifts=rows=>rows.filter(work);
-const parts=rows=>rows.flatMap(s=>(s.parts||[]).map(p=>({...p,shift:s})));
-const kmOf=s=>metric((s.parts||[]).map(p=>p.km));
-const timeOf=s=>Domain.durationMetric(s);
+const metric=Shared.measure;
 const range=(a,b)=>state.db.shifts.filter(s=>s.date>=a&&s.date<=b&&s.date<today);
 function interval(){
   let from,to;
@@ -48,68 +43,11 @@ function previousInterval(from,to){
   const year=Number(from.slice(0,4)),start=from.slice(5),end=to.slice(5);
   // Calendar periods compare to the same calendar days one year earlier.
   if(state.period==='all')return {from:dayAdd(from,-(Math.round((new Date(to+'T12:00:00')-new Date(from+'T12:00:00'))/86400000)+1)),to:dayAdd(from,-1)};
-  if(state.period==='year'||state.period==='month'||state.drill)return {from:(year-1)+'-'+start,to:(Number(to.slice(0,4))-1)+'-'+end};
+  if(state.period==='year'||state.period==='month'||state.drill)return {from:Stats.previousYearDate(from),to:Stats.previousYearDate(to)};
   const days=Math.round((new Date(to+'T12:00:00')-new Date(from+'T12:00:00'))/86400000)+1;
   return {from:dayAdd(from,-days),to:dayAdd(from,-1)};
 }
-function aggregate(rows){
-  const w=workShifts(rows),p=parts(w),lineMap=new Map(),vehicleMap=new Map(),familyMap=new Map(),depotMap=new Map(),typeMap=new Map(),daily=new Map();
-  const kmMetric=metric(w.flatMap(s=>s.parts.length?s.parts.map(x=>x.km):[null]));
-  const timeMetric=Shared.measureMetrics(w.map(timeOf));
-  for(const s of w){
-    const d=daily.get(s.date)||{date:s.date,shifts:0,kmItems:[],timeItems:[]};
-    d.shifts++;d.kmItems.push(...(s.parts.length?s.parts.map(x=>x.km):[null]));d.timeItems.push(timeOf(s));daily.set(s.date,d);
-    const ty=s.actualShift||'—';const t=typeMap.get(ty)||{name:window.TramStatsShared.shiftType(ty,s.shiftType).label,shifts:0,kmItems:[],timeItems:[]};
-    t.shifts++;t.kmItems.push(...(s.parts.length?s.parts.map(x=>x.km):[null]));t.timeItems.push(timeOf(s));typeMap.set(ty,t);
-    if(s.depot){
-      const d=depotMap.get(s.depot)||{name:s.depot,shifts:0,kmItems:[],timeItems:[],lines:new Set()};
-      d.shifts++;d.kmItems.push(...(s.parts.length?s.parts.map(x=>x.km):[null]));d.timeItems.push(timeOf(s));depotMap.set(s.depot,d);
-    }
-    const dayLines=new Set();
-    for(const part of s.parts){
-      const distinct=[...new Set([part.frontVehicle,part.rearVehicle].filter(Boolean))];
-      for(const id of distinct){
-        const v=vehicleMap.get(id)||{name:id,count:0,days:new Set(),kmItems:[],timeItems:[],type:part.frontVehicle===id?part.frontVehicleMeta?.family:part.rearVehicleMeta?.family};
-        v.count++;v.days.add(s.date);v.kmItems.push(part.km);v.timeItems.push(window.TramStatsVehicleDomain.partDuration(part));
-        vehicleMap.set(id,v);
-      }
-      const family=part.frontVehicleMeta?.family||part.rearVehicleMeta?.family||part.vehicleType;
-      if(family&&distinct.length){
-        const t=familyMap.get(family)||{name:family,shifts:new Set(),vehicles:new Set(),kmItems:[],timeItems:[]};
-        t.shifts.add(s.date);distinct.forEach(id=>t.vehicles.add(id));t.kmItems.push(part.km);t.timeItems.push(window.TramStatsVehicleDomain.partDuration(part));familyMap.set(family,t);
-      }
-      const entries=part.lineParts||[];
-      const valid=entries.filter(x=>x.line&&statisticalLine(x.line,x.lineMeta));
-      const hasSplit=valid.length>0;
-      for(const e of valid){
-        dayLines.add(e.line);
-        const l=lineMap.get(e.line)||{name:e.line,shifts:new Set(),parts:new Set(),kmItems:[],vehicles:new Set(),depots:new Set(),first:null,last:null};
-        l.shifts.add(s.date);l.parts.add(s.date+'|'+part.partNo);
-        // Missing line-level km is unknown, even when the part has a known combined total.
-        l.kmItems.push(e.km);
-        distinct.forEach(id=>l.vehicles.add(id));if(s.depot)l.depots.add(s.depot);
-        if(!l.first||s.date<l.first)l.first=s.date;if(!l.last||s.date>l.last)l.last=s.date;
-        lineMap.set(e.line,l);
-      }
-      if(!entries.length&&part.line){
-        // Do not invent line splits when no line association is available.
-        for(const line of part.line.split('+').filter(x=>x&&statisticalLine(x,state.db.indexes.lineByCode.get(x)))){
-          dayLines.add(line);
-          const l=lineMap.get(line)||{name:line,shifts:new Set(),parts:new Set(),kmItems:[],vehicles:new Set(),depots:new Set(),first:null,last:null};
-          l.shifts.add(s.date);l.parts.add(s.date+'|'+part.partNo);
-          l.kmItems.push(part.line.includes('+')?null:part.km);
-          distinct.forEach(id=>l.vehicles.add(id));if(s.depot)l.depots.add(s.depot);
-          if(!l.first||s.date<l.first)l.first=s.date;if(!l.last||s.date>l.last)l.last=s.date;
-          lineMap.set(line,l);
-        }
-      }
-    }
-    if(s.depot&&depotMap.has(s.depot))dayLines.forEach(l=>depotMap.get(s.depot).lines.add(l));
-  }
-  return {rows,w,p,lineMap,vehicleMap,familyMap,depotMap,typeMap,daily,
-    shifts:w.length,km:kmMetric,time:timeMetric,
-    lines:lineMap.size,vehicles:vehicleMap.size};
-}
+const aggregate=rows=>Stats.aggregate(rows,state.db.indexes.lineByCode);
 function kpi(name,value,change=''){
  return '<div class="stats-kpi data-card panel-padded"><span class="kpi-label">'+esc(name)+'</span><strong class="kpi-value">'+value+'</strong>'+(change?'<small>'+change+'</small>':'')+'</div>';
 }
@@ -128,19 +66,11 @@ function delta(current,prior,unit='',prec=1){
 function panel(title,inner,note='',wide=false){
  return '<section class="stats-panel data-panel panel-padded'+(wide?' wide':'')+'"><h2>'+esc(title)+'</h2>'+(note?'<p>'+esc(note)+'</p>':'')+inner+'</section>';
 }
-function bars(map,value,label,limit=12,drill=false){
- const rows=[...map.values()].map(x=>({x,v:value(x)})).filter(({v})=>v!=null&&Number.isFinite(v)).sort((a,b)=>b.v-a.v).slice(0,limit);
+function bars(map,value,label,limit=12,drill=false,chronological=false){
+ const rows=[...map.values()].map(x=>{const m=value(x);return {x,v:typeof m==='object'&&m!==null?m.value:m,complete:typeof m==='object'&&m!==null?m.complete:x.complete};}).filter(({v})=>v!=null&&Number.isFinite(v)).sort((a,b)=>chronological?a.x.name.localeCompare(b.x.name):b.v-a.v).slice(0,limit);
  if(!rows.length)return '<div class="empty empty--inline">Pro zvolené období nejsou dostupné hodnoty.</div>';
  const max=Math.max(1,...rows.map(r=>r.v));
- return '<div class="stats-bars">'+rows.map(({x,v})=>'<div class="stats-bar">'+(drill==='vehicle'?'<a class="stats-bar-label" href="vuz/'+encodeURIComponent(x.name)+'/">'+esc(label(x))+'</a>':drill?'<button class="stats-bar-label" data-line="'+esc(x.name)+'">'+esc(label(x))+'</button>':'<span class="stats-bar-label" title="'+esc(label(x))+'">'+esc(label(x))+'</span>')+'<div class="stats-bar-track bar-track"><div class="bar-fill" style="width:'+Math.max(0,v/max*100)+'%"></div></div><span class="stats-bar-value">'+format(v,1)+'</span></div>').join('')+'</div>';
-}
-function monthly(a,field='km'){
- const out=new Map();
- for(const [date,row] of a.daily){
-   const key=date.slice(0,7),item=out.get(key)||{name:key,shifts:0,kmItems:[],timeItems:[]};
-   item.shifts+=row.shifts;item.kmItems.push(...row.kmItems);item.timeItems.push(...row.timeItems);out.set(key,item);
- }
- return [...out.values()].sort((x,y)=>x.name.localeCompare(y.name));
+ return '<div class="stats-bars">'+rows.map(({x,v,complete})=>'<div class="stats-bar">'+(drill==='vehicle'?'<a class="stats-bar-label" href="vuz/'+encodeURIComponent(x.name)+'/">'+esc(label(x))+'</a>':drill?'<button class="stats-bar-label" data-line="'+esc(x.name)+'">'+esc(label(x))+'</button>':'<span class="stats-bar-label" title="'+esc(label(x))+'">'+esc(label(x))+'</span>')+'<div class="stats-bar-track bar-track"><div class="bar-fill" style="width:'+Math.max(0,v/max*100)+'%"></div></div><span class="stats-bar-value">'+(complete===false?'≥ ':'')+format(v,1)+'</span></div>').join('')+'</div>';
 }
 function timeline(a,field='km'){
  const daily=Boolean(state.drill);
@@ -204,7 +134,7 @@ function lineStats(a){
  const lines=[...a.lineMap.values()].sort((x,y)=>y.shifts.size-x.shifts.size);
  const selection=state.selectedLine&&a.lineMap.get(state.selectedLine);
  const list=panel('Nejčastější linky',bars(a.lineMap,x=>x.shifts.size,x=>x.name,30,true),'Počet směn, ve kterých se linka vyskytuje. Klikni na linku pro detail.')+
- panel('Kilometry podle linek',bars(a.lineMap,x=>metric(x.kmItems).value,x=>x.name,30,true),'Nedoložený rozpad kilometrů není odhadován.');
+ panel('Kilometry podle linek',bars(a.lineMap,x=>metric(x.kmItems),x=>x.name,30,true),'Nedoložený rozpad kilometrů není odhadován.');
  let details='';
  if(selection){
    const m=metric(selection.kmItems);
@@ -234,12 +164,10 @@ function vehicleStats(a){
 function distanceStats(a){
  const complete=a.w.map(s=>({s,m:kmOf(s)})).filter(x=>x.m.complete&&x.m.value!=null);
  const avg=complete.length?complete.reduce((v,x)=>v+x.m.value,0)/complete.length:null;
- let running=0;
- const months=monthly(a);
- const cumulative=months.map(x=>{const m=metric(x.kmItems);if(m.value!=null)running+=m.value;return {name:x.name,value:running,complete:m.complete}});
+ const cumulative=Stats.cumulativeMonths(a);
  return panel('Kilometry po měsících',timeline(a,'km'),'Přiblížení kliknutím na konkrétní měsíc.',true)+
  panel('Průměr a úplnost','<div class="stats-records"><div class="stats-record data-card panel-padded"><span>Průměr na úplnou směnu</span><strong>'+(avg==null?'—':format(avg)+' km')+'</strong></div><div class="stats-record data-card panel-padded"><span>Směny s úplnými km</span><strong>'+complete.length+' / '+a.shifts+'</strong></div></div>')+
- panel('Doložená kumulativní kilometráž',bars(new Map(cumulative.map(x=>[x.name,x])),x=>x.value,x=>x.name,240),'Kumulativní součet zahrnuje jen známé hodnoty, proto může být pouze dolní hranicí.',true);
+ panel('Doložená kumulativní kilometráž',bars(new Map(cumulative.map(x=>[x.name,x])),x=>x.value,x=>x.name,240,false,true),'Kumulativní součet zahrnuje jen známé hodnoty, proto může být pouze dolní hranicí.',true);
 }
 function timeStats(a){
  const starts=new Map(),hours=new Map(),weekday=new Map(['Ne','Po','Út','St','Čt','Pá','So'].map((x,i)=>[i,{name:x,count:0}]));
@@ -254,7 +182,7 @@ function timeStats(a){
 }
 function depotStats(a){
  return panel('Počet směn podle vozoven',bars(a.depotMap,x=>x.shifts,x=>x.name,25))+
- panel('Kilometráž podle vozoven',bars(a.depotMap,x=>metric(x.kmItems).value,x=>x.name,25),'Při neúplných km jde pouze o součet známých hodnot.')+
+ panel('Kilometráž podle vozoven',bars(a.depotMap,x=>metric(x.kmItems),x=>x.name,25),'Při neúplných km jde pouze o součet známých hodnot.')+
  panel('Souhrn vozoven',breakdownTable(a.depotMap),'Vozovna je převzata z doloženého přiřazení směny.',true);
 }
 function recordStats(a){return panel('Rekordní směny',records(a),'Do extrémů vstupují pouze směny s úplnými odpovídajícími hodnotami.',true)}

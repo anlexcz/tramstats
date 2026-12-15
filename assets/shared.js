@@ -2,7 +2,7 @@
 'use strict';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=value=>new Intl.NumberFormat('cs-CZ',{maximumFractionDigits:1}).format(value);
-const hm=value=>`${Math.floor(value/60)}:${String(Math.round(value%60)).padStart(2,'0')}`;
+const hm=value=>`${Math.floor(Math.round(value)/60)}:${String(Math.round(value)%60).padStart(2,'0')}`;
 function measure(values){
   const known=values.filter(value=>typeof value==='number'&&Number.isFinite(value));
   return {value:known.length?known.reduce((a,b)=>a+b,0):null,complete:values.length>0&&known.length===values.length,known:known.length,total:values.length};

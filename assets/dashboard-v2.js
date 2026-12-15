@@ -118,8 +118,7 @@ function dashExtremes(workShifts){
 function summary(shifts){
   const work=shifts.filter(worked),partRows=parts(shifts),grouped=groups(shifts);
   const kmMetric=Shared.measure(partRows.map(p=>p.km));
-  const durationMetric=Shared.measure(work.map(s=>Domain.durationMetric(s).value));
-  durationMetric.complete=durationMetric.complete&&work.every(s=>Domain.durationMetric(s).complete);
+  const durationMetric=Shared.measureMetrics(work.map(s=>Domain.durationMetric(s)));
   return {
     kmMetric,durationMetric,
     shifts,
