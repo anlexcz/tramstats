@@ -83,10 +83,10 @@ if(document.fonts)document.fonts.ready.then(fitPerformances);
 function move(n){closePicker();const [y,m]=month.value.split('-').map(Number);month.value=iso(new Date(y,m-1+n,1)).slice(0,7);render();}
 document.getElementById('prev').onclick=()=>move(-1);document.getElementById('next').onclick=()=>move(1);document.getElementById('today').onclick=()=>{closePicker();month.value=today().slice(0,7);render();};
 async function rows(t){const r=await fetch('api/?table='+t,{cache:'no-store'});if(!r.ok)throw Error(t+': HTTP '+r.status);const data=await r.json();if(!Array.isArray(data.rows))throw Error(t+': neplatná data');return data.rows;}
-Promise.all(['shifts','shift_types','shift_parts','shift_part_lines','rosters','roster_days'].map(rows)).then(([a,t,sp,sl,rs,rd])=>{
- types=new Map(t.map(r=>[r.code,r.name]));actual=new Map(a.map(r=>[r.date,r]));rosters=rs;rosterDays=new Map(rd.map(r=>[String(r.roster_id)+'|'+r.day_no,r.roster_code]));
+Promise.all(['shifts','shift_types','shift_parts','shift_part_lines','rosters','roster_days','lines'].map(rows)).then(([a,t,sp,sl,rs,rd,ld])=>{
+ types=new Map(t.map(r=>[r.code,r]));const lineDict=new Map(ld.map(r=>[r.code,r]));actual=new Map(a.map(r=>[r.date,r]));rosters=rs;rosterDays=new Map(rd.map(r=>[String(r.roster_id)+'|'+r.day_no,r.roster_code]));
  const lines=new Map();for(const l of sl){const k=l.shift_date+'|'+l.part_no;if(!lines.has(k))lines.set(k,[]);lines.get(k).push(l);}
- for(const part of sp){const k=part.shift_date;if(!parts.has(k))parts.set(k,[]);parts.get(k).push({partNo:part.part_no,line:(lines.get(k+'|'+part.part_no)||[]).sort((a,b)=>a.seq-b.seq).map(l=>l.line).join('+'),course:part.course,order:part.order_no,start:part.start_time,end:part.end_time,startDayOffset:part.start_day_offset});}
+ for(const part of sp){const k=part.shift_date;if(!parts.has(k))parts.set(k,[]);parts.get(k).push({partNo:part.part_no,lineParts:(lines.get(k+'|'+part.part_no)||[]).map(l=>({...l,lineMeta:lineDict.get(l.line)})),line:(lines.get(k+'|'+part.part_no)||[]).sort((a,b)=>a.seq-b.seq).map(l=>l.line).join('+'),course:part.course,order:part.order_no,start:part.start_time,end:part.end_time,startDayOffset:part.start_day_offset});}
  for(const list of parts.values())list.sort((a,b)=>a.partNo-b.partNo);
  render();
 }).catch(e=>{status.textContent='Kalendář se nepodařilo načíst: '+e.message;});
