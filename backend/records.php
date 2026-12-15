@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/dictionaries.php';
 // Explicit allowlist; never accept table or column names directly from clients.
 function record_specs(?PDO $db=null): array {
     $specs=[
@@ -19,6 +20,10 @@ function record_specs(?PDO $db=null): array {
         'photos'=>['photos',['id'],['original_file','taken_at','description'],['original_file']],
         'shifts'=>['shifts',['date'],['shift_type','planned_shift','depot','split_seq','note','completion_status','closure_reason'],['shift_type','completion_status']],
     ];
+    if($db!==null&&dictionary_ready($db)){
+        $specs['lines'][2]=['alias','name','category','km_policy','show_overview'];
+        $specs['shift_types'][2]=['name','display_name','category','allow_ps','allow_ss','sort_order','active'];
+    }
     if($db!==null&&photos_v2($db))foreach(['photos','shift_photos','part_photos','vehicle_photos'] as $key)unset($specs[$key]);
     return $specs;
 }
@@ -71,6 +76,11 @@ function record_action(PDO $db,string $action,array $body): void {
         $db->beginTransaction();
         $q=$db->prepare("SELECT * FROM $name WHERE $where FOR UPDATE");$q->execute($keyValues);$old=$q->fetch();
         if(!$old){foreach($required as $f)if(!isset($values[$f]))throw new InvalidArgumentException("Required: $f");}
+        if($entity==='shifts'&&dictionary_ready($db)){
+            $effective=array_replace($old?:[],$values);
+            dictionary_shift_allowed($db,$effective['shift_type']??null,'ss',$old['shift_type']??null);
+            dictionary_shift_allowed($db,$effective['planned_shift']??null,'ps',$old['planned_shift']??null);
+        }
         if($entity==='shifts'&&array_key_exists('completion_status',$values)){
             $values['closed_at']=$values['completion_status']==='complete'?($old['closed_at']??gmdate('Y-m-d H:i:s')):null;
         }
