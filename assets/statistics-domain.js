@@ -85,5 +85,36 @@ function cumulativeMonths(a){
  let running=0,known=false,complete=true;
  return monthly(a).map(x=>{const m=metric(x.kmItems);if(m.value!=null){running+=m.value;known=true;}complete=complete&&m.complete;return {name:x.name,value:known?running:null,complete};});
 }
-window.TramStatsStatisticsDomain={aggregate,monthly,kmOf,timeOf,previousYearDate,cumulativeMonths,statisticalLine};
+function series(a,from,to,grain,field,cumulative=false){
+ const keyOf=date=>date.slice(0,grain==='year'?4:grain==='month'?7:10);
+ const groups=new Map(),observed=new Set(a.rows.filter(s=>s.actualShift).map(s=>s.date));
+ for(const s of a.w){const key=keyOf(s.date);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(s);}
+ const out=[];let running=0,known=false,complete=true;
+ if(!from||!to||from>to)return out;
+ for(let cursor=from;cursor<=to;){
+  const key=keyOf(cursor),start=cursor;
+  let end=grain==='day'?cursor:grain==='year'?key+'-12-31':key+'-'+String(new Date(Number(key.slice(0,4)),Number(key.slice(5,7)),0).getDate()).padStart(2,'0');
+  if(end>to)end=to;
+  const rows=groups.get(key)||[];
+  let missing=0;for(let day=start;day<=end;day=dayAdd(day,1))if(!observed.has(day))missing++;
+  let m=field==='shifts'?{value:rows.length,complete:true}:Shared.measureMetrics(rows.map(field==='time'?timeOf:kmOf));
+  if(!rows.length)m={value:missing?null:0,complete:!missing};
+  if(missing)m={...m,complete:false};
+  if(cumulative){if(m.value!=null){running+=m.value;known=true;}complete=complete&&m.complete;m={value:known?running:null,complete};}
+  out.push({key,from:start,to:end,...m,missing});
+  cursor=dayAdd(end,1);
+ }
+ return out;
+}
+function milestones(rows){
+ const sorted=workShifts(rows).sort((a,b)=>a.date.localeCompare(b.date)),out=[],totals={km:0,time:0,shifts:0,vehicles:0,lines:0},steps={km:10000,time:60000,shifts:100,vehicles:50,lines:10},seenVehicles=new Set(),seenLines=new Set(),seenFamilies=new Set();
+ for(const s of sorted){
+  const old={...totals};totals.km+=kmOf(s).value??0;totals.time+=timeOf(s).value??0;totals.shifts++;
+  for(const p of s.parts||[]){for(const id of [p.frontVehicle,p.rearVehicle])if(id)seenVehicles.add(id);for(const l of p.lineParts||[])if(l.line&&statisticalLine(l.line,l.lineMeta))seenLines.add(l.line);for(const family of [p.frontVehicleMeta?.family,p.rearVehicleMeta?.family])if(family&&!seenFamilies.has(family)){seenFamilies.add(family);out.push({kind:'family',value:family,date:s.date});}}
+  totals.vehicles=seenVehicles.size;totals.lines=seenLines.size;
+  for(const k of Object.keys(steps))for(let v=(Math.floor(old[k]/steps[k])+1)*steps[k];v<=totals[k];v+=steps[k])out.push({kind:k,value:v,date:s.date});
+ }
+ return out;
+}
+window.TramStatsStatisticsDomain={series,milestones,aggregate,monthly,kmOf,timeOf,previousYearDate,cumulativeMonths,statisticalLine};
 })();
