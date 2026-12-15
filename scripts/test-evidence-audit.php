@@ -19,4 +19,21 @@ expect($rules($s,[$p],$l,[$bp])===[],'overnight break');
 $f=evidence_findings($s,[array_replace($p,['km'=>null])],$l,[],[],$v);
 $g=evidence_findings($s,[array_replace($p,['km'=>null,'note'=>'unrelated'])],$l,[],[],$v);
 expect($f===$g,'unrelated note preserves fingerprint');
+
+$school=array_replace($p,['front_vehicle'=>null,'rear_vehicle'=>null,'vehicle_type'=>null,'order_no'=>null,'km'=>null]);
+$noDepot=array_replace($s,['depot'=>null]);
+foreach(['Š','PLP','So','JP'] as $code){
+ expect($rules($noDepot,[$school],[array_replace($l[0],['line'=>$code,'km'=>null])])===[],'non-driving '.$code.' without depot');
+}
+expect(in_array('K04',$rules($noDepot,[$school],[]),true),'unknown activity still requires depot review');
+expect(in_array('K04',$rules($noDepot,[$p],$l),true),'driving requires depot');
+$snack=[['course'=>'S1','is_snack'=>'1']];
+$a=array_replace($p,['id'=>'10','course'=>'S1','start_time'=>'07:00:00','end_time'=>'08:00:00']);
+$b=array_replace($p,['id'=>'11','part_no'=>'2','start_time'=>'13:00:00','end_time'=>'14:00:00']);
+$c=array_replace($p,['id'=>'12','part_no'=>'3','course'=>'S1','start_time'=>'14:00:00','end_time'=>'15:00:00']);
+$ls=[$l[0],array_replace($l[0],['part_no'=>'2']),array_replace($l[0],['part_no'=>'3'])];
+$splitShift=array_replace($s,['shift_type'=>'Š','split_seq'=>'1']);
+expect(!in_array('V04',array_column(evidence_findings($splitShift,[$a,$b],array_slice($ls,0,2),[],$snack,$v),'rule_code'),true),'regular block after snack block');
+expect(!in_array('V04',array_column(evidence_findings($splitShift,[$a,$b,$c],$ls,[],$snack,$v),'rule_code'),true),'no snack inference across split');
+expect(in_array('V04',array_column(evidence_findings($s,[$a,$b,$c],$ls,[],$snack,$v),'rule_code'),true),'bounded snack course gap for review');
 echo "Evidence rule smoke tests complete\n";

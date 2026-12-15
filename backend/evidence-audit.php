@@ -17,7 +17,15 @@ function evidence_findings(?array $s,array $parts,array $lines,array $breaks,arr
  $type=$s['shift_type'];$nonwork=evidence_nonwork($s);$work=!$nonwork;$split=(int)($s['split_seq']??0);
  if($work&&!$parts)$add('K02','shift','missing','Pracovní směna bez částí',[$type]);
  if($nonwork&&($parts||$breaks||$courses))$add('K03','shift','error','Nepracovní směna obsahuje výkon, BP nebo kurz',[$type,count($parts),count($breaks),$courses]);
- if($work&&evidence_blank($s['depot']))$add('K04','shift','missing','Chybí vozovna',[$type]);
+ // Depot is optional only when every recorded part is explicitly a non-driving activity.
+ $nonDepotCodes=['Š','PLP','So','JP'];
+ $partCodes=[];foreach($lines as $l)$partCodes[$l['part_no']][]=$l['line'];
+ $onlyNonDepot=count($parts)>0;
+ foreach($parts as $p){
+  $codes=$partCodes[$p['part_no']]??[];
+  if(!$codes||array_diff($codes,$nonDepotCodes)||!evidence_blank($p['front_vehicle'])||!evidence_blank($p['rear_vehicle'])||($p['km']!==null&&evidence_km($p['km'])>0)){$onlyNonDepot=false;break;}
+ }
+ if($work&&!$onlyNonDepot&&evidence_blank($s['depot']))$add('K04','shift','missing','Chybí vozovna',[$type]);
  if(($type==='Š'&&($split<1||$split>=count($parts)))||($type!=='Š'&&$split!==0))$add('K05','shift','error','Neplatné rozdělení šejdru',[$type,$split,count($parts)]);
  $byPart=[];foreach($lines as $l)$byPart[$l['part_no']][]=$l;
  $snacks=[];foreach($courses as $c)if((int)$c['is_snack']===1)$snacks[(string)$c['course']]=true;
@@ -31,7 +39,16 @@ function evidence_findings(?array $s,array $parts,array $lines,array $breaks,arr
   if($driving&&evidence_blank($front))$add('V01',$target,'missing',"Část $n: chybí přední vůz",$ctx);
   if(!$codes)$add('V02',$target,'missing',"Část $n: chybí linka nebo druh výkonu",$ctx);
   if($regular&&evidence_blank($p['order_no']))$add('V03',$target,'missing',"Část $n: chybí pořadí",[$ctx,$p['course']]);
-  if($regular&&count($snacks)===1&&evidence_blank($p['course']))$add('V04',$target,'missing',"Část $n: chybí kurz svačináře",[$ctx,array_keys($snacks)]);
+  // A shift-level snack course does not establish membership of an individual part.
+  // Flag only a missing course supported by matching adjacent parts in the same block.
+  if($regular&&evidence_blank($p['course'])&&$i>0&&$i+1<count($parts)){
+   $prev=$parts[$i-1];$next=$parts[$i+1];
+   $sameBlock=$type!=='Š'||($split>0&&(((int)$prev['part_no']<=$split&&(int)$next['part_no']<=$split)||((int)$prev['part_no']>$split&&(int)$next['part_no']>$split)));
+   $course=(string)($prev['course']??'');
+   $prevCodes=array_column($byPart[$prev['part_no']]??[],'line');$nextCodes=array_column($byPart[$next['part_no']]??[],'line');
+   if($sameBlock&&isset($snacks[$course])&&$course===(string)($next['course']??'')&&$codes===$prevCodes&&$codes===$nextCodes)
+    $add('V04',$target,'review',"Část $n: prověřte chybějící kurz mezi výkony stejného svačináře",[$ctx,$course,$prevCodes,$nextCodes]);
+  }
   $families=[];$bad=false;
   foreach([$front,$rear] as $v)if(!evidence_blank($v)){
    $ref=$vehicles[$v]??null;
