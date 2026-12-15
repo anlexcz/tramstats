@@ -3,7 +3,7 @@
   const API_URL='https://script.google.com/macros/s/AKfycbwVDu4SCysr91opTkdaluTYvoOXXdvFHz26ZfzlaYwn8VJ1GWZzeCg_-PDtYZi23gBiQw/exec';
   const TABLES=['shifts','shift_parts','shift_part_lines','vehicles','depots','lines','shift_types'];
   const PHOTO_TABLES=['photos','photo_variants','shift_photos','shift_part_photos','vehicle_photos'];
-  const CACHE_KEY='tramstats-db-v8-detail';
+  const CACHE_KEY='tramstats-db-v9-dictionaries';
   const CACHE_TTL=5*60*1000;
   let loadPromise=null;
   const status={mode:'idle',error:null,photoErrors:[],apiUrl:API_URL,loadedAt:null,source:'TramStats – databáze'};
@@ -180,7 +180,7 @@
       depot:text(row.depot),
       depotMeta:row.depot?depotByCode.get(String(row.depot))||null:null,
       splitSeq:num(row.split_seq),
-      plannedShift:text(row.planned_shift),plannedShiftName:shiftTypeByCode.get(String(row.planned_shift))?.name||null,
+      plannedShift:text(row.planned_shift),plannedShiftName:shiftTypeByCode.get(String(row.planned_shift))?.name||null,plannedShiftMeta:shiftTypeByCode.get(String(row.planned_shift))||null,
       breaks:breaksByDate.get(row.date)||[],breaksAvailable:Array.isArray(raw.breaks),
       completionStatus:text(row.completion_status),
       note:text(row.note),
