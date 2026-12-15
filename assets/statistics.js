@@ -71,11 +71,11 @@ function delta(current,prior,unit='',prec=1){
 function panel(title,inner,note='',wide=false){
  return '<section class="stats-panel data-panel panel-padded'+(wide?' wide':'')+'"><h2>'+esc(title)+'</h2>'+(note?'<p>'+esc(note)+'</p>':'')+inner+'</section>';
 }
-function bars(map,value,label,limit=12,drill=false,chronological=false){
+function bars(map,value,label,limit=12,drill=false,chronological=false,compact=false){
  const rows=[...map.values()].map(x=>{const m=value(x);return {x,v:typeof m==='object'&&m!==null?m.value:m,complete:typeof m==='object'&&m!==null?m.complete:x.complete};}).filter(({v})=>v!=null&&Number.isFinite(v)).sort((a,b)=>chronological?a.x.name.localeCompare(b.x.name):b.v-a.v).slice(0,limit);
  if(!rows.length)return '<div class="empty empty--inline">Pro zvolené období nejsou dostupné hodnoty.</div>';
  const max=Math.max(1,...rows.map(r=>r.v));
- return '<div class="stats-bars">'+rows.map(({x,v,complete})=>'<div class="stats-bar">'+(drill==='vehicle'?'<a class="stats-bar-label" href="vuz/'+encodeURIComponent(x.name)+'/">'+esc(label(x))+'</a>':drill?'<button class="stats-bar-label" data-line="'+esc(x.name)+'">'+esc(label(x))+'</button>':'<span class="stats-bar-label" title="'+esc(label(x))+'">'+esc(label(x))+'</span>')+'<div class="stats-bar-track bar-track"><div class="bar-fill" style="width:'+Math.max(0,v/max*100)+'%"></div></div><span class="stats-bar-value">'+(complete===false?'≥ ':'')+format(v,1)+'</span></div>').join('')+'</div>';
+ return '<div class="stats-bars'+(compact?' stats-bars--compact':'')+'">'+rows.map(({x,v,complete})=>'<div class="stats-bar">'+(drill==='vehicle'?'<a class="stats-bar-label" href="vuz/'+encodeURIComponent(x.name)+'/">'+esc(label(x))+'</a>':drill?'<button class="stats-bar-label" data-line="'+esc(x.name)+'">'+esc(label(x))+'</button>':'<span class="stats-bar-label" title="'+esc(label(x))+'">'+esc(label(x))+'</span>')+'<div class="stats-bar-track bar-track"><div class="bar-fill" style="width:'+Math.max(0,v/max*100)+'%"></div></div><span class="stats-bar-value">'+(complete===false?'≥ ':'')+format(v,1)+(compact?' <small>×</small>':'')+'</span></div>').join('')+'</div>';
 }
 function timeline(a,field='km'){
  const daily=Boolean(state.drill);
@@ -201,7 +201,7 @@ function overview(a,b,from,to,prev){
  const familyBar=familyTotal>0?'<div class="stats-family-strip">'+families.map((x,i)=>'<span style="flex:'+x.m.value+';background:'+colors[i%colors.length]+'" title="'+esc(x.name)+'"></span>').join('')+'</div>'+families.map((x,i)=>'<div class="stats-family-row"><i style="background:'+colors[i%colors.length]+'"></i><span>'+esc(x.name)+'</span><strong>'+shown(x.m)+'</strong></div>').join(''):'<p>Žádné doložené kilometry podle rodin.</p>';
  const latest=Stats.milestones(state.db.shifts.filter(s=>s.date<today)).at(-1),labels={km:'osobních km',time:'hodin',shifts:'pracovních směn',vehicles:'různých vozů',lines:'různých linek'};
  const milestone=latest?'<a class="stats-milestone" href="'+shiftHref(latest.date)+'"><strong>'+esc(latest.kind==='family'?'První doložený výskyt '+latest.value:format(latest.kind==='time'?latest.value/60:latest.value,0)+' '+labels[latest.kind])+'</strong><span>'+esc(dateLabel(latest.date))+' →</span></a>':'<p>Zatím žádný doložený milník.</p>';
- return panel('', '<div class="stats-metric-picker">'+buttons+'</div><div class="stats-chart-toolbar"><strong id="overview-chart-label">Vývoj v čase</strong><div class="stats-chart-modes">'+controls+'</div></div><div id="overview-chart" class="stats-chart" role="img" aria-labelledby="overview-chart-label"></div><details class="stats-chart-data"><summary>Datové hodnoty a podrobnosti</summary><div id="overview-chart-table"></div></details><div class="stats-secondary">'+[['Různé linky',a.lines],['Různé vozy',a.vehicles],['km / úplnou směnu',avg==null?'—':format(avg)]].map(([l,v])=>'<div><span>'+l+'</span><strong>'+v+'</strong></div>').join('')+'</div>','',true)+panel('Nejčastější linky',bars(a.lineMap,x=>x.shifts.size,x=>x.name,5,true)) +panel('Skladba vozového parku',familyBar,'Podíl z doložených kilometrů přiřazených rodinám.')+panel('Poslední kariérní milník',milestone,'Doložené dosažení podle celé evidence.',true);
+ return panel('', '<div class="stats-metric-picker">'+buttons+'</div><div class="stats-chart-toolbar"><strong id="overview-chart-label">Vývoj v čase</strong><div class="stats-chart-modes">'+controls+'</div></div><div id="overview-chart" class="stats-chart" role="img" aria-labelledby="overview-chart-label"></div><details class="stats-chart-data"><summary>Datové hodnoty a podrobnosti</summary><div id="overview-chart-table"></div></details><div class="stats-secondary">'+[['Různé linky',a.lines],['Různé vozy',a.vehicles],['km / úplnou směnu',avg==null?'—':format(avg)]].map(([l,v])=>'<div><span>'+l+'</span><strong>'+v+'</strong></div>').join('')+'</div>','',true)+panel('Nejčastější linky',bars(a.lineMap,x=>x.shifts.size,x=>x.name,5,true,false,true)) +panel('Skladba vozového parku',familyBar,'Podíl z doložených kilometrů přiřazených rodinám.')+ (latest?'<div class="stats-milestone-inline"><span>Poslední kariérní milník</span>'+milestone+'<button type="button" class="stats-milestone-more" data-open-records>Zobrazit rekordy →</button></div>':'');
 }
 function mountOverview(a,b,from,to,prev){
  const el=root.querySelector('#overview-chart');if(!el)return;
@@ -216,8 +216,8 @@ function mountOverview(a,b,from,to,prev){
  const type=overviewMode==='bar'?'bar':'line';
  const make=(rows,name,color)=>({name,type,connectNulls:false,showSymbol:rows.length<45,symbolSize:5,itemStyle:{color},lineStyle:{color,width:2},data:current.map((_,i)=>{const x=rows[i];return x?.value==null?null:{value:x.value,itemStyle:!x.complete?{color,opacity:.65,decal:{symbol:'rect',dashArrayX:[1,0],dashArrayY:[2,4],rotation:Math.PI/4}}:{color}};})});
  const series=[make(current,'Vybrané období','#60b9c9')];if(state.compare)series.push(make(prior,'Srovnání','#888'));
- const chart=Charts?.mount(el,{textStyle:{fontFamily:'Barlow, sans-serif',color:'#aaa'},grid:{left:12,right:14,top:25,bottom:36,containLabel:true},tooltip:{trigger:'axis',confine:true,formatter:params=>{const i=params[0]?.dataIndex??0;return esc(label(current[i]))+'<br>'+esc(val(current[i]))+(state.compare?'<br>Srovnání: '+esc(val(prior[i])):'');}},xAxis:{type:'category',data:current.map(label),axisLabel:{color:'#aaa',hideOverlap:true},axisLine:{lineStyle:{color:'#555'}}},yAxis:{type:'value',min:0,axisLabel:{color:'#aaa',formatter:v=>overviewMetric==='time'?duration(v):format(v,0)},splitLine:{lineStyle:{color:'#414348'}}},series},p=>drill(current[p.dataIndex]));
- if(!chart){el.hidden=true;table.parentElement.open=true;}
+ let chart;try{chart=Charts?.mount(el,{textStyle:{fontFamily:'Barlow, sans-serif',color:'#aaa'},grid:{left:12,right:14,top:25,bottom:36,containLabel:true},tooltip:{trigger:'axis',confine:true,formatter:params=>{const i=params[0]?.dataIndex??0;return esc(label(current[i]))+'<br>'+esc(val(current[i]))+(state.compare?'<br>Srovnání: '+esc(val(prior[i])):'');}},xAxis:{type:'category',data:current.map(label),axisLabel:{color:'#aaa',hideOverlap:true},axisLine:{lineStyle:{color:'#555'}}},yAxis:{type:'value',min:0,axisLabel:{color:'#aaa',formatter:v=>overviewMetric==='time'?duration(v):format(v,0)},splitLine:{lineStyle:{color:'#414348'}}},series},p=>drill(current[p.dataIndex]));}catch(error){console.error('Graf statistik se nepodařilo vykreslit.',error);Charts?.dispose();}
+ if(!chart){el.hidden=true;table.parentElement.open=true;table.parentElement.querySelector('summary').textContent='Graf není dostupný – datové hodnoty';}
 }
 function recordStats(a){return panel('Rekordní směny',records(a),'Do extrémů vstupují pouze směny s úplnými odpovídajícími hodnotami.',true)}
 const aggregationCache=new Map();
@@ -260,7 +260,7 @@ function render(){
  :state.tab==='lines'?lineStats(a)
  :state.tab==='vehicles'?vehicleStats(a)
  :recordStats(a)
- )+'</div><nav class="stats-crossnav link-group" aria-label="Související přehledy"><a class="context-link" href="smeny/">Evidence směn</a><a class="context-link" href="vozy/">Katalog vozů</a><a class="context-link" href="'+statHref('lines')+'">Statistiky linek</a><a class="context-link" href="'+statHref('shifts')+'">Statistiky vozoven</a></nav><p class="stats-note">Zdroj: evidence TramStats. „≥“ znamená neúplný součet, „—“ chybějící údaj. Statistiky evidují osobní kilometry; při soupravách nedochází k jejich násobení počtem vozů. Zobrazené období vždy končí nejpozději včerejškem.</p>';
+ )+'</div>';;
  if(state.tab==='overview'&&valid)mountOverview(a,b,from,to,prev);
  root.querySelector('#stats-period').value=state.period;
  if(root.querySelector('#stats-year'))root.querySelector('#stats-year').value=state.year;
@@ -293,6 +293,7 @@ root.addEventListener('change',e=>{
  if(changes[id]){state[changes[id]]=value;state.drill=null;if(state.period==='all'&&!state.manual)state.compare=false;render()}
 });
 root.addEventListener('click',e=>{
+ if(e.target.closest('[data-open-records]')){const tab=root.querySelector('[data-tab="records"]');if(tab)selectTab(tab);return;}
  const m=e.target.closest('[data-metric]'),mode=e.target.closest('[data-chart-mode]');if(m){overviewMetric=m.dataset.metric;render();return;}if(mode){overviewMode=mode.dataset.chartMode;render();return;}
  const tab=e.target.closest('[data-tab]'),month=e.target.closest('[data-month]'),line=e.target.closest('[data-line]');
  if(tab){selectTab(tab);return}
