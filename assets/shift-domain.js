@@ -151,8 +151,15 @@ function compactRows(shift){
 }
 
 function durationMetric(shift){
-  const value=durationMinutes(shift),parts=shift?.parts||[];
-  return {value,complete:parts.length>0&&parts.every(p=>minutes(p.start)!=null&&minutes(p.end)!=null)};
+  const parts=shift?.parts||[];
+  const split=Number(shift?.splitSeq);
+  const validSplit=shift?.actualShift!=='Š'||(Number.isInteger(split)&&split>0&&parts.some(p=>Number(p.partNo)<=split)&&parts.some(p=>Number(p.partNo)>split));
+  // Without a known split boundary, only the union of documented part intervals is safe.
+  const intervals=parts.map(p=>blockRange([p])).filter(Boolean).sort((a,b)=>a.start-b.start);
+  let covered=0,end=-Infinity;
+  for(const r of intervals){covered+=Math.max(0,r.end-Math.max(r.start,end));end=Math.max(end,r.end);}
+  const value=validSplit?durationMinutes(shift):intervals.length?covered:null;
+  return {value,complete:validSplit&&parts.length>0&&parts.every(p=>minutes(p.start)!=null&&minutes(p.end)!=null)};
 }
 window.TramStatsShiftDomain={blocks,blockRange,durationMinutes,durationMetric,performanceRows,compactRows,assignmentGroups};
 })();

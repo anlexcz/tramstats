@@ -24,7 +24,7 @@ const labels={overview:'Přehled',shifts:'Směny',vehicles:'Vozy'};
 
 const parts=shifts=>shifts.flatMap(shift=>(shift.parts||[]).map(part=>({...part,date:shift.date})));
 const sumKm=partRows=>window.TramStatsShared.measure(partRows.map(part=>part.km)).value;
-const worked=shift=>(shift.parts||[]).length>0&&!window.TramStatsShared.isNonworkingShift(shift.actualShift,shift.shiftType?.name)&&shift.actualShift!=='MD';
+const worked=shift=>window.TramStatsShared.isWorkingShift(shift);
 
 function groups(shifts){
   const lines={},types={},vehicles={};

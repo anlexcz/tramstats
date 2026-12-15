@@ -11,7 +11,7 @@ const dayAdd=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);re
 const dateLabel=iso=>new Date(iso+'T12:00:00').toLocaleDateString('cs-CZ');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const format=(n,digits=1)=>new Intl.NumberFormat('cs-CZ',{maximumFractionDigits:digits}).format(n);
-const duration=v=>v==null?'—':Math.floor(v/60)+':'+String(Math.round(v%60)).padStart(2,'0');
+const duration=v=>v==null?'—':Math.floor(Math.round(v)/60)+':'+String(Math.round(v)%60).padStart(2,'0');
 const yearEnd=y=>y+'-12-31';
 const monthEnd=m=>dayAdd(m+'-01',new Date(Number(m.slice(0,4)),Number(m.slice(5,7)),0).getDate()-1);
 const state={db:null,tab:'overview',period:'year',year:String(now.getFullYear()),month:String(now.getMonth()+1).padStart(2,'0'),from:'',to:'',compare:false,manual:false,compareFrom:'',compareTo:'',drill:null,selectedLine:null};
@@ -26,7 +26,7 @@ if(params.get('line')){state.tab='lines';state.selectedLine=params.get('line')}
 const statHref=(tab,extra={})=>'statistiky/?'+new URLSearchParams({tab,...extra});
 const shiftHref=date=>'smena/'+date.replaceAll('-','')+'/';
 const metric=values=>Shared.measure(values);
-const work=s=>(s.parts||[]).length>0&&!window.TramStatsShared.isNonworkingShift(s.actualShift,s.shiftType)&&s.actualShift!=='MD';
+const work=Shared.isWorkingShift;
 const workShifts=rows=>rows.filter(work);
 const parts=rows=>rows.flatMap(s=>(s.parts||[]).map(p=>({...p,shift:s})));
 const kmOf=s=>metric((s.parts||[]).map(p=>p.km));
@@ -54,17 +54,16 @@ function previousInterval(from,to){
 }
 function aggregate(rows){
   const w=workShifts(rows),p=parts(w),lineMap=new Map(),vehicleMap=new Map(),familyMap=new Map(),depotMap=new Map(),typeMap=new Map(),daily=new Map();
-  const kmMetric=metric(p.map(x=>x.km));
-  const timeMetric=metric(w.map(s=>timeOf(s).complete?timeOf(s).value:null));
-  timeMetric.complete=timeMetric.complete&&w.every(s=>timeOf(s).complete);
+  const kmMetric=metric(w.flatMap(s=>s.parts.length?s.parts.map(x=>x.km):[null]));
+  const timeMetric=Shared.measureMetrics(w.map(timeOf));
   for(const s of w){
     const d=daily.get(s.date)||{date:s.date,shifts:0,kmItems:[],timeItems:[]};
-    d.shifts++;d.kmItems.push(...s.parts.map(x=>x.km));d.timeItems.push(timeOf(s).complete?timeOf(s).value:null);daily.set(s.date,d);
+    d.shifts++;d.kmItems.push(...(s.parts.length?s.parts.map(x=>x.km):[null]));d.timeItems.push(timeOf(s));daily.set(s.date,d);
     const ty=s.actualShift||'—';const t=typeMap.get(ty)||{name:window.TramStatsShared.shiftType(ty,s.shiftType).label,shifts:0,kmItems:[],timeItems:[]};
-    t.shifts++;t.kmItems.push(...s.parts.map(x=>x.km));t.timeItems.push(timeOf(s).complete?timeOf(s).value:null);typeMap.set(ty,t);
+    t.shifts++;t.kmItems.push(...(s.parts.length?s.parts.map(x=>x.km):[null]));t.timeItems.push(timeOf(s));typeMap.set(ty,t);
     if(s.depot){
       const d=depotMap.get(s.depot)||{name:s.depot,shifts:0,kmItems:[],timeItems:[],lines:new Set()};
-      d.shifts++;d.kmItems.push(...s.parts.map(x=>x.km));d.timeItems.push(timeOf(s).complete?timeOf(s).value:null);depotMap.set(s.depot,d);
+      d.shifts++;d.kmItems.push(...(s.parts.length?s.parts.map(x=>x.km):[null]));d.timeItems.push(timeOf(s));depotMap.set(s.depot,d);
     }
     const dayLines=new Set();
     for(const part of s.parts){
@@ -155,7 +154,7 @@ function timeline(a,field='km'){
    const key=isoDate(d).slice(0,daily?10:7);months.push(all.get(key)||{name:key,shifts:0,kmItems:[],timeItems:[]});
    if(daily)d.setDate(d.getDate()+1);else d.setMonth(d.getMonth()+1);
  }
- const selected=months.map(x=>({name:x.name,metric:field==='shifts'?{value:x.shifts,complete:true}:metric(field==='time'?x.timeItems:x.kmItems)}));
+ const selected=months.map(x=>({name:x.name,metric:field==='shifts'?{value:x.shifts,complete:true}:(field==='time'?Shared.measureMetrics(x.timeItems):metric(x.kmItems))}));
  const known=selected.filter(x=>x.metric.value!=null),max=Math.max(1,...known.map(x=>x.metric.value));
  return '<div class="stats-bars">'+selected.map(x=>{
    const label=daily?dateLabel(x.name):(x.name.slice(5)+'. '+x.name.slice(0,4));
@@ -297,7 +296,7 @@ function render(){
  :state.tab==='time'?timeStats(a)
  :state.tab==='depots'?depotStats(a)
  :recordStats(a)
- )+'</div><nav class="stats-crossnav link-group" aria-label="Související přehledy"><a class="context-link" href="smeny/">Evidence směn</a><a class="context-link" href="vozy/">Katalog vozů</a><a class="context-link" href="'+statHref('lines')+'">Statistiky linek</a><a class="context-link" href="'+statHref('depots')+'">Statistiky vozoven</a></nav><p class="stats-note">Zdroj: živá databáze TramStats (Google Sheets). „≥“ znamená neúplný součet, „—“ chybějící údaj. Statistiky evidují osobní kilometry; při soupravách nedochází k jejich násobení počtem vozů. Zobrazené období vždy končí nejpozději včerejškem.</p>';
+ )+'</div><nav class="stats-crossnav link-group" aria-label="Související přehledy"><a class="context-link" href="smeny/">Evidence směn</a><a class="context-link" href="vozy/">Katalog vozů</a><a class="context-link" href="'+statHref('lines')+'">Statistiky linek</a><a class="context-link" href="'+statHref('depots')+'">Statistiky vozoven</a></nav><p class="stats-note">Zdroj: evidence TramStats. „≥“ znamená neúplný součet, „—“ chybějící údaj. Statistiky evidují osobní kilometry; při soupravách nedochází k jejich násobení počtem vozů. Zobrazené období vždy končí nejpozději včerejškem.</p>';
  root.querySelector('#stats-period').value=state.period;
  if(root.querySelector('#stats-year'))root.querySelector('#stats-year').value=state.year;
  if(root.querySelector('#stats-month'))root.querySelector('#stats-month').value=state.month;
@@ -330,7 +329,7 @@ root.addEventListener('change',e=>{
 root.addEventListener('click',e=>{
  const tab=e.target.closest('[data-tab]'),month=e.target.closest('[data-month]'),line=e.target.closest('[data-line]');
  if(tab){selectTab(tab);return}
- if(month){const m=month.dataset.month;state.drill={from:m+'-01',to:monthEnd(m)};render();root.querySelector('#stats-back')?.focus();return}
+ if(month){const m=month.dataset.month;const bounds=interval();state.drill={from:m+'-01'>bounds.from?m+'-01':bounds.from,to:monthEnd(m)<bounds.to?monthEnd(m):bounds.to};render();root.querySelector('#stats-back')?.focus();return}
  if(line){state.tab='lines';state.selectedLine=line.dataset.line;render();root.querySelector('#stats-panel')?.focus();return}
  if(e.target.closest('#stats-back')){const month=state.drill?.from.slice(0,7);state.drill=null;render();const dateButton=[...root.querySelectorAll('[data-month]')].find(button=>button.dataset.month===month);if(dateButton)dateButton.focus();else root.querySelector('#stats-panel')?.focus();return}
  if(e.target.closest('#stats-compare')){state.compare=!state.compare;render();return}

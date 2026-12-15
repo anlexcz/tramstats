@@ -66,7 +66,18 @@ function shiftTypeGroups(choices,planned=false){
  return [['Pracovní','work'],['Volno','free'],['Nemoc','sick'],['Ostatní','other']].map(([label,category])=>({label,rows:rows.filter(t=>t.category===category)})).filter(g=>g.rows.length);
 }
 function isNonworkingShift(code,name){return ['free','sick'].includes(shiftType(code,name).category);}
-window.TramStatsShared={shiftType,shiftTypeGroups,isNonworkingShift,reportError,measure,metricText,metricHTML,mount,footer};
+// Actual work, never a planned-only code. Legacy data without dictionary metadata retains its documented codes.
+function isWorkingShift(s){
+  if(!s?.actualShift)return false;
+  const meta=s.shiftType;
+  if(meta?.category)return meta.category==='work'&&!([false,0,'0','false'].includes(meta.allow_ss));
+  return shiftType(s.actualShift,meta).category==='work'&&!['MD','ON','RŠ','OŠ'].includes(s.actualShift);
+}
+function measureMetrics(items){
+  const m=measure(items.map(x=>x.value));
+  return {...m,complete:m.complete&&items.every(x=>x.complete)};
+}
+window.TramStatsShared={shiftType,shiftTypeGroups,isNonworkingShift,isWorkingShift,measureMetrics,reportError,measure,metricText,metricHTML,mount,footer};
 window.addEventListener('tramstats:data',event=>footer(event.detail));
 mount();
 })();
