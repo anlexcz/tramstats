@@ -48,6 +48,8 @@ function lineTokens(line){
   return String(line||'').split('+').map(x=>x.trim()).filter(Boolean);
 }
 
+function lineMeta(part,code){return (part.lineParts||[]).find(l=>l.line===code)?.lineMeta;}
+function visibility(part,code){return lineMeta(part,code)?.show_overview|| (HIDDEN_OVERVIEW_LINES.has(code)?'never':'always');}
 function performanceRows(shift){
   const hasValue=value=>value!=null&&value!=='';
   return blocks(shift).map((block,index)=>{
@@ -59,8 +61,8 @@ function performanceRows(shift){
     for(const part of block.parts){
       if(!start&&part.start)start=part.start;
       if(part.end)end=part.end;
-      const line=String(part.line||'').trim();
-      if(!line||HIDDEN_OVERVIEW_LINES.has(line))continue;
+      const line=lineTokens(part.line).filter(code=>visibility(part,code)==='always').join('+');
+      if(!line)continue;
 
       if(line==='Z'){
         if(!seen.has('Z')){
@@ -119,14 +121,14 @@ function performanceRows(shift){
 
 const assignmentSpecial={Z:'Záloha',MJ:'MJ',JP:'Jiné práce','73':'Cvičná jízda','Š':'Školení',PLP:'Lékařská prohlídka',So:'Výstrojní sklad'};
 function assignmentGroups(parts){
- const records=(parts||[]).map(p=>({p,line:String(p.line??'').trim(),course:String(p.course??'').trim(),order:String(p.order??'').trim()}));
- const normal=r=>r.line!==''&&lineTokens(r.line).every(l=>/^\d+$/.test(l)&&!assignmentSpecial[l]);
+ const records=(parts||[]).map(p=>({p,line:lineTokens(p.line).filter(code=>{const meta=lineMeta(p,code);return !meta||meta.show_overview!=='never';}).join('+'),course:String(p.course??'').trim(),order:String(p.order??'').trim()}));
+ const normal=r=>r.line!==''&&lineTokens(r.line).every(l=>{const m=lineMeta(r.p,l);return m?.category?['day','night','replacement','special_service'].includes(m.category)||(m.category==='manipulation'&&/^\d+$/.test(l)):/^\d+$/.test(l)&&!assignmentSpecial[l];});
  const courses=new Map(),groups=new Map();
  for(const r of records){if(!normal(r)||!r.course||!r.order)continue;if(!courses.has(r.course))courses.set(r.course,new Set());courses.get(r.course).add(r.order);}
  const night=l=>/^9[1-9]$/.test(l);
  for(const r of records){
   if(!r.line)continue;
-  if(r.line==='MJ'&&r.order&&records.some(q=>normal(q)&&q.order===r.order&&q.course===r.course))continue;
+  if(r.order&&lineTokens(r.line).every(l=>lineMeta(r.p,l)?.show_overview==='conditional'||(!lineMeta(r.p,l)&&l==='MJ'))&&records.some(q=>q!==r&&normal(q)&&q.order===r.order&&q.course===r.course))continue;
   const regular=normal(r),byCourse=regular&&r.course&&courses.get(r.course)?.size>1;
   const suffix=regular?(byCourse?r.course:r.order):'';
   const key=regular?(byCourse?'course|'+r.course:r.order?'order|'+r.order+'|'+r.course:'line|'+r.line+'|'+r.course):'special|'+r.line;
@@ -134,7 +136,7 @@ function assignmentGroups(parts){
   if(!g){g={key,lines:[],vehicles:[],snack:!!byCourse,special:!regular,label:'',suffix};groups.set(key,g);}
   for(const l of lineTokens(r.line))if(!g.lines.includes(l))g.lines.push(l);
   if(regular)g.lines.sort((a,b)=>Number(night(b))-Number(night(a)));
-  g.label=regular?g.lines.join('+')+(suffix?'/'+suffix:''):(assignmentSpecial[r.line]||r.line);
+  g.label=regular?g.lines.join('+')+(suffix?'/'+suffix:''):(lineMeta(r.p,r.line)?.name||assignmentSpecial[r.line]||r.line);
   const v=[r.p.frontVehicle,r.p.rearVehicle].filter(Boolean).join('+');
   if(v&&(g.snack||g.special?!g.vehicles.includes(v):g.vehicles.at(-1)!==v))g.vehicles.push(v);
  }
