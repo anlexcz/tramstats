@@ -291,7 +291,29 @@ function mountOverview(a,b,from,to,prev){
  let chart;try{chart=Charts?.mount(el,{textStyle:{fontFamily:'Barlow, sans-serif',color:'#aaa'},grid:{left:12,right:14,top:25,bottom:36,containLabel:true},tooltip:{trigger:'axis',confine:true,formatter:params=>{const i=params[0]?.dataIndex??0;return esc(label(current[i]))+'<br>'+esc(val(current[i]))+(state.compare?'<br>Srovnání: '+esc(val(prior[i])):'');}},xAxis:{type:'category',data:current.map(label),axisLabel:{color:'#aaa',hideOverlap:true},axisLine:{lineStyle:{color:'#555'}}},yAxis:{type:'value',min:0,axisLabel:{color:'#aaa',formatter:v=>overviewMetric==='time'?duration(v):format(v,0)},splitLine:{lineStyle:{color:'#414348'}}},series},p=>drill(current[p.dataIndex]));}catch(error){console.error('Graf statistik se nepodařilo vykreslit.',error);Charts?.dispose();}
  if(!chart){el.hidden=true;table.parentElement.open=true;table.parentElement.querySelector('summary').textContent='Graf není dostupný – datové hodnoty';}
 }
-function recordStats(a){return panel('Rekordní směny',records(a),'Do extrémů vstupují pouze směny s úplnými odpovídajícími hodnotami.',true)}
+let milestoneFilter='all',milestoneExpanded=false;
+const milestoneLabels={km:'osobních km',time:'hodin',shifts:'pracovních směn',vehicles:'různých vozů',lines:'různých linek'};
+const milestoneNames={km:'Kilometry',time:'Pracovní čas',shifts:'Směny',vehicles:'Vozy',lines:'Linky',family:'Nové rodiny'};
+function milestoneValue(kind,value){return kind==='family'?'První doložený výskyt '+value:format(kind==='time'?value/60:value,kind==='km'?1:0)+' '+milestoneLabels[kind];}
+function recordStats(a,from,to){
+ const all=cachedAggregate(state.db.minDate||today,dayAdd(today,-1));
+ const scoped=Stats.recordAnalysis(a,from,to,state.db.indexes.lineByCode),career=Stats.recordAnalysis(all,state.db.minDate||today,dayAdd(today,-1),state.db.indexes.lineByCode).career;
+ const milestones=Stats.milestones(all.rows).reverse(),progress=Stats.careerProgress(all);
+ const km=progress[0],fmtRecord=(value,unit)=>unit==='km'?format(value,1)+' km':unit==='time'?duration(value)+' h':unit==='days'?format(value,0)+' dní':format(value,0)+' ×';
+ const link=(x,scope,key)=>{
+  if(x.code)return key==='line'?'<a href="'+statHref('lines',{line:x.code,period:'all'})+'">'+esc(x.code)+'</a>':'<a href="vuz/'+encodeURIComponent(x.code)+'/">'+esc(x.code)+'</a>';
+  if(scope==='day')return '<a href="'+shiftHref(x.date)+'">'+esc(dateLabel(x.date))+'</a>';
+  const label=scope==='month'?new Date(x.from+'T12:00:00').toLocaleDateString('cs-CZ',{month:'long',year:'numeric'}):scope==='year'?x.from.slice(0,4):dateLabel(x.from)+' – '+dateLabel(x.to);
+  return '<a href="'+statHref('overview',{period:'custom',from:x.from,to:x.to})+'">'+esc(label)+'</a>';
+ };
+ const recordsList=(items,scope)=>items.length?'<div class="stats-record-list">'+items.map(x=>'<div class="stats-record-row"><div><span>'+esc(x.label)+'</span><div class="stats-record-links">'+x.entries.map(e=>link(e,scope,x.key)).join(' · ')+'</div></div><strong>'+ (x.entries.some(e=>e.complete===false)?'≥ ':'')+esc(fmtRecord(x.value,x.unit))+'</strong></div>').join('')+'</div>':'<div class="empty empty--inline">Žádné doložené rekordy.</div>';
+ const progressHtml=p=>p.value==null?'<div class="stats-progress-row"><span>'+milestoneNames[p.kind]+'</span><strong>—</strong></div>':'<div class="stats-progress-row"><div><span>'+milestoneNames[p.kind]+'</span><strong>'+esc(milestoneValue(p.kind,p.value))+'</strong></div><span class="stats-progress-target">'+esc(milestoneValue(p.kind,p.next))+'</span><div class="stats-line-track"><i style="width:'+Math.min(100,p.progress*100)+'%"></i></div><small>'+esc(milestoneValue(p.kind,p.remaining))+' do dalšího doloženého milníku</small></div>';
+ const hero='<div class="stats-career-hero"><div><span>Celková doložená kilometráž</span><strong>'+ (km.value==null?'—':format(km.value,1)+' <small>km</small>')+'</strong></div>'+ (km.value==null?'':progressHtml(km))+'</div>';
+ const filtered=milestones.filter(x=>milestoneFilter==='all'||x.kind===milestoneFilter),visible=filtered.slice(0,milestoneExpanded?filtered.length:8);
+ const filters='<div class="stats-mini-switch">'+[['all','Vše'],...Object.entries(milestoneNames)].map(([key,label])=>'<button type="button" data-milestone-filter="'+key+'" aria-pressed="'+(milestoneFilter===key)+'">'+label+'</button>').join('')+'</div>';
+ const history=filters+'<div class="stats-milestone-history">'+visible.map(x=>'<div class="stats-milestone-event"><i aria-hidden="true"></i><div><strong>'+esc(milestoneValue(x.kind,x.value))+'</strong><span>'+esc(milestoneNames[x.kind])+'</span></div><a href="'+shiftHref(x.date)+'">'+esc(dateLabel(x.date))+' →</a></div>').join('')+'</div>'+(!visible.length?'<p>Žádné doložené milníky.</p>':'')+(filtered.length>8?'<button type="button" class="stats-line-more" data-milestone-expand>'+(milestoneExpanded?'Zobrazit méně':'Celá historie ('+filtered.length+')')+'</button>':'');
+ return panel('',hero,'Kariérní součet nezávisí na zvoleném období.',true)+panel('Rekordy za směnu',recordsList(scoped.day,'day'))+panel('Rekordy za měsíc',recordsList(scoped.month,'month'))+panel('Rekordy za rok',recordsList(scoped.year,'year'))+panel('Za celou kariéru',recordsList(career,'career'))+panel('Další kariérní milníky',progress.slice(1).map(progressHtml).join(''),'Dosažení podle doložené evidence.',true)+panel('Historie milníků',history,'Datum znamená první doložené dosažení v evidenci, nikoliv nutně skutečné historické prvenství.',true);
+}
 const aggregationCache=new Map();
 function cachedAggregate(from,to){const key=from+'|'+to;if(!aggregationCache.has(key)){if(aggregationCache.size>=12)aggregationCache.delete(aggregationCache.keys().next().value);aggregationCache.set(key,aggregate(from&&to?range(from,to):[]));}return aggregationCache.get(key);}
 function render(){
@@ -324,14 +346,14 @@ function render(){
  (state.compare&&state.manual?'<label class="stats-field">Srovnat od<input class="ui-control" type="date" id="stats-compare-from" value="'+esc(state.compareFrom)+'"></label><label class="stats-field">Srovnat do<input class="ui-control" type="date" id="stats-compare-to" value="'+esc(state.compareTo)+'"></label>':'')+'</div>'+
  (state.drill?'<div class="stats-selected"><span>Detail: '+esc(dateLabel(state.drill.from))+' – '+esc(dateLabel(state.drill.to))+'</span><button class="ui-control" id="stats-back">Zpět na období</button></div>':'')+
  '<p class="stats-caption">Období: '+esc(valid?dateLabel(from)+' – '+dateLabel(to):'Neplatný rozsah')+(state.compare?' · Srovnání: '+esc(dateLabel(prev.from)+' – '+dateLabel(prev.to)):'')+' · Dnešní neuzavřený den a budoucí směny nejsou započteny.</p>'+
- (['overview','shifts','lines','vehicles'].includes(state.tab)?'':summary(a,b))+
+ 
  '<div class="stats-grid" role="tabpanel" tabindex="0" id="stats-panel" aria-labelledby="stats-tab-'+state.tab+'">'+(
  state.tab==='overview'
  ? overview(a,b,from,to,prev)
  :state.tab==='shifts'?shiftStats(a,from,to)
  :state.tab==='lines'?lineStats(a,b,from,to)
  :state.tab==='vehicles'?vehicleStats(a,from,to)
- :recordStats(a)
+ :recordStats(a,from,to)
  )+'</div>';;
  if(state.tab==='overview'&&valid)mountOverview(a,b,from,to,prev);
  if(state.tab==='shifts'&&valid)mountShifts(a,from,to);
@@ -369,6 +391,7 @@ root.addEventListener('change',e=>{
  if(changes[id]){state[changes[id]]=value;state.drill=null;if(state.period==='all'&&!state.manual)state.compare=false;render()}
 });
 root.addEventListener('click',e=>{
+ const mf=e.target.closest('[data-milestone-filter]');if(mf){milestoneFilter=mf.dataset.milestoneFilter;milestoneExpanded=false;render();return;}if(e.target.closest('[data-milestone-expand]')){milestoneExpanded=!milestoneExpanded;render();return;}
  const fm=e.target.closest('[data-family-metric]'),sf=e.target.closest('[data-select-family]'),vm=e.target.closest('[data-vehicle-metric]');if(fm){familyMetric=fm.dataset.familyMetric;render();return;}if(sf){selectedFamily=sf.dataset.selectFamily;render();root.querySelector('[data-select-family][aria-pressed=true]')?.focus({preventScroll:true});return;}if(vm){vehicleMetric=vm.dataset.vehicleMetric;render();return;}if(e.target.closest('[data-vehicle-expand]')){vehicleExpanded=!vehicleExpanded;render();return;}if(e.target.closest('[data-family-vehicles]')){vehicleFamilyOnly=!vehicleFamilyOnly;vehicleExpanded=false;render();root.querySelector('#stats-vehicle-ranking')?.scrollIntoView({block:'nearest'});return;}
  const lm=e.target.closest('[data-line-metric]'),ls=e.target.closest('[data-select-line]');if(lm){lineMetric=lm.dataset.lineMetric;render();return;}if(ls){state.selectedLine=ls.dataset.selectLine;render();root.querySelector('[data-select-line][aria-pressed=true]')?.focus({preventScroll:true});return;}if(e.target.closest('[data-line-expand]')){lineExpanded=!lineExpanded;render();return;}
  const calendar=e.target.closest('[data-calendar-mode]'),typ=e.target.closest('[data-shift-type-mode]'),depot=e.target.closest('[data-depot-mode]');if(calendar){calendarMode=calendar.dataset.calendarMode;render();return;}if(typ){typeMode=typ.dataset.shiftTypeMode;render();return;}if(depot){depotMode=depot.dataset.depotMode;render();return;}
