@@ -123,17 +123,37 @@ function summary(a,b){
  ];
  return '<div class="stats-kpis">'+kpis.map(x=>kpi(...x)).join('')+'</div>';
 }
-function shiftStats(a){
- const lengths=a.w.map(s=>timeOf(s)).filter(x=>x.complete).map(x=>x.value);
- const avg=lengths.length?lengths.reduce((x,y)=>x+y,0)/lengths.length:null;
- const weekday=new Map(['Ne','Po','Út','St','Čt','Pá','So'].map((name,i)=>[i,{name,count:0}]));
- a.w.forEach(s=>{const i=new Date(s.date+'T12:00:00').getDay();weekday.get(i).count++});
- const sorted=a.w.map(x=>x.date).sort(),set=new Set(sorted);let best=0;
- for(const day of set){if(set.has(dayAdd(day,-1)))continue;let n=0,c=day;while(set.has(c)){n++;c=dayAdd(c,1)}best=Math.max(best,n)}
- return panel('Typy směn',breakdownTable(a.typeMap))+
- panel('Počet směn podle dnů v týdnu',bars(weekday,x=>x.count,x=>x.name,7))+
- panel('Délky a série','<div class="stats-records"><div class="stats-record data-card panel-padded"><span>Průměrná délka úplných směn</span><strong>'+duration(avg)+'</strong></div><div class="stats-record data-card panel-padded"><span>Nejdelší doložená série pracovních dnů</span><strong>'+best+' dnů</strong></div></div>','Série se počítají pouze z evidovaných pracovních dat; neúplná evidence nemusí dokládat nepřerušenou řadu.',true)+
- panel('Vývoj počtu směn',timeline(a,'shifts'),'Kliknutím na měsíc zobrazíš podrobnější období.',true);
+let calendarMode='km',calendarYear=null,typeMode='count',depotMode='count';
+function shiftStats(a,from,to){
+ const q=Stats.shiftAnalysis(a),years=[];for(let y=Number(from.slice(0,4));y<=Number(to.slice(0,4));y++)years.push(String(y));
+ if(!years.includes(calendarYear))calendarYear=years.at(-1)||state.year;
+ const switches=(items,attr,selected)=>'<div class="stats-mini-switch">'+items.map(([key,label])=>'<button type="button" '+attr+'="'+key+'" aria-pressed="'+(selected===key)+'">'+label+'</button>').join('')+'</div>';
+ const cal='<div class="stats-chart-toolbar"><strong>'+calendarYear+'</strong>'+switches([['km','km'],['time','Čas'],['type','Typ']],'data-calendar-mode',calendarMode)+'</div>'+(years.length>1?'<label class="stats-field">Rok mapy<select id="stats-calendar-year">'+years.map(y=>'<option '+(y===calendarYear?'selected':'')+'>'+y+'</option>').join('')+'</select></label>':'')+'<div class="stats-calendar-scroll"><div id="shift-calendar" class="stats-calendar-chart" role="img" aria-label="Kalendář směn"></div></div><div class="stats-calendar-legend" id="shift-calendar-legend"></div><div id="shift-calendar-detail" class="stats-calendar-detail" aria-live="polite">Vyber den v kalendáři.</div>';
+ const types=[...q.types.values()].filter(x=>typeMode==='count'||x.category==='work').map(x=>({...x,m:typeMode==='count'?{value:x.count,complete:true}:Shared.measureMetrics(x.time)})).sort((x,y)=>(y.m.value??-1)-(x.m.value??-1));
+ const typeRows=new Map(types.map(x=>[x.name,x]));
+ const depotRows=new Map([...a.depotMap].map(([key,x])=>[key,{...x,m:depotMode==='count'?{value:x.shifts,complete:true}:depotMode==='km'?metric(x.kmItems):Shared.measureMetrics(x.timeItems)}]));
+ const info=(label,value)=>'<div><span>'+label+'</span><strong>'+value+'</strong></div>';
+ const reserve=metric(q.reserve.minutes),bp=metric(q.bp.minutes);
+ const summary='<div class="stats-shift-metrics">'+info('Pracovní směny',a.shifts)+info('Pracovní čas',shown(a.time,'time'))+info('Průměrná délka',duration(q.avg))+info('Nejdelší pracovní série',q.streak+' dní')+'</div>';
+ const special='<div class="stats-shift-metrics">'+info('Pouze záloha',q.reserve.only)+info('Záloha a doložená jízda',q.reserve.withDrive)+info('Záloha a jiná část',q.reserve.other)+info('Doložený čas záloh',q.reserve.minutes.length?shown(reserve,'time'):'—')+'</div>';
+ const breaks='<div class="stats-shift-metrics">'+info('Evidované BP',q.bp.count)+info('Směny s BP',q.bp.days)+info('Doložený čas BP',q.bp.minutes.length?shown(bp,'time'):'—')+'</div><p>'+(q.bp.available?'Počítají se pouze zaznamenané BP. Prázdný záznam nedokládá, že přestávka neproběhla.':'Část dat BP není dostupná; zobrazeny jsou pouze načtené záznamy.')+'</p>';
+ return panel('',summary,'',true)+panel('Kalendář směn',cal,'',true)+panel('Typy směn',switches([['count','Směny'],['time','Čas']],'data-shift-type-mode',typeMode)+bars(typeRows,x=>x.m,x=>x.name,30,false,false,false)+(typeMode==='time'?'<p>Čas je uveden v minutách.</p>':''))+panel('Dny v týdnu','<div id="shift-weekdays" class="stats-small-chart" role="img" aria-label="Počet směn podle dnů týdne"></div>')+panel('Začátky směn','<div id="shift-starts" class="stats-small-chart" role="img" aria-label="Histogram nástupů"></div>',q.missingStarts?'Neznámý nástup: '+q.missingStarts+' směn.':'')+panel('Délky směn','<div id="shift-lengths" class="stats-small-chart" role="img" aria-label="Histogram délek směn"></div>',q.missingLengths?'Neúplná délka: '+q.missingLengths+' směn, mimo histogram.':'')+panel('Zálohy',special)+panel('Bezpečnostní přestávky',breaks)+panel('Vozovny',switches([['count','Směny'],['km','km'],['time','Čas']],'data-depot-mode',depotMode)+bars(depotRows,x=>x.m,x=>x.name,25)+(depotMode==='time'?'<p>Čas je uveden v minutách.</p>':''),'Podle doloženého přiřazení směny.',true);
+}
+function mountShifts(a,from,to){
+ const q=Stats.shiftAnalysis(a),days=Stats.calendarDays(a,from,to,calendarYear,today);
+ const palette=['#39444b','#426b75','#4b8c99','#60b9c9'],typeColors={R:'#60b9c9',O:'#d5b16a',CD:'#8f91b9','Š':'#b97b60',N:'#72928b'};
+ const color=x=>{if(x.status==='future'||x.status==='outside')return '#25272a';if(x.status==='unknown')return '#56585d';if(x.status==='free')return '#345344';if(calendarMode==='type')return typeColors[x.code]||'#777b83';const m=x[calendarMode];if(m?.value==null)return '#56585d';if(m.value===0)return '#39444b';const n=calendarMode==='time'?m.value/60:m.value;const limits=calendarMode==='time'?[4,8,11]:[50,100,150];return palette[limits.filter(v=>n>=v).length];};
+ const description=x=>{const m=x[calendarMode];return dateLabel(x.date)+' · '+(x.status==='work'?(x.type||'Pracovní směna')+(calendarMode==='type'?'':' · '+shown(m,calendarMode)) :x.status==='free'?(x.type||'Volno'):x.status==='future'?'Budoucí / neuzavřený den':x.status==='outside'?'Mimo období':'Chybějící evidence');};
+ const select=x=>{const detail=root.querySelector('#shift-calendar-detail');detail.innerHTML=esc(description(x))+(x.actual?' · <a href="'+shiftHref(x.date)+'">Otevřít směnu →</a>':'');};
+ const el=root.querySelector('#shift-calendar'),legend=root.querySelector('#shift-calendar-legend');
+ const entries=calendarMode==='type'?Object.entries(typeColors):calendarMode==='time'?[['0–4 h',palette[0]],['4–8 h',palette[1]],['8–11 h',palette[2]],['11+ h',palette[3]]]:[['0–50 km',palette[0]],['50–100 km',palette[1]],['100–150 km',palette[2]],['150+ km',palette[3]]];
+ legend.innerHTML=[...entries,['Volno / nemoc','#345344'],['Neznámé','#56585d'],['Mimo období / budoucí','#25272a']].map(([l,c])=>'<span><i style="background:'+c+'"></i>'+esc(l)+'</span>').join('');
+ const fallback=()=>{el.classList.add('stats-calendar-fallback');el.innerHTML=days.map(x=>'<button type="button" data-cal-date="'+x.date+'" style="background:'+color(x)+'" title="'+esc(description(x))+'" aria-label="'+esc(description(x))+'"></button>').join('');el.addEventListener('click',e=>{const btn=e.target.closest('[data-cal-date]');if(btn)select(days.find(x=>x.date===btn.dataset.calDate));});};
+ try{const chart=Charts?.mount(el,{calendar:{range:calendarYear,left:35,right:15,top:25,bottom:15,cellSize:['auto',15],orient:'horizontal',dayLabel:{firstDay:1,nameMap:['Ne','Po','Út','St','Čt','Pá','So'],color:'#aaa'},monthLabel:{nameMap:['Led','Úno','Bře','Dub','Kvě','Čvn','Čvc','Srp','Zář','Říj','Lis','Pro'],color:'#aaa'},yearLabel:{show:false},splitLine:{show:false},itemStyle:{color:'#25272a',borderColor:'#1c1e20',borderWidth:2}},tooltip:{formatter:p=>esc(description(days[p.dataIndex]))},series:[{type:'heatmap',coordinateSystem:'calendar',data:days.map(x=>({value:[x.date,1],itemStyle:{color:color(x),borderColor:x.status==='work'&&calendarMode!=='type'&&x[calendarMode]?.complete===false?'#d5b16a':'#1c1e20',borderWidth:2}}))}]},p=>select(days[p.dataIndex]));if(!chart)fallback();}catch(e){console.error(e);fallback();}
+ const histogram=(id,labels,values)=>{const node=root.querySelector('#'+id);try{const chart=Charts?.mount(node,{grid:{left:8,right:10,top:12,bottom:20,containLabel:true},tooltip:{trigger:'axis'},xAxis:{type:'category',data:labels,axisLabel:{color:'#aaa',hideOverlap:true}},yAxis:{type:'value',minInterval:1,axisLabel:{color:'#aaa'},splitLine:{lineStyle:{color:'#414348'}}},series:[{type:'bar',data:values,itemStyle:{color:'#92969c'},barMaxWidth:28}]});if(chart)return;}catch(e){console.error(e);}node.innerHTML='<div class="stats-hist-fallback">'+labels.map((l,i)=>'<span>'+esc(l)+': '+values[i]+'</span>').join('')+'</div>';};
+ histogram('shift-weekdays',['Po','Út','St','Čt','Pá','So','Ne'],q.weekdays);
+ histogram('shift-starts',Array.from({length:24},(_,i)=>String(i).padStart(2,'0')),q.starts);
+ histogram('shift-lengths',['0–2 h','2–4 h','4–6 h','6–8 h','8–10 h','10–12 h','12+ h'],q.lengths);
 }
 function lineStats(a){
  const lines=[...a.lineMap.values()].sort((x,y)=>y.shifts.size-x.shifts.size);
@@ -252,16 +272,17 @@ function render(){
  (state.compare&&state.manual?'<label class="stats-field">Srovnat od<input class="ui-control" type="date" id="stats-compare-from" value="'+esc(state.compareFrom)+'"></label><label class="stats-field">Srovnat do<input class="ui-control" type="date" id="stats-compare-to" value="'+esc(state.compareTo)+'"></label>':'')+'</div>'+
  (state.drill?'<div class="stats-selected"><span>Detail: '+esc(dateLabel(state.drill.from))+' – '+esc(dateLabel(state.drill.to))+'</span><button class="ui-control" id="stats-back">Zpět na období</button></div>':'')+
  '<p class="stats-caption">Období: '+esc(valid?dateLabel(from)+' – '+dateLabel(to):'Neplatný rozsah')+(state.compare?' · Srovnání: '+esc(dateLabel(prev.from)+' – '+dateLabel(prev.to)):'')+' · Dnešní neuzavřený den a budoucí směny nejsou započteny.</p>'+
- (state.tab==='overview'?'':summary(a,b))+
+ (['overview','shifts'].includes(state.tab)?'':summary(a,b))+
  '<div class="stats-grid" role="tabpanel" tabindex="0" id="stats-panel" aria-labelledby="stats-tab-'+state.tab+'">'+(
  state.tab==='overview'
  ? overview(a,b,from,to,prev)
- :state.tab==='shifts'?shiftStats(a)+timeStats(a)+depotStats(a)
+ :state.tab==='shifts'?shiftStats(a,from,to)
  :state.tab==='lines'?lineStats(a)
  :state.tab==='vehicles'?vehicleStats(a)
  :recordStats(a)
  )+'</div>';;
  if(state.tab==='overview'&&valid)mountOverview(a,b,from,to,prev);
+ if(state.tab==='shifts'&&valid)mountShifts(a,from,to);
  root.querySelector('#stats-period').value=state.period;
  if(root.querySelector('#stats-year'))root.querySelector('#stats-year').value=state.year;
  if(root.querySelector('#stats-month'))root.querySelector('#stats-month').value=state.month;
@@ -289,10 +310,12 @@ root.addEventListener('keydown',e=>{
 });
 root.addEventListener('change',e=>{
  const id=e.target.id,value=e.target.value;
+ if(id==='stats-calendar-year'){calendarYear=value;render();return;}
  const changes={'stats-period':'period','stats-year':'year','stats-month':'month','stats-from':'from','stats-to':'to','stats-compare-from':'compareFrom','stats-compare-to':'compareTo'};
  if(changes[id]){state[changes[id]]=value;state.drill=null;if(state.period==='all'&&!state.manual)state.compare=false;render()}
 });
 root.addEventListener('click',e=>{
+ const calendar=e.target.closest('[data-calendar-mode]'),typ=e.target.closest('[data-shift-type-mode]'),depot=e.target.closest('[data-depot-mode]');if(calendar){calendarMode=calendar.dataset.calendarMode;render();return;}if(typ){typeMode=typ.dataset.shiftTypeMode;render();return;}if(depot){depotMode=depot.dataset.depotMode;render();return;}
  if(e.target.closest('[data-open-records]')){const tab=root.querySelector('[data-tab="records"]');if(tab)selectTab(tab);return;}
  const m=e.target.closest('[data-metric]'),mode=e.target.closest('[data-chart-mode]');if(m){overviewMetric=m.dataset.metric;render();return;}if(mode){overviewMode=mode.dataset.chartMode;render();return;}
  const tab=e.target.closest('[data-tab]'),month=e.target.closest('[data-month]'),line=e.target.closest('[data-line]');

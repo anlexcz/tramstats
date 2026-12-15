@@ -116,5 +116,34 @@ function milestones(rows){
  }
  return out;
 }
-window.TramStatsStatisticsDomain={series,milestones,aggregate,monthly,kmOf,timeOf,previousYearDate,cumulativeMonths,statisticalLine};
+function shiftAnalysis(a){
+ const starts=Array(24).fill(0),lengths=Array(7).fill(0),weekdays=Array(7).fill(0),types=new Map(),reserve={only:0,withDrive:0,other:0,minutes:[]},bp={count:0,days:0,minutes:[],available:a.w.every(s=>s.breaksAvailable===true)},times=[];
+ let missingStarts=0,missingLengths=0;
+ for(const s of a.rows){
+  if(!s.actualShift)continue;
+  const t=Shared.shiftType(s.actualShift,s.shiftType),item=types.get(s.actualShift)||{name:t.label,count:0,category:t.category,time:[]};item.count++;if(work(s))item.time.push(timeOf(s));types.set(s.actualShift,item);
+ }
+ for(const s of a.w){
+  const ps=s.parts||[],first=ps[0],h=first?.start&&Number(first.start.split(':')[0]);if(Number.isInteger(h)&&h>=0&&h<24)starts[h]++;else missingStarts++;
+  const m=timeOf(s);if(m.complete&&m.value!=null){times.push(m.value);lengths[Math.min(6,Math.floor(m.value/120))]++;}else missingLengths++;
+  weekdays[(new Date(s.date+'T12:00:00').getDay()+6)%7]++;
+  const codes=p=>String(p.line||'').split('+').filter(Boolean);
+  const isReserve=p=>codes(p).length>0&&codes(p).every(c=>c==='Z'||p.lineParts?.find(l=>l.line===c)?.lineMeta?.category==='reserve');
+  const reserves=ps.filter(isReserve);
+  if(reserves.length){if(ps.every(isReserve))reserve.only++;else if(ps.some(p=>!isReserve(p)&&(p.frontVehicle||p.rearVehicle||p.km>0)))reserve.withDrive++;else reserve.other++;for(const p of reserves)reserve.minutes.push(Domain.blockRange([p])?.duration??null);}
+  if(s.breaksAvailable===true){const bs=s.breaks||[];bp.count+=bs.length;if(bs.length)bp.days++;for(const b of bs)bp.minutes.push(Domain.blockRange([b])?.duration??null);}
+ }
+ const set=new Set(a.w.map(s=>s.date));let streak=0;for(const date of set){if(set.has(dayAdd(date,-1)))continue;let n=0,day=date;while(set.has(day)){n++;day=dayAdd(day,1);}streak=Math.max(streak,n);}
+ return {starts,lengths,weekdays,types,reserve,bp,missingStarts,missingLengths,avg:times.length?times.reduce((x,y)=>x+y,0)/times.length:null,streak};
+}
+function calendarDays(a,from,to,year,today){
+ const rows=new Map(a.rows.map(s=>[s.date,s])),out=[];
+ for(let date=year+'-01-01';date<=year+'-12-31';date=dayAdd(date,1)){
+  const s=rows.get(date),actual=Boolean(s?.actualShift),working=actual&&work(s),type=actual?Shared.shiftType(s.actualShift,s.shiftType):null;
+  const status=date>=today?'future':date<from||date>to?'outside':!actual?'unknown':working?'work':type.category==='free'||type.category==='sick'?'free':'unknown';
+  out.push({date,status,actual:actual&&date>=from&&date<=to&&date<today,type:type?.label||null,code:s?.actualShift||null,km:working?kmOf(s):null,time:working?timeOf(s):null});
+ }
+ return out;
+}
+window.TramStatsStatisticsDomain={shiftAnalysis,calendarDays,series,milestones,aggregate,monthly,kmOf,timeOf,previousYearDate,cumulativeMonths,statisticalLine};
 })();
