@@ -14,7 +14,7 @@ const format=(n,digits=1)=>new Intl.NumberFormat('cs-CZ',{maximumFractionDigits:
 const duration=v=>v==null?'—':Math.floor(Math.round(v)/60)+':'+String(Math.round(v)%60).padStart(2,'0');
 const yearEnd=y=>y+'-12-31';
 const monthEnd=m=>dayAdd(m+'-01',new Date(Number(m.slice(0,4)),Number(m.slice(5,7)),0).getDate()-1);
-const state={db:null,tab:'overview',period:'year',year:String(now.getFullYear()),month:String(now.getMonth()+1).padStart(2,'0'),from:'',to:'',compare:false,manual:false,compareFrom:'',compareTo:'',drill:null,selectedLine:null};
+const state={db:null,tab:'overview',period:'year',year:String(now.getFullYear()),month:String(now.getMonth()+1).padStart(2,'0'),from:'',to:'',compare:false,drill:null,selectedLine:null};
 const params=new URLSearchParams(location.search);
 if(['distance','time'].includes(params.get('tab')))state.tab='overview';
 if(params.get('tab')==='depots')state.tab='shifts';
@@ -50,14 +50,12 @@ function interval(){
   return {from,to};
 }
 function previousInterval(from,to){
-  if(state.manual&&validDate(state.compareFrom)&&validDate(state.compareTo))return {from:state.compareFrom,to:state.compareTo>=today?dayAdd(today,-1):state.compareTo};
-  const year=Number(from.slice(0,4)),start=from.slice(5),end=to.slice(5);
-  // Calendar periods compare to the same calendar days one year earlier.
-  if(state.period==='all')return {from:dayAdd(from,-(Math.round((new Date(to+'T12:00:00')-new Date(from+'T12:00:00'))/86400000)+1)),to:dayAdd(from,-1)};
-  if(state.period==='year'||state.period==='month')return {from:Stats.previousYearDate(from),to:Stats.previousYearDate(to)};
-  const days=Math.round((new Date(to+'T12:00:00')-new Date(from+'T12:00:00'))/86400000)+1;
-  return {from:dayAdd(from,-days),to:dayAdd(from,-1)};
+ if(state.period==='year'||state.period==='month')return {from:Stats.previousYearDate(from),to:Stats.previousYearDate(to)};
+ const days=Math.round((new Date(to+'T12:00:00')-new Date(from+'T12:00:00'))/86400000)+1;
+ return {from:dayAdd(from,-days),to:dayAdd(from,-1)};
 }
+const canCompare=()=>state.period!=='all'&&['overview','lines','vehicles'].includes(state.tab);
+const comparisonLabel=(from,to)=>dateLabel(from)+' – '+dateLabel(to);
 const aggregate=rows=>Stats.aggregate(rows,state.db.indexes.lineByCode);
 function kpi(name,value,change=''){
  return '<div class="stats-kpi data-card panel-padded"><span class="kpi-label">'+esc(name)+'</span><strong class="kpi-value">'+value+'</strong>'+(change?'<small>'+change+'</small>':'')+'</div>';
@@ -291,8 +289,8 @@ function mountOverview(a,b,from,to,prev){
  const drill=x=>{if(!x)return;if(grain==='day'){if(a.rows.some(s=>s.date===x.key&&s.actualShift))location.href=shiftHref(x.key);return;}state.drill={from:x.from,to:x.to};render();root.querySelector('#stats-back')?.focus();};
  const type=overviewMode==='bar'?'bar':'line';
  const make=(rows,name,color)=>({name,type,connectNulls:false,showSymbol:rows.length<45,symbolSize:5,itemStyle:{color},lineStyle:{color,width:2},label:{show:current.length<=15&&!state.compare,position:'top',color:'#b8bcc2',fontSize:11,formatter:p=>{const x=rows[p.dataIndex];return x?.value==null?'':(x.complete?'':'≥ ')+(overviewMetric==='time'?duration(x.value):format(x.value,0));}},labelLayout:{hideOverlap:true},data:current.map((_,i)=>{const x=rows[i];return x?.value==null?null:{value:x.value,itemStyle:!x.complete?{color,opacity:.65,decal:{symbol:'rect',dashArrayX:[1,0],dashArrayY:[2,4],rotation:Math.PI/4}}:{color}};})});
- const series=[make(current,'Vybrané období',chartToken('--accent-secondary','#28c7c7'))];if(state.compare)series.push(make(prior,'Srovnání','#888'));
- let chart;try{chart=Charts?.mount(el,{textStyle:{fontFamily:'Barlow, sans-serif',color:'#aaa'},grid:{left:12,right:14,top:35,bottom:24,containLabel:true},tooltip:{trigger:'axis',confine:true,backgroundColor:chartToken('--surface','#1a1c20'),borderColor:chartToken('--line','#393c43'),textStyle:{color:chartToken('--text-strong','#f1f2f4')},formatter:params=>{const i=params[0]?.dataIndex??0;return esc(label(current[i]))+'<br>'+esc(val(current[i]))+(state.compare?'<br>Srovnání: '+esc(val(prior[i])):'');}},xAxis:{type:'category',data:current.map(label),axisLabel:{color:'#aaa',hideOverlap:true},axisLine:{lineStyle:{color:'#555'}}},yAxis:{type:'value',min:0,axisLabel:{color:'#aaa',formatter:v=>overviewMetric==='time'?duration(v):format(v,0)},splitLine:{lineStyle:{color:'#414348'}}},series},p=>drill(current[p.dataIndex]));}catch(error){console.error('Graf statistik se nepodařilo vykreslit.',error);Charts?.dispose();}
+ const series=[make(current,'Vybrané období',chartToken('--accent-secondary','#28c7c7'))];if(state.compare)series.push(make(prior,comparisonLabel(prev.from,prev.to),'#888'));
+ let chart;try{chart=Charts?.mount(el,{textStyle:{fontFamily:'Barlow, sans-serif',color:'#aaa'},legend:state.compare?{textStyle:{color:'#aaa'},data:series.map(x=>x.name)}:undefined,grid:{left:12,right:14,top:state.compare?48:35,bottom:24,containLabel:true},tooltip:{trigger:'axis',confine:true,backgroundColor:chartToken('--surface','#1a1c20'),borderColor:chartToken('--line','#393c43'),textStyle:{color:chartToken('--text-strong','#f1f2f4')},formatter:params=>{const i=params[0]?.dataIndex??0;return esc(label(current[i]))+'<br>'+esc(val(current[i]))+(state.compare?'<br>'+esc(prior[i]?label(prior[i]):comparisonLabel(prev.from,prev.to))+': '+esc(val(prior[i])):'');}},xAxis:{type:'category',data:current.map(label),axisLabel:{color:'#aaa',hideOverlap:true},axisLine:{lineStyle:{color:'#555'}}},yAxis:{type:'value',min:0,axisLabel:{color:'#aaa',formatter:v=>overviewMetric==='time'?duration(v):format(v,0)},splitLine:{lineStyle:{color:'#414348'}}},series},p=>drill(current[p.dataIndex]));}catch(error){console.error('Graf statistik se nepodařilo vykreslit.',error);Charts?.dispose();}
  if(!chart){el.innerHTML='<div class="stats-chart-fallback">'+current.map(x=>'<button type="button" data-fallback-date="'+esc(x.key)+'">'+esc(label(x))+': '+esc(val(x))+'</button>').join('')+'</div>';el.addEventListener('click',e=>{const btn=e.target.closest('[data-fallback-date]');if(btn)drill(current.find(x=>x.key===btn.dataset.fallbackDate));});}
 }
 let milestoneFilter='all',milestoneExpanded=false;
@@ -362,8 +360,7 @@ function refreshRange(focus){
 }
 function openRange(button){
  if(button.getAttribute('aria-expanded')==='true'){closePeriodPopup();return;}
- const kind=button.dataset.rangeKind,p=interval(),prev=previousInterval(p.from,p.to);
- const from=kind==='compare'?state.compareFrom||prev.from:p.from,to=kind==='compare'?state.compareTo||prev.to:p.to;
+ const kind='main',p=interval(),from=p.from,to=p.to;
  const min=state.db.minDate||closedDate(),max=closedDate(),anchor=validDate(to)&&to>=min&&to<=max?to:validDate(from)&&from>=min&&from<=max?from:max;
  const draft={kind,from:validDate(from)&&from>=min&&from<=max?from:'',to:validDate(to)&&to>=min&&to<=max?to:'',view:anchor.slice(0,7)+'-01'};
  rangeDraft=draft;const html=rangeHTML();const popup=placePopup(button,html);rangeDraft=draft;popup.querySelector('.range-edge:not(:disabled), .stats-picker-day:not(:disabled)')?.focus({preventScroll:true});
@@ -376,7 +373,7 @@ function choosePeriod(id,value){
  const keys={'stats-period':'period','stats-year':'year','stats-month':'month'};
  state[keys[id]]=value;state.drill=null;
  if(id==='stats-period'&&value==='last30')rollingEnd='';
- if(state.period==='all'&&!state.manual)state.compare=false;
+ if(state.period==='all')state.compare=false;
  closePeriodPopup(false);render();
  const trigger=document.getElementById(id);
  if(id==='stats-period'&&value==='custom'){const range=document.getElementById('stats-range-main');if(range)openRange(range);}
@@ -387,11 +384,12 @@ function periodControls(years,from,to,prev){
  const latest=state.period==='last30'?to>=closed:state.period==='year'?Number(state.year)>=now.getFullYear():state.period==='month'?state.year+'-'+state.month>=today.slice(0,7):true;
  const opts=[['year','Rok'],['month','Měsíc'],['last30','Posledních 30 dní'],['all','Celá historie'],['custom','Vlastní rozsah']];
  const select=pickerSelect;
- return '<div class="stats-period-bar"><button type="button" class="stats-nav-button" id="stats-prev" aria-label="Předchozí období" '+(!movable?'disabled':'')+'>‹</button><div class="stats-period-inline">'+select('stats-period','Druh období',opts,state.period)+(['year','month'].includes(state.period)?select('stats-year','Rok',years.map(y=>[y,y]),state.year):'')+(state.period==='month'?select('stats-month','Měsíc',Array.from({length:12},(_,i)=>[String(i+1).padStart(2,'0'),new Date(2000,i,1).toLocaleDateString('cs-CZ',{month:'long'})]),state.month):'')+(state.period==='custom'?'<div class="stats-picker-wrap">'+rangeButton('main',from,to)+'</div>':'')+(state.period==='last30'||state.period==='all'?'<span class="stats-inline-range">'+esc(dateLabel(from)+' – '+dateLabel(to))+'</span>':'')+'</div><button type="button" class="stats-nav-button" id="stats-next" aria-label="Následující období" '+(!movable||latest?'disabled':'')+'>›</button><div class="stats-compare-wrap"><button type="button" class="stats-nav-button stats-compare-icon" id="stats-compare" aria-label="Porovnat období" title="Porovnat období" aria-pressed="'+state.compare+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 19V5M3 19h18M6 15l4-5 4 3 6-7M15 6h5v5"/></svg></button>'+(state.compare?'<div class="stats-compare-pop"><button type="button" class="stats-line-more" id="stats-manual" aria-pressed="'+state.manual+'">'+(state.manual?'Automatické srovnání':'Vlastní srovnání')+'</button>'+(state.manual?'<div class="stats-picker-wrap">'+rangeButton('compare',state.compareFrom||prev.from,state.compareTo||prev.to)+'</div>':'<small>'+esc(dateLabel(prev.from)+' – '+dateLabel(prev.to))+'</small>')+'</div>':'')+'</div></div>'+(state.drill?'<div class="stats-selected"><span>'+esc(dateLabel(from)+' – '+dateLabel(to))+'</span><button type="button" id="stats-back" class="ui-control">Zpět na období</button></div>':'');
+ return '<div class="stats-period-bar"><button type="button" class="stats-nav-button" id="stats-prev" aria-label="Předchozí období" '+(!movable?'disabled':'')+'>‹</button><div class="stats-period-inline">'+select('stats-period','Druh období',opts,state.period)+(['year','month'].includes(state.period)?select('stats-year','Rok',years.map(y=>[y,y]),state.year):'')+(state.period==='month'?select('stats-month','Měsíc',Array.from({length:12},(_,i)=>[String(i+1).padStart(2,'0'),new Date(2000,i,1).toLocaleDateString('cs-CZ',{month:'long'})]),state.month):'')+(state.period==='custom'?'<div class="stats-picker-wrap">'+rangeButton('main',from,to)+'</div>':'')+(state.period==='last30'||state.period==='all'?'<span class="stats-inline-range">'+esc(dateLabel(from)+' – '+dateLabel(to))+'</span>':'')+'</div><button type="button" class="stats-nav-button" id="stats-next" aria-label="Následující období" '+(!movable||latest?'disabled':'')+'>›</button>'+(canCompare()?'<button type="button" class="stats-nav-button stats-compare-icon" id="stats-compare" aria-label="'+(state.compare?'Vypnout':'Zapnout')+' automatické srovnání" title="'+(state.compare?'Vypnout':'Zapnout')+' automatické srovnání" aria-pressed="'+state.compare+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 19V5M3 19h18M6 15l4-5 4 3 6-7M15 6h5v5"/></svg></button>':'')+'</div>'+(state.drill?'<div class="stats-selected"><span>'+esc(dateLabel(from)+' – '+dateLabel(to))+'</span><button type="button" id="stats-back" class="ui-control">Zpět na období</button></div>':'');
 }
 function render(){
  closePeriodPopup(false);
  const {from,to}=interval(),valid=from<=to;
+ if(!canCompare())state.compare=false;
  const a=cachedAggregate(valid?from:null,valid?to:null);
  const prev=previousInterval(from,to),b=cachedAggregate(state.compare&&valid&&prev.from<=prev.to?prev.from:null,state.compare&&valid&&prev.from<=prev.to?prev.to:null);
  const years=[...new Set(state.db.shifts.map(s=>s.date.slice(0,4)))].sort().reverse();
@@ -449,8 +447,8 @@ root.addEventListener('change',e=>{
  const id=e.target.id,value=e.target.value;
  if(rangeDraft&&['stats-range-month','stats-range-year'].includes(id)){const y=id==='stats-range-year'?value:rangeDraft.view.slice(0,4),m=id==='stats-range-month'?value:rangeDraft.view.slice(5,7);rangeDraft.view=y+'-'+m+'-01';refreshRange('#'+id);return;}
  if(id==='stats-calendar-year'){calendarYear=value;render();return;}
- const changes={'stats-period':'period','stats-year':'year','stats-month':'month','stats-from':'from','stats-to':'to','stats-compare-from':'compareFrom','stats-compare-to':'compareTo'};
- if(changes[id]){state[changes[id]]=value;state.drill=null;if(id==='stats-period'&&value==='last30')rollingEnd='';if(state.period==='all'&&!state.manual)state.compare=false;render()}
+ const changes={'stats-period':'period','stats-year':'year','stats-month':'month'};
+ if(changes[id]){state[changes[id]]=value;state.drill=null;if(id==='stats-period'&&value==='last30')rollingEnd='';if(state.period==='all')state.compare=false;render()}
 });
 root.addEventListener('click',e=>{
  const rp=e.target.closest('[data-range-kind]'),pp=e.target.closest('[data-period-picker]'),option=e.target.closest('[data-period-option]');
@@ -463,7 +461,7 @@ root.addEventListener('click',e=>{
   if(day){const date=day.dataset.rangeDate;if(!rangeDraft.from||rangeDraft.to){rangeDraft.from=date;rangeDraft.to='';}else{rangeDraft.to=date;if(rangeDraft.to<rangeDraft.from)[rangeDraft.from,rangeDraft.to]=[rangeDraft.to,rangeDraft.from];}refreshRange('[data-range-date="'+date+'"]');return;}
   if(e.target.closest('[data-range-reset]')){rangeDraft.from='';rangeDraft.to='';refreshRange('[data-range-reset]');return;}
   if(e.target.closest('[data-range-cancel]')){closePeriodPopup();return;}
-  if(e.target.closest('[data-range-apply]')&&rangeDraft.from&&rangeDraft.to){const {kind,from,to}=rangeDraft;if(kind==='compare'){state.compareFrom=from;state.compareTo=to;}else{state.period='custom';state.from=from;state.to=to;state.drill=null;}closePeriodPopup(false);render();document.getElementById('stats-range-'+kind)?.focus({preventScroll:true});return;}
+  if(e.target.closest('[data-range-apply]')&&rangeDraft.from&&rangeDraft.to){const {kind,from,to}=rangeDraft;state.period='custom';state.from=from;state.to=to;state.drill=null;closePeriodPopup(false);render();document.getElementById('stats-range-'+kind)?.focus({preventScroll:true});return;}
  }
  if(!e.target.closest('.stats-picker-popup'))closePeriodPopup(false);
 
@@ -480,8 +478,7 @@ root.addEventListener('click',e=>{
  if(line){state.tab='lines';state.selectedLine=line.dataset.line;render();root.querySelector('#stats-panel')?.focus();return}
  if(e.target.closest('#stats-back')){const month=state.drill?.from.slice(0,7);state.drill=null;render();const dateButton=[...root.querySelectorAll('[data-month]')].find(button=>button.dataset.month===month);if(dateButton)dateButton.focus();else root.querySelector('#stats-panel')?.focus();return}
  if(e.target.closest('#stats-prev,#stats-next')){const step=e.target.closest('#stats-prev')?-1:1;if(state.period==='year')state.year=String(Number(state.year)+step);else if(state.period==='month'){const d=new Date(Number(state.year),Number(state.month)-1+step,1);state.year=String(d.getFullYear());state.month=String(d.getMonth()+1).padStart(2,'0');}else if(state.period==='last30'){const end=dayAdd(interval().to,step*30);rollingEnd=end<today?end:dayAdd(today,-1);}state.drill=null;render();return}
- if(e.target.closest('#stats-compare')){state.compare=!state.compare;if(state.period==='all'&&state.compare){state.manual=true;state.compareFrom=state.compareFrom||interval().from;state.compareTo=state.compareTo||interval().to;}render();return}
- if(e.target.closest('#stats-manual')){if(!state.manual){const p=previousInterval(interval().from,interval().to);state.compareFrom=p.from;state.compareTo=p.to;}state.manual=!state.manual;if(state.period==='all'&&!state.manual)state.compare=false;render()}
+ if(e.target.closest('#stats-compare')&&canCompare()){state.compare=!state.compare;render();return}
 });
 // The original click target can be detached by refreshRange/render before bubbling reaches document.
 // composedPath preserves the original event route, unlike root.contains(e.target).

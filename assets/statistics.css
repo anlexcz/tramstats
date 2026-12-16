@@ -118,3 +118,6 @@ button.stats-bar-label{border:0;text-align:left;background:none;min-height:var(-
 .stats-compare-pop{background:var(--surface);border:var(--edge)}
 .stats-compare-pop .stats-range-popup{left:auto;right:0;transform:none}
 @media(width < 768px){.stats-picker-button{min-height:var(--touch-height);padding:6px 8px;font-size:var(--font-meta)}.stats-picker-day{min-height:38px}.stats-range-popup,.stats-compare-pop .stats-range-popup{position:fixed;top:50%;left:50%;right:auto;transform:translate(-50%,-50%);z-index:100;box-shadow:0 0 0 100vmax #0006}.stats-picker-actions button{min-height:40px}}
+
+/* Simple comparison toggle */
+.stats-compare-icon[aria-pressed=true]{color:var(--interactive-active);background:var(--surface-hover)}
