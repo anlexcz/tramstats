@@ -186,8 +186,14 @@ function familyAnalysis(a,code){
  }
  return {days,vehicles,shifts:days.size,km:metric([...days.values()].flat())};
 }
-function familyHistory(a,from,to){
- const buckets=series(a,from,to,'year','km');
+function familyHistory(a,from,to,grain='year'){
+ const buckets=grain==='week'?[]:series(a,from,to,grain,'km');
+ if(grain==='week')for(let cursor=from;cursor<=to;){
+  const weekday=(new Date(cursor+'T12:00:00').getDay()+6)%7,end=dayAdd(cursor,6-weekday),last=end>to?to:end;
+  const bucket=series(a,cursor,last,'day','km');
+  buckets.push({key:cursor,from:cursor,to:last,complete:bucket.every(x=>x.complete),missing:bucket.reduce((n,x)=>n+x.missing,0)});
+  cursor=dayAdd(last,1);
+ }
  return buckets.map(b=>{
   const groups=new Map(),rows=a.w.filter(s=>s.date>=b.from&&s.date<=b.to);
   for(const s of rows)for(const p of s.parts||[]){
