@@ -127,17 +127,21 @@ function summary(a,b){
  ];
  return '<div class="stats-kpis">'+kpis.map(x=>kpi(...x)).join('')+'</div>';
 }
-const shortCalendar=(from,to)=>Math.round((new Date(to+'T12:00:00')-new Date(from+'T12:00:00'))/86400000)<=61;
+let calendarScope='',calendarDirection=0;
 let calendarPopover=null;
 function closeCalendarPopover(){calendarPopover?.remove();calendarPopover=null;root.querySelector('[data-cal-date][aria-pressed=true]')?.removeAttribute('aria-pressed');}
 const calIcon=(kind)=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+({km:'<path d="M4 17a8 8 0 1 1 16 0M12 13l4-4M7 17h10"/>',time:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',type:'<rect x="4" y="5" width="16" height="15"/><path d="M8 3v4m8-4v4M4 10h16"/>',vehicle:'<rect x="5" y="3" width="14" height="16" rx="2"/><path d="M5 11h14M8 22l2-3m6 3-2-3M8 15h1m6 0h1"/>',arrow:'<path d="M5 12h14m-5-5 5 5-5 5"/>',close:'<path d="m6 6 12 12M18 6 6 18"/>'}[kind]||'')+'</svg>';
 let calendarMode='km',calendarYear=null,typeMode='count',depotMode='count';
+function moveHeatYear(step){
+ const min=Number((state.db.minDate||today).slice(0,4)),max=Number(today.slice(0,4)),next=Number(calendarYear)+step;
+ if(next<min||next>max)return;
+ calendarYear=String(next);calendarDirection=step;render();root.querySelector('[data-heat-year="'+step+'"]')?.focus({preventScroll:true});
+}
 function shiftStats(a,from,to){
- const q=Stats.shiftAnalysis(a),years=[];for(let y=Number(from.slice(0,4));y<=Number(to.slice(0,4));y++)years.push(String(y));
- if(!years.includes(calendarYear))calendarYear=years.at(-1)||state.year;
+ const q=Stats.shiftAnalysis(a),minYear=Number((state.db.minDate||from).slice(0,4)),maxYear=Number(today.slice(0,4));
+ const scope=from+'|'+to;if(calendarScope!==scope||!calendarYear){calendarScope=scope;calendarYear=String(Math.max(minYear,Math.min(maxYear,Number(to.slice(0,4)))));calendarDirection=0;}
  const switches=(items,attr,selected)=>'<div class="stats-mini-switch">'+items.map(([key,label])=>'<button type="button" '+attr+'="'+key+'" aria-pressed="'+(selected===key)+'">'+(attr==='data-calendar-mode'?calIcon(key):'')+label+'</button>').join('')+'</div>';
- const short=shortCalendar(from,to);
- const cal='<div class="stats-chart-toolbar"><strong>'+(short?'':calendarYear)+'</strong>'+switches([['km','km'],['time','Čas'],['type','Typ']],'data-calendar-mode',calendarMode)+'</div>'+(!short&&years.length>1?'<label class="stats-field">Rok mapy<select id="stats-calendar-year">'+years.map(y=>'<option '+(y===calendarYear?'selected':'')+'>'+y+'</option>').join('')+'</select></label>':'')+'<div class="stats-calendar-scroll"><div id="shift-calendar" class="'+(short?'stats-month-calendar':'stats-calendar-chart')+'" role="group" aria-label="Kalendář směn"></div></div><div class="stats-calendar-legend" id="shift-calendar-legend"></div><div id="shift-calendar-detail" class="stats-calendar-detail" aria-live="polite" hidden></div>';
+ const cal='<div class="stats-heat-toolbar"><div class="stats-heat-year-nav"><button type="button" data-heat-year="-1" aria-label="Předchozí rok" '+(Number(calendarYear)<=minYear?'disabled':'')+'><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><strong aria-live="polite">'+calendarYear+'</strong><button type="button" data-heat-year="1" aria-label="Následující rok" '+(Number(calendarYear)>=maxYear?'disabled':'')+'><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div>'+switches([['km','km'],['time','Čas'],['type','Typ']],'data-calendar-mode',calendarMode)+'</div><div class="stats-calendar-scroll"><div id="shift-calendar" class="stats-year-heatmap" role="group" aria-label="Kalendář směn"></div></div><div class="stats-calendar-legend" id="shift-calendar-legend"></div>';
  const types=[...q.types.values()].filter(x=>typeMode==='count'||x.category==='work').map(x=>({...x,m:typeMode==='count'?{value:x.count,complete:true}:Shared.measureMetrics(x.time)})).sort((x,y)=>(y.m.value??-1)-(x.m.value??-1));
  const typeRows=new Map(types.map(x=>[x.name,x]));
  const depotRows=new Map([...a.depotMap].map(([key,x])=>[key,{...x,m:depotMode==='count'?{value:x.shifts,complete:true}:depotMode==='km'?metric(x.kmItems):Shared.measureMetrics(x.timeItems)}]));
@@ -153,14 +157,16 @@ function shiftStats(a,from,to){
 
 }
 function mountShifts(a,from,to){
- const q=Stats.shiftAnalysis(a),short=shortCalendar(from,to),days=short?[...new Set([from.slice(0,4),to.slice(0,4)])].flatMap(y=>Stats.calendarDays(a,from,to,y,today)):Stats.calendarDays(a,from,to,calendarYear,today);
+ const q=Stats.shiftAnalysis(a);
+ const yearFrom=calendarYear+'-01-01',yearTo=calendarYear+'-12-31',yearRows=state.db.shifts.filter(s=>s.date>=yearFrom&&s.date<=yearTo&&s.date<today);
+ const days=Stats.calendarDays({rows:yearRows},yearFrom,yearTo,calendarYear,today);
  const palette=['#39444b','#426b75','#4b8c99','#60b9c9'],typeColors={R:'#60b9c9',O:'#d5b16a',CD:'#8f91b9','Š':'#b97b60',N:'#72928b'};
  const color=x=>{if(x.status==='future'||x.status==='outside')return '#25272a';if(x.status==='unknown')return '#56585d';if(x.status==='free')return '#345344';if(calendarMode==='type')return typeColors[x.code]||'#777b83';const m=x[calendarMode];if(m?.value==null)return '#56585d';if(m.value===0)return '#39444b';const n=calendarMode==='time'?m.value/60:m.value;const limits=calendarMode==='time'?[4,8,11]:[50,100,150];return palette[limits.filter(v=>n>=v).length];};
  const description=x=>{const m=x[calendarMode];return dateLabel(x.date)+' · '+(x.status==='work'?(x.type||'Pracovní směna')+(calendarMode==='type'?'':' · '+shown(m,calendarMode)) :x.status==='free'?(x.type||'Volno'):x.status==='future'?'Budoucí / neuzavřený den':x.status==='outside'?'Mimo období':'Chybějící evidence');};
  const select=(x,anchor,event)=>{
  if(!x||['outside','future'].includes(x.status))return;
  closeCalendarPopover();
- const shift=a.rows.find(s=>s.date===x.date),parts=shift?.parts||[];
+ const shift=yearRows.find(s=>s.date===x.date),parts=shift?.parts||[];
  const codes=[...new Set(parts.flatMap(p=>String(p.line||'').split('+').filter(Boolean)))];
  const cars=[...new Set(parts.flatMap(p=>[p.frontVehicle,p.rearVehicle]).filter(Boolean))];
  const first=parts[0]?.start,last=parts.at(-1)?.end;
@@ -180,16 +186,22 @@ function mountShifts(a,from,to){
 
  const el=root.querySelector('#shift-calendar'),legend=root.querySelector('#shift-calendar-legend');
  const entries=calendarMode==='type'?Object.entries(typeColors):calendarMode==='time'?[['0–4 h',palette[0]],['4–8 h',palette[1]],['8–11 h',palette[2]],['11+ h',palette[3]]]:[['0–50 km',palette[0]],['50–100 km',palette[1]],['100–150 km',palette[2]],['150+ km',palette[3]]];
- legend.innerHTML=[...entries,['Volno / nemoc','#345344'],['Neznámé','#56585d'],['Mimo období / budoucí','#25272a']].map(([l,c])=>'<span><i style="background:'+c+'"></i>'+esc(l)+'</span>').join('');
- // Render the same compact heatmap at every scale, cropped to the selected dates.
- const visible=days.filter(x=>x.date>=from&&x.date<=to&&x.date<today);
- const offset=visible.length?(new Date(visible[0].date+'T12:00:00').getDay()+6)%7:0;
- const weeks=Math.ceil((offset+visible.length)/7),compact=weeks<=10;
- el.className='stats-cropped-heatmap'+(compact?' stats-cropped-heatmap--short':'');
- const monthHeaders=new Map();visible.forEach((x,i)=>{const week=Math.floor((offset+i)/7);if(!monthHeaders.has(week)&&(i===0||x.date.slice(0,7)!==visible[i-1].date.slice(0,7)))monthHeaders.set(week,new Date(x.date+'T12:00:00').toLocaleDateString('cs-CZ',{month:'short'}));});
- const grid=Array.from({length:weeks*7},(_,i)=>{const x=visible[i-offset];if(!x)return '<span class="stats-heat-empty"></span>';const m=x[calendarMode],v=x.status==='free'?x.code:x.status==='unknown'?'—':calendarMode==='type'?x.code:m?.value==null?'—':(m.complete?'':'≥')+(calendarMode==='time'?duration(m.value):format(m.value,1));return '<button type="button" class="stats-heat-day'+(x.status==='work'&&calendarMode!=='type'&&m?.complete===false?' stats-heat-incomplete':'')+'" data-cal-date="'+x.date+'" style="--day-color:'+color(x)+'" title="'+esc(description(x))+'" aria-label="'+esc(description(x))+'"><span>'+Number(x.date.slice(8))+'</span><strong>'+esc(v)+'</strong></button>';}).join('');
- el.innerHTML=visible.length?'<div class="stats-heat-layout" style="--weeks:'+weeks+'"><div class="stats-heat-months">'+Array.from({length:weeks},(_,i)=>'<span>'+esc(monthHeaders.get(i)||'')+'</span>').join('')+'</div><div class="stats-heat-weekdays">'+['Po','Út','St','Čt','Pá','So','Ne'].map(x=>'<span>'+x+'</span>').join('')+'</div><div class="stats-heat-grid">'+grid+'</div></div>':'<p>Bez dat ve vybraném období.</p>';
- el.addEventListener('click',e=>{const btn=e.target.closest('[data-cal-date]');if(btn)select(visible.find(x=>x.date===btn.dataset.calDate),btn);});
+ legend.innerHTML=[...entries,['Volno / nemoc','#345344'],['Neznámé','#56585d'],['Budoucí dny','#25272a']].map(([l,c])=>'<span><i style="background:'+c+'"></i>'+esc(l)+'</span>').join('');
+ // Full-year context, selected interval is highlighted along its outer perimeter.
+ const offset=(new Date(yearFrom+'T12:00:00').getDay()+6)%7,weeks=Math.ceil((offset+days.length)/7);
+ const selected=x=>Boolean(x&&x.date>=from&&x.date<=to&&x.date<today);
+ const closed=days.filter(x=>x.date<today),full=closed.length>0&&closed.every(selected)&&state.period==='year'&&!state.drill;
+ const monthHeaders=new Map();days.forEach((x,i)=>{if(i===0||x.date.slice(0,7)!==days[i-1].date.slice(0,7))monthHeaders.set(Math.floor((offset+i)/7),new Date(x.date+'T12:00:00').toLocaleDateString('cs-CZ',{month:'short'}));});
+ const at=i=>days[i-offset];
+ const grid=Array.from({length:weeks*7},(_,i)=>{const x=at(i);if(!x)return '<span class="stats-heat-empty"></span>';const chosen=selected(x),m=x[calendarMode],edges=chosen&&!full?[(i%7===0||!selected(at(i-1)))?'top':'',(i%7===6||!selected(at(i+1)))?'bottom':'',!selected(at(i-7))?'left':'',!selected(at(i+7))?'right':''].filter(Boolean):[];
+ return '<div class="stats-year-cell'+(!chosen&&x.status!=='future'?' is-context':'')+'"'+(edges.length?' data-edges="'+edges.join(' ')+'"':'')+'><button type="button" class="stats-heat-day'+(x.status==='work'&&calendarMode!=='type'&&m?.complete===false?' stats-heat-incomplete':'')+'" data-cal-date="'+x.date+'" style="--day-color:'+color(x)+'" title="'+esc(description(x))+'" aria-label="'+esc(description(x)+(chosen?' · Vybrané období':''))+'" '+(x.status==='future'?'disabled':'')+'></button></div>';}).join('');
+ el.innerHTML='<div class="stats-heat-layout stats-heat-year-enter" style="--weeks:'+weeks+';--heat-direction:'+calendarDirection+'"><div class="stats-heat-months">'+Array.from({length:weeks},(_,i)=>'<span>'+esc(monthHeaders.get(i)||'')+'</span>').join('')+'</div><div class="stats-heat-weekdays">'+['Po','Út','St','Čt','Pá','So','Ne'].map(x=>'<span>'+x+'</span>').join('')+'</div><div class="stats-heat-grid">'+grid+'</div></div>';
+ calendarDirection=0;
+ legend.insertAdjacentHTML('beforeend','<span><i class="stats-heat-selected-key"></i>Vybrané období</span>');
+ el.addEventListener('click',e=>{const btn=e.target.closest('[data-cal-date]');if(btn&&!btn.disabled)select(days.find(x=>x.date===btn.dataset.calDate),btn);});
+ let touch=null;
+ el.addEventListener('touchstart',e=>{const t=e.touches[0];touch={x:t.clientX,y:t.clientY};},{passive:true});
+ el.addEventListener('touchend',e=>{if(!touch)return;const t=e.changedTouches[0],dx=t.clientX-touch.x,dy=t.clientY-touch.y;touch=null;if(Math.abs(dx)>65&&Math.abs(dx)>Math.abs(dy)*1.5){const scroll=el.closest('.stats-calendar-scroll');if(scroll&&scroll.scrollWidth>scroll.clientWidth+4)return;moveHeatYear(dx<0?1:-1);}}, {passive:true});
  const histogram=(id,labels,values,ends=null)=>{const node=root.querySelector('#'+id);try{const chart=Charts?.mount(node,{legend:ends?{data:['Začátky','Konce'],textStyle:{color:'#aaa'}}:undefined,grid:{left:8,right:10,top:ends?45:28,bottom:20,containLabel:true},tooltip:{trigger:'axis',backgroundColor:chartToken('--surface','#1a1c20'),textStyle:{color:chartToken('--text-strong','#f1f2f4')}},xAxis:{type:'category',data:labels,axisLabel:{color:'#aaa',hideOverlap:true}},yAxis:{type:'value',minInterval:1,axisLabel:{color:'#aaa'},splitLine:{lineStyle:{color:'#414348'}}},series:[{name:ends?'Začátky':'Směny',type:'bar',data:values,itemStyle:{color:chartToken('--accent-secondary','#28c7c7')},label:{show:true,position:'top',color:chartToken('--text-secondary','#cbd0d6'),formatter:p=>p.value?String(p.value):''},labelLayout:{hideOverlap:true},barMaxWidth:32},...(ends?[{name:'Konce',type:'bar',data:ends,itemStyle:{color:'#92969c'},label:{show:true,position:'top',color:chartToken('--text-secondary','#cbd0d6'),formatter:p=>p.value?String(p.value):''},labelLayout:{hideOverlap:true},barMaxWidth:32}]:[])]});if(chart)return;}catch(e){console.error(e);}node.innerHTML='<div class="stats-hist-fallback">'+labels.map((l,i)=>'<span>'+esc(l)+': '+values[i]+(ends?' / '+ends[i]:'')+'</span>').join('')+'</div>';};
  histogram('shift-weekdays',['Po','Út','St','Čt','Pá','So','Ne'],q.weekdays);
  histogram('shift-starts',Array.from({length:24},(_,i)=>String(i).padStart(2,'0')),q.starts,q.ends);
@@ -488,6 +500,7 @@ root.addEventListener('change',e=>{
  if(changes[id]){state[changes[id]]=value;state.drill=null;if(id==='stats-period'&&value==='last30')rollingEnd='';if(state.period==='all')state.compare=false;render()}
 });
 root.addEventListener('click',e=>{
+ const heatYear=e.target.closest('[data-heat-year]');if(heatYear){moveHeatYear(Number(heatYear.dataset.heatYear));return;}
  const rp=e.target.closest('[data-range-kind]'),pp=e.target.closest('[data-period-picker]'),option=e.target.closest('[data-period-option]');
  if(rp){openRange(rp);return;}
  if(pp){if(pp.getAttribute('aria-expanded')==='true'){closePeriodPopup();return;}const tpl=pp.parentElement.querySelector('template');const id=pp.dataset.periodPicker;const popup=placePopup(pp,'<div class="stats-picker-popup stats-option-popup" role="dialog" aria-label="'+esc(pp.getAttribute('aria-label'))+'">'+tpl.innerHTML+'</div>');periodMenu=id;popup.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});return;}
