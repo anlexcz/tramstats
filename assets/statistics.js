@@ -18,16 +18,21 @@ const state={db:null,tab:'overview',period:'year',year:String(now.getFullYear())
 const params=new URLSearchParams(location.search);
 if(['distance','time'].includes(params.get('tab')))state.tab='overview';
 if(params.get('tab')==='depots')state.tab='shifts';
-let periodOpen=false;
+let rollingEnd='';
 let overviewMetric='km',overviewMode='bar';
 const Charts=window.TramStatsStatisticsCharts;
 if(new Set(tabs.map(x=>x[0])).has(params.get('tab')))state.tab=params.get('tab');
 if(/^\d{4}$/.test(params.get('year')||''))state.year=params.get('year');
-if(/^\d{2}$/.test(params.get('month')||''))state.month=params.get('month');
-if(['year','month','all','custom'].includes(params.get('period')))state.period=params.get('period');
+if(/^(0[1-9]|1[0-2])$/.test(params.get('month')||''))state.month=params.get('month');
+if(['year','month','all','custom','last30'].includes(params.get('period')))state.period=params.get('period');
 if(/^\d{4}-\d{2}-\d{2}$/.test(params.get('from')||''))state.from=params.get('from');
 if(/^\d{4}-\d{2}-\d{2}$/.test(params.get('to')||''))state.to=params.get('to');
 if(params.get('line')){state.tab='lines';state.selectedLine=params.get('line')}
+const validDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')&&Number.isFinite(Date.parse(v+'T12:00:00'))&&isoDate(new Date(v+'T12:00:00'))===v;
+if(!validDate(state.from))state.from='';
+if(!validDate(state.to))state.to='';
+if(validDate(params.get('rollingEnd')))rollingEnd=params.get('rollingEnd');
+if(validDate(params.get('drillFrom'))&&validDate(params.get('drillTo'))&&params.get('drillFrom')<=params.get('drillTo'))state.drill={from:params.get('drillFrom'),to:params.get('drillTo')};
 const statHref=(tab,extra={})=>'statistiky/?'+new URLSearchParams({tab,...extra});
 const shiftHref=date=>'smena/'+date.replaceAll('-','')+'/';
 const metric=Shared.measure;
@@ -36,6 +41,7 @@ function interval(){
   let from,to;
   if(state.period==='all'){from=state.db.minDate||today;to=state.db.maxDate||today}
   else if(state.period==='custom'){from=state.from||state.db.minDate||today;to=state.to||today}
+  else if(state.period==='last30'){to=rollingEnd&&rollingEnd<today?rollingEnd:dayAdd(today,-1);from=dayAdd(to,-29)}
   else if(state.period==='month'){from=state.year+'-'+state.month+'-01';to=monthEnd(state.year+'-'+state.month)}
   else{from=state.year+'-01-01';to=yearEnd(state.year)}
   // Today is not a closed observation; future scheduled shifts must not affect actual statistics.
@@ -44,11 +50,11 @@ function interval(){
   return {from,to};
 }
 function previousInterval(from,to){
-  if(state.manual)return {from:state.compareFrom||from,to:state.compareTo||to};
+  if(state.manual&&validDate(state.compareFrom)&&validDate(state.compareTo))return {from:state.compareFrom,to:state.compareTo>=today?dayAdd(today,-1):state.compareTo};
   const year=Number(from.slice(0,4)),start=from.slice(5),end=to.slice(5);
   // Calendar periods compare to the same calendar days one year earlier.
   if(state.period==='all')return {from:dayAdd(from,-(Math.round((new Date(to+'T12:00:00')-new Date(from+'T12:00:00'))/86400000)+1)),to:dayAdd(from,-1)};
-  if(state.period==='year'||state.period==='month'||state.drill)return {from:Stats.previousYearDate(from),to:Stats.previousYearDate(to)};
+  if(state.period==='year'||state.period==='month')return {from:Stats.previousYearDate(from),to:Stats.previousYearDate(to)};
   const days=Math.round((new Date(to+'T12:00:00')-new Date(from+'T12:00:00'))/86400000)+1;
   return {from:dayAdd(from,-days),to:dayAdd(from,-1)};
 }
@@ -268,12 +274,11 @@ function overview(a,b,from,to,prev){
  const modes=[['bar','Sloupce','<path d="M5 19V11M12 19V5M19 19V8"/>'],['line','Spojnice','<path d="m3 17 6-7 5 4 7-9"/>'],['cumulative','Kumulativně','<path d="m3 19 6-5 5-2 7-8"/>']];
  const controls=modes.map(([key,label,icon])=>'<button type="button" data-chart-mode="'+key+'" aria-pressed="'+(overviewMode===key)+'" aria-label="'+label+'" title="'+label+'"><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2" fill="none">'+icon+'</svg></button>').join('');
  const complete=a.w.map(kmOf).filter(x=>x.complete&&x.value!=null),avg=complete.length?complete.reduce((n,x)=>n+x.value,0)/complete.length:null;
- const families=[...a.familyMap.values()].map(x=>({name:x.name,m:metric(x.kmItems)})).filter(x=>x.m.value!=null).sort((x,y)=>y.m.value-x.m.value);
- const familyTotal=families.reduce((n,x)=>n+x.m.value,0),colors=['#60b9c9','#d5b16a','#8f91b9','#72928b','#b97b60'];
- const familyBar=familyTotal>0?'<div class="stats-family-strip">'+families.map((x,i)=>'<span style="flex:'+x.m.value+';background:'+colors[i%colors.length]+'" title="'+esc(x.name)+'"></span>').join('')+'</div>'+families.map((x,i)=>'<div class="stats-family-row"><i style="background:'+colors[i%colors.length]+'"></i><span>'+esc(x.name)+'</span><strong>'+shown(x.m)+'</strong></div>').join(''):'<p>Žádné doložené kilometry podle rodin.</p>';
- const latest=Stats.milestones(state.db.shifts.filter(s=>s.date<today)).at(-1),labels={km:'osobních km',time:'hodin',shifts:'pracovních směn',vehicles:'různých vozů',lines:'různých linek'};
- const milestone=latest?'<a class="stats-milestone" href="'+shiftHref(latest.date)+'"><strong>'+esc(latest.kind==='family'?'První doložený výskyt '+latest.value:format(latest.kind==='time'?latest.value/60:latest.value,0)+' '+labels[latest.kind])+'</strong><span>'+esc(dateLabel(latest.date))+' →</span></a>':'<p>Zatím žádný doložený milník.</p>';
- return panel('', '<div class="stats-metric-picker">'+buttons+'</div><div class="stats-chart-toolbar"><strong id="overview-chart-label">Vývoj v čase</strong><div class="stats-chart-modes">'+controls+'</div></div><div id="overview-chart" class="stats-chart" role="img" aria-labelledby="overview-chart-label"></div><details class="stats-chart-data"><summary>Datové hodnoty a podrobnosti</summary><div id="overview-chart-table"></div></details><div class="stats-secondary">'+[['Různé linky',a.lines],['Různé vozy',a.vehicles],['km / úplnou směnu',avg==null?'—':format(avg)]].map(([l,v])=>'<div><span>'+l+'</span><strong>'+v+'</strong></div>').join('')+'</div>','',true)+panel('Nejčastější linky',bars(a.lineMap,x=>x.shifts.size,x=>x.name,5,true,false,true)) +panel('Skladba vozového parku',familyBar,'Podíl z doložených kilometrů přiřazených rodinám.')+ (latest?'<div class="stats-milestone-inline"><span>Poslední kariérní milník</span>'+milestone+'<button type="button" class="stats-milestone-more" data-open-records>Zobrazit rekordy →</button></div>':'');
+ const families=[...a.familyMap.values()].map(x=>({name:x.name,m:metric(x.kmItems)})).sort((x,y)=>(y.m.value??-1)-(x.m.value??-1));
+ const mini=(rows,unit,kind)=>{const max=Math.max(1,...rows.map(x=>x.value??0));return rows.length?'<div class="stats-mini-ranking">'+rows.map(x=>'<button type="button" class="stats-mini-row" data-overview-kind="'+kind+'" data-overview-code="'+esc(x.name)+'"><strong>'+esc(x.name)+'</strong><span class="stats-line-track"><i style="width:'+((x.value??0)/max*100)+'%;background:'+ (kind==='vehicles'?familyColor(x.name):'#92969c')+'"></i></span><span class="stats-line-value">'+(x.value==null?'—':(x.complete===false?'≥ ':'')+format(x.value,unit==='km'?1:0)+' '+unit)+'</span></button>').join('')+'</div>':'<p>Bez doložených údajů.</p>';};
+ const lines=[...a.lineMap.values()].sort((x,y)=>y.shifts.size-x.shifts.size||x.name.localeCompare(y.name,'cs',{numeric:true})).slice(0,5).map(x=>({name:x.name,value:x.shifts.size}));
+ const depots=[...a.depotMap.values()].sort((x,y)=>y.shifts-x.shifts).map(x=>({name:x.name,value:x.shifts}));
+ return panel('', '<div class="stats-metric-picker">'+buttons+'</div><div class="stats-chart-toolbar"><strong id="overview-chart-label">Vývoj v čase</strong><div class="stats-chart-modes">'+controls+'</div></div><div id="overview-chart" class="stats-chart" role="img" aria-labelledby="overview-chart-label"></div><div class="stats-secondary">'+[['Různé linky',a.lines],['Různé vozy',a.vehicles],['km / úplnou směnu',avg==null?'—':format(avg)]].map(([l,v])=>'<div><span>'+l+'</span><strong>'+v+'</strong></div>').join('')+'</div>','',true)+ '<div class="stats-overview-bottom">'+panel('Nejčastější linky',mini(lines,'×','lines'))+panel('Typy vozů',mini(families.map(x=>({name:x.name,...x.m})),'km','vehicles'))+panel('Vozovny',mini(depots,'×','shifts'))+'</div>';
 }
 function mountOverview(a,b,from,to,prev){
  const el=root.querySelector('#overview-chart');if(!el)return;
@@ -283,13 +288,11 @@ function mountOverview(a,b,from,to,prev){
  const label=x=>grain==='year'?x.key:grain==='month'?x.key.slice(5)+'. '+x.key.slice(0,4):x.key.slice(8)+'. '+x.key.slice(5,7)+'.';
  const val=x=>x?.value==null?'—':(x.complete?'':'≥ ')+(overviewMetric==='time'?duration(x.value):format(x.value,overviewMetric==='km'?1:0)+(overviewMetric==='km'?' km':''));
  const drill=x=>{if(!x)return;if(grain==='day'){if(a.rows.some(s=>s.date===x.key&&s.actualShift))location.href=shiftHref(x.key);return;}state.drill={from:x.from,to:x.to};render();root.querySelector('#stats-back')?.focus();};
- const table=root.querySelector('#overview-chart-table');table.innerHTML='<table class="stats-table"><thead><tr><th>Období</th><th>Hodnota</th>'+(state.compare?'<th>Srovnání</th>':'')+'</tr></thead><tbody>'+current.map((x,i)=>'<tr><td><button class="stats-bar-label" data-point="'+i+'">'+esc(label(x))+'</button></td><td>'+esc(val(x))+'</td>'+(state.compare?'<td>'+esc(val(prior[i]))+'</td>':'')+'</tr>').join('')+'</tbody></table>';
- table.addEventListener('click',e=>{const btn=e.target.closest('[data-point]');if(btn)drill(current[Number(btn.dataset.point)]);});
  const type=overviewMode==='bar'?'bar':'line';
- const make=(rows,name,color)=>({name,type,connectNulls:false,showSymbol:rows.length<45,symbolSize:5,itemStyle:{color},lineStyle:{color,width:2},data:current.map((_,i)=>{const x=rows[i];return x?.value==null?null:{value:x.value,itemStyle:!x.complete?{color,opacity:.65,decal:{symbol:'rect',dashArrayX:[1,0],dashArrayY:[2,4],rotation:Math.PI/4}}:{color}};})});
+ const make=(rows,name,color)=>({name,type,connectNulls:false,showSymbol:rows.length<45,symbolSize:5,itemStyle:{color},lineStyle:{color,width:2},label:{show:current.length<=15&&!state.compare,position:'top',color:'#b8bcc2',fontSize:11,formatter:p=>{const x=rows[p.dataIndex];return x?.value==null?'':(x.complete?'':'≥ ')+(overviewMetric==='time'?duration(x.value):format(x.value,0));}},labelLayout:{hideOverlap:true},data:current.map((_,i)=>{const x=rows[i];return x?.value==null?null:{value:x.value,itemStyle:!x.complete?{color,opacity:.65,decal:{symbol:'rect',dashArrayX:[1,0],dashArrayY:[2,4],rotation:Math.PI/4}}:{color}};})});
  const series=[make(current,'Vybrané období','#60b9c9')];if(state.compare)series.push(make(prior,'Srovnání','#888'));
- let chart;try{chart=Charts?.mount(el,{textStyle:{fontFamily:'Barlow, sans-serif',color:'#aaa'},grid:{left:12,right:14,top:25,bottom:36,containLabel:true},tooltip:{trigger:'axis',confine:true,formatter:params=>{const i=params[0]?.dataIndex??0;return esc(label(current[i]))+'<br>'+esc(val(current[i]))+(state.compare?'<br>Srovnání: '+esc(val(prior[i])):'');}},xAxis:{type:'category',data:current.map(label),axisLabel:{color:'#aaa',hideOverlap:true},axisLine:{lineStyle:{color:'#555'}}},yAxis:{type:'value',min:0,axisLabel:{color:'#aaa',formatter:v=>overviewMetric==='time'?duration(v):format(v,0)},splitLine:{lineStyle:{color:'#414348'}}},series},p=>drill(current[p.dataIndex]));}catch(error){console.error('Graf statistik se nepodařilo vykreslit.',error);Charts?.dispose();}
- if(!chart){el.hidden=true;table.parentElement.open=true;table.parentElement.querySelector('summary').textContent='Graf není dostupný – datové hodnoty';}
+ let chart;try{chart=Charts?.mount(el,{textStyle:{fontFamily:'Barlow, sans-serif',color:'#aaa'},grid:{left:12,right:14,top:35,bottom:24,containLabel:true},tooltip:{trigger:'axis',confine:true,formatter:params=>{const i=params[0]?.dataIndex??0;return esc(label(current[i]))+'<br>'+esc(val(current[i]))+(state.compare?'<br>Srovnání: '+esc(val(prior[i])):'');}},xAxis:{type:'category',data:current.map(label),axisLabel:{color:'#aaa',hideOverlap:true},axisLine:{lineStyle:{color:'#555'}}},yAxis:{type:'value',min:0,axisLabel:{color:'#aaa',formatter:v=>overviewMetric==='time'?duration(v):format(v,0)},splitLine:{lineStyle:{color:'#414348'}}},series},p=>drill(current[p.dataIndex]));}catch(error){console.error('Graf statistik se nepodařilo vykreslit.',error);Charts?.dispose();}
+ if(!chart){el.innerHTML='<div class="stats-chart-fallback">'+current.map(x=>'<button type="button" data-fallback-date="'+esc(x.key)+'">'+esc(label(x))+': '+esc(val(x))+'</button>').join('')+'</div>';el.addEventListener('click',e=>{const btn=e.target.closest('[data-fallback-date]');if(btn)drill(current.find(x=>x.key===btn.dataset.fallbackDate));});}
 }
 let milestoneFilter='all',milestoneExpanded=false;
 const milestoneLabels={km:'osobních km',time:'hodin',shifts:'pracovních směn',vehicles:'různých vozů',lines:'různých linek'};
@@ -316,12 +319,18 @@ function recordStats(a,from,to){
 }
 const aggregationCache=new Map();
 function cachedAggregate(from,to){const key=from+'|'+to;if(!aggregationCache.has(key)){if(aggregationCache.size>=12)aggregationCache.delete(aggregationCache.keys().next().value);aggregationCache.set(key,aggregate(from&&to?range(from,to):[]));}return aggregationCache.get(key);}
+function periodControls(years,from,to,prev){
+ const movable=['year','month','last30'].includes(state.period),closed=dayAdd(today,-1);
+ const latest=state.period==='last30'?to>=closed:state.period==='year'?Number(state.year)>=now.getFullYear():state.period==='month'?state.year+'-'+state.month>=today.slice(0,7):true;
+ const opts=[['year','Rok'],['month','Měsíc'],['last30','Posledních 30 dní'],['all','Celá historie'],['custom','Vlastní rozsah']];
+ const select=(id,label,options,value)=>'<select class="stats-period-select" id="'+id+'" aria-label="'+label+'">'+options.map(([k,v])=>'<option value="'+esc(k)+'" '+(k===value?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select>';
+ const dates=(id,label,value)=>'<label class="stats-date-inline"><span>'+label+'</span><input type="date" id="'+id+'" aria-label="'+label+'" max="'+closed+'" value="'+esc(value)+'"></label>';
+ return '<div class="stats-period-bar"><button type="button" class="stats-nav-button" id="stats-prev" aria-label="Předchozí období" '+(!movable?'disabled':'')+'>‹</button><div class="stats-period-inline">'+select('stats-period','Druh období',opts,state.period)+(['year','month'].includes(state.period)?select('stats-year','Rok',years.map(y=>[y,y]),state.year):'')+(state.period==='month'?select('stats-month','Měsíc',Array.from({length:12},(_,i)=>[String(i+1).padStart(2,'0'),new Date(2000,i,1).toLocaleDateString('cs-CZ',{month:'long'})]),state.month):'')+(state.period==='custom'?dates('stats-from','Od',state.from||from)+dates('stats-to','Do',state.to||to):'')+(state.period==='last30'||state.period==='all'?'<span class="stats-inline-range">'+esc(dateLabel(from)+' – '+dateLabel(to))+'</span>':'')+'</div><button type="button" class="stats-nav-button" id="stats-next" aria-label="Následující období" '+(!movable||latest?'disabled':'')+'>›</button><div class="stats-compare-wrap"><button type="button" class="stats-nav-button stats-compare-icon" id="stats-compare" aria-label="Porovnat období" title="Porovnat období" aria-pressed="'+state.compare+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 19V5M3 19h18M6 15l4-5 4 3 6-7M15 6h5v5"/></svg></button>'+(state.compare?'<div class="stats-compare-pop"><button type="button" class="stats-line-more" id="stats-manual" aria-pressed="'+state.manual+'">'+(state.manual?'Automatické srovnání':'Vlastní srovnání')+'</button>'+(state.manual?dates('stats-compare-from','Srovnat od',state.compareFrom)+dates('stats-compare-to','Srovnat do',state.compareTo):'<small>'+esc(dateLabel(prev.from)+' – '+dateLabel(prev.to))+'</small>')+'</div>':'')+'</div></div>'+(state.drill?'<div class="stats-selected"><span>'+esc(dateLabel(from)+' – '+dateLabel(to))+'</span><button type="button" id="stats-back" class="ui-control">Zpět na období</button></div>':'');
+}
 function render(){
  const {from,to}=interval(),valid=from<=to;
  const a=cachedAggregate(valid?from:null,valid?to:null);
  const prev=previousInterval(from,to),b=cachedAggregate(state.compare&&valid&&prev.from<=prev.to?prev.from:null,state.compare&&valid&&prev.from<=prev.to?prev.to:null);
- const periodLabel=state.period==='all'?'Celá historie':state.period==='custom'?(valid?dateLabel(from)+' – '+dateLabel(to):'Vlastní období'):state.period==='month'?new Date(Number(state.year),Number(state.month)-1,1).toLocaleDateString('cs-CZ',{month:'long',year:'numeric'}):state.year;
- const movable=['year','month'].includes(state.period);
  const years=[...new Set(state.db.shifts.map(s=>s.date.slice(0,4)))].sort().reverse();
  if(!years.includes(state.year))years.unshift(state.year);
  const focusedId=root.contains(document.activeElement)?document.activeElement.id:'';
@@ -338,16 +347,8 @@ function render(){
  const content=root.querySelector('#stats-content');
  Charts?.dispose();
  content.innerHTML=
- '<div class="stats-period-nav"><button type="button" class="stats-nav-button" id="stats-prev" aria-label="Předchozí období" '+(!movable?'disabled':'')+'>‹</button><button type="button" class="stats-period-title" id="stats-period-toggle" aria-expanded="'+periodOpen+'" aria-controls="stats-period-options">'+esc(periodLabel)+' <span aria-hidden="true">⌄</span></button><button type="button" class="stats-nav-button" id="stats-next" aria-label="Následující období" '+(!movable||state.year>String(now.getFullYear())||(state.year===String(now.getFullYear())&&(state.period==='year'||Number(state.month)>=now.getMonth()+1))?'disabled':'')+'>›</button><button type="button" class="stats-nav-button stats-compare-icon" id="stats-compare" aria-label="Porovnat období" title="Porovnat období" aria-pressed="'+state.compare+'"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 19V5M3 19h18M6 15l4-5 4 3 6-7M15 6h5v5"/></svg></button></div><div id="stats-period-options" class="stats-toolbar data-panel panel-padded" '+(!periodOpen?'hidden':'')+'><label class="stats-field">Období<select class="ui-control" id="stats-period"><option value="year">Rok</option><option value="month">Měsíc</option><option value="all">Celá historie</option><option value="custom">Vlastní období</option></select></label>'+
- ((state.period==='year'||state.period==='month')?'<label class="stats-field">Rok<select class="ui-control" id="stats-year">'+years.map(y=>'<option value="'+y+'">'+y+'</option>').join('')+'</select></label>':'')+
- (state.period==='month'?'<label class="stats-field">Měsíc<select class="ui-control" id="stats-month">'+Array.from({length:12},(_,i)=>{const n=String(i+1).padStart(2,'0');return '<option value="'+n+'">'+n+'</option>'}).join('')+'</select></label>':'')+
- (state.period==='custom'?'<label class="stats-field">Od<input class="ui-control" type="date" id="stats-from" value="'+esc(state.from)+'"></label><label class="stats-field">Do<input class="ui-control" type="date" id="stats-to" value="'+esc(state.to)+'"></label>':'')+
- '<div class="stats-actions">'+(state.compare?'<button class="ui-control" id="stats-manual" aria-pressed="'+state.manual+'">Vlastní srovnání</button>':'')+'</div>'+
- (state.compare&&state.manual?'<label class="stats-field">Srovnat od<input class="ui-control" type="date" id="stats-compare-from" value="'+esc(state.compareFrom)+'"></label><label class="stats-field">Srovnat do<input class="ui-control" type="date" id="stats-compare-to" value="'+esc(state.compareTo)+'"></label>':'')+'</div>'+
- (state.drill?'<div class="stats-selected"><span>Detail: '+esc(dateLabel(state.drill.from))+' – '+esc(dateLabel(state.drill.to))+'</span><button class="ui-control" id="stats-back">Zpět na období</button></div>':'')+
- '<p class="stats-caption">Období: '+esc(valid?dateLabel(from)+' – '+dateLabel(to):'Neplatný rozsah')+(state.compare?' · Srovnání: '+esc(dateLabel(prev.from)+' – '+dateLabel(prev.to)):'')+' · Dnešní neuzavřený den a budoucí směny nejsou započteny.</p>'+
- 
- '<div class="stats-grid" role="tabpanel" tabindex="0" id="stats-panel" aria-labelledby="stats-tab-'+state.tab+'">'+(
+ periodControls(years,from,to,prev)+
+  '<div class="stats-grid" role="tabpanel" tabindex="0" id="stats-panel" aria-labelledby="stats-tab-'+state.tab+'">'+(
  state.tab==='overview'
  ? overview(a,b,from,to,prev)
  :state.tab==='shifts'?shiftStats(a,from,to)
@@ -363,7 +364,7 @@ function render(){
  if(root.querySelector('#stats-year'))root.querySelector('#stats-year').value=state.year;
  if(root.querySelector('#stats-month'))root.querySelector('#stats-month').value=state.month;
  if(focusedId)document.getElementById(focusedId)?.focus({preventScroll:true});
- const query=new URLSearchParams({tab:state.tab,period:state.period,year:state.year,month:state.month});if(state.from)query.set('from',state.from);if(state.to)query.set('to',state.to);if(state.selectedLine)query.set('line',state.selectedLine);history.replaceState(null,'',location.pathname+'?'+query);
+ const query=new URLSearchParams({tab:state.tab,period:state.period,year:state.year,month:state.month});if(state.from)query.set('from',state.from);if(state.to)query.set('to',state.to);if(state.selectedLine&&state.tab==='lines')query.set('line',state.selectedLine);if(state.period==='last30'&&rollingEnd)query.set('rollingEnd',rollingEnd);if(state.drill){query.set('drillFrom',state.drill.from);query.set('drillTo',state.drill.to);}history.replaceState(null,'',location.pathname+'?'+query);
 }
 function selectTab(tab){
  if(state.tab!==tab.dataset.tab){
@@ -388,9 +389,10 @@ root.addEventListener('change',e=>{
  const id=e.target.id,value=e.target.value;
  if(id==='stats-calendar-year'){calendarYear=value;render();return;}
  const changes={'stats-period':'period','stats-year':'year','stats-month':'month','stats-from':'from','stats-to':'to','stats-compare-from':'compareFrom','stats-compare-to':'compareTo'};
- if(changes[id]){state[changes[id]]=value;state.drill=null;if(state.period==='all'&&!state.manual)state.compare=false;render()}
+ if(changes[id]){state[changes[id]]=value;state.drill=null;if(id==='stats-period'&&value==='last30')rollingEnd='';if(state.period==='all'&&!state.manual)state.compare=false;render()}
 });
 root.addEventListener('click',e=>{
+ const mini=e.target.closest('[data-overview-kind]');if(mini){const kind=mini.dataset.overviewKind,code=mini.dataset.overviewCode;state.tab=kind;state.selectedLine=kind==='lines'?code:null;if(kind==='vehicles')selectedFamily=code;render();if(kind==='shifts')root.querySelector('[data-depot-mode]')?.scrollIntoView({block:'center'});return;}
  const mf=e.target.closest('[data-milestone-filter]');if(mf){milestoneFilter=mf.dataset.milestoneFilter;milestoneExpanded=false;render();return;}if(e.target.closest('[data-milestone-expand]')){milestoneExpanded=!milestoneExpanded;render();return;}
  const fm=e.target.closest('[data-family-metric]'),sf=e.target.closest('[data-select-family]'),vm=e.target.closest('[data-vehicle-metric]');if(fm){familyMetric=fm.dataset.familyMetric;render();return;}if(sf){selectedFamily=sf.dataset.selectFamily;render();root.querySelector('[data-select-family][aria-pressed=true]')?.focus({preventScroll:true});return;}if(vm){vehicleMetric=vm.dataset.vehicleMetric;render();return;}if(e.target.closest('[data-vehicle-expand]')){vehicleExpanded=!vehicleExpanded;render();return;}if(e.target.closest('[data-family-vehicles]')){vehicleFamilyOnly=!vehicleFamilyOnly;vehicleExpanded=false;render();root.querySelector('#stats-vehicle-ranking')?.scrollIntoView({block:'nearest'});return;}
  const lm=e.target.closest('[data-line-metric]'),ls=e.target.closest('[data-select-line]');if(lm){lineMetric=lm.dataset.lineMetric;render();return;}if(ls){state.selectedLine=ls.dataset.selectLine;render();root.querySelector('[data-select-line][aria-pressed=true]')?.focus({preventScroll:true});return;}if(e.target.closest('[data-line-expand]')){lineExpanded=!lineExpanded;render();return;}
@@ -402,10 +404,9 @@ root.addEventListener('click',e=>{
  if(month){const m=month.dataset.month;const bounds=interval();state.drill={from:m+'-01'>bounds.from?m+'-01':bounds.from,to:monthEnd(m)<bounds.to?monthEnd(m):bounds.to};render();root.querySelector('#stats-back')?.focus();return}
  if(line){state.tab='lines';state.selectedLine=line.dataset.line;render();root.querySelector('#stats-panel')?.focus();return}
  if(e.target.closest('#stats-back')){const month=state.drill?.from.slice(0,7);state.drill=null;render();const dateButton=[...root.querySelectorAll('[data-month]')].find(button=>button.dataset.month===month);if(dateButton)dateButton.focus();else root.querySelector('#stats-panel')?.focus();return}
- if(e.target.closest('#stats-period-toggle')){periodOpen=!periodOpen;render();return}
- if(e.target.closest('#stats-prev,#stats-next')){const step=e.target.closest('#stats-prev')?-1:1;if(state.period==='year')state.year=String(Number(state.year)+step);else if(state.period==='month'){const d=new Date(Number(state.year),Number(state.month)-1+step,1);state.year=String(d.getFullYear());state.month=String(d.getMonth()+1).padStart(2,'0');}state.drill=null;render();return}
- if(e.target.closest('#stats-compare')){state.compare=!state.compare;if(state.period==='all'&&state.compare){state.manual=true;periodOpen=true;}render();return}
- if(e.target.closest('#stats-manual')){state.manual=!state.manual;render()}
+ if(e.target.closest('#stats-prev,#stats-next')){const step=e.target.closest('#stats-prev')?-1:1;if(state.period==='year')state.year=String(Number(state.year)+step);else if(state.period==='month'){const d=new Date(Number(state.year),Number(state.month)-1+step,1);state.year=String(d.getFullYear());state.month=String(d.getMonth()+1).padStart(2,'0');}else if(state.period==='last30'){const end=dayAdd(interval().to,step*30);rollingEnd=end<today?end:dayAdd(today,-1);}state.drill=null;render();return}
+ if(e.target.closest('#stats-compare')){state.compare=!state.compare;if(state.period==='all'&&state.compare){state.manual=true;state.compareFrom=state.compareFrom||interval().from;state.compareTo=state.compareTo||interval().to;}render();return}
+ if(e.target.closest('#stats-manual')){if(!state.manual){const p=previousInterval(interval().from,interval().to);state.compareFrom=p.from;state.compareTo=p.to;}state.manual=!state.manual;if(state.period==='all'&&!state.manual)state.compare=false;render()}
 });
 window.TramStatsData.load().then(db=>{state.db=db;status.textContent='';render()}).catch(error=>Shared.reportError(status,'Statistiky se nepodařilo načíst.',error));
 })();
