@@ -204,6 +204,7 @@ function mountLines(a,b,from,to,prev){
  try{const c=Charts?.mount(history,{...base,grid:{...base.grid,top:38},legend:{textStyle:{color:'#aaa'}},xAxis:{...base.xAxis,data:keys},tooltip:{trigger:'axis',confine:true,formatter:p=>{const i=p[0]?.dataIndex??0;return esc(keys[i])+top.map((x,j)=>'<br>'+esc(x.name+': '+fmt(datasets[j][i]))).join('');}},series:top.map((x,i)=>make(datasets[i],x.name,colors[i],'line'))});if(!c){history.hidden=true;ht.parentElement.open=true;}}catch(e){console.error(e);history.hidden=true;ht.parentElement.open=true;}
 }
 let familyMetric='km',vehicleMetric='shifts',selectedFamily=null,vehicleExpanded=false,vehicleFamilyOnly=false;
+const chartToken=(name,fallback)=>getComputedStyle(document.documentElement).getPropertyValue(name).trim()||fallback;
 const familyColors={'14T':'#60b9c9','15T':'#d5b16a','T3':'#8f91b9','KT':'#72928b','52T':'#b97b60'};
 const familyColor=name=>familyColors[name]||'#92969c';
 function vehicleStats(a,from,to){
@@ -290,8 +291,8 @@ function mountOverview(a,b,from,to,prev){
  const drill=x=>{if(!x)return;if(grain==='day'){if(a.rows.some(s=>s.date===x.key&&s.actualShift))location.href=shiftHref(x.key);return;}state.drill={from:x.from,to:x.to};render();root.querySelector('#stats-back')?.focus();};
  const type=overviewMode==='bar'?'bar':'line';
  const make=(rows,name,color)=>({name,type,connectNulls:false,showSymbol:rows.length<45,symbolSize:5,itemStyle:{color},lineStyle:{color,width:2},label:{show:current.length<=15&&!state.compare,position:'top',color:'#b8bcc2',fontSize:11,formatter:p=>{const x=rows[p.dataIndex];return x?.value==null?'':(x.complete?'':'≥ ')+(overviewMetric==='time'?duration(x.value):format(x.value,0));}},labelLayout:{hideOverlap:true},data:current.map((_,i)=>{const x=rows[i];return x?.value==null?null:{value:x.value,itemStyle:!x.complete?{color,opacity:.65,decal:{symbol:'rect',dashArrayX:[1,0],dashArrayY:[2,4],rotation:Math.PI/4}}:{color}};})});
- const series=[make(current,'Vybrané období','#60b9c9')];if(state.compare)series.push(make(prior,'Srovnání','#888'));
- let chart;try{chart=Charts?.mount(el,{textStyle:{fontFamily:'Barlow, sans-serif',color:'#aaa'},grid:{left:12,right:14,top:35,bottom:24,containLabel:true},tooltip:{trigger:'axis',confine:true,formatter:params=>{const i=params[0]?.dataIndex??0;return esc(label(current[i]))+'<br>'+esc(val(current[i]))+(state.compare?'<br>Srovnání: '+esc(val(prior[i])):'');}},xAxis:{type:'category',data:current.map(label),axisLabel:{color:'#aaa',hideOverlap:true},axisLine:{lineStyle:{color:'#555'}}},yAxis:{type:'value',min:0,axisLabel:{color:'#aaa',formatter:v=>overviewMetric==='time'?duration(v):format(v,0)},splitLine:{lineStyle:{color:'#414348'}}},series},p=>drill(current[p.dataIndex]));}catch(error){console.error('Graf statistik se nepodařilo vykreslit.',error);Charts?.dispose();}
+ const series=[make(current,'Vybrané období',chartToken('--accent-secondary','#28c7c7'))];if(state.compare)series.push(make(prior,'Srovnání','#888'));
+ let chart;try{chart=Charts?.mount(el,{textStyle:{fontFamily:'Barlow, sans-serif',color:'#aaa'},grid:{left:12,right:14,top:35,bottom:24,containLabel:true},tooltip:{trigger:'axis',confine:true,backgroundColor:chartToken('--surface','#1a1c20'),borderColor:chartToken('--line','#393c43'),textStyle:{color:chartToken('--text-strong','#f1f2f4')},formatter:params=>{const i=params[0]?.dataIndex??0;return esc(label(current[i]))+'<br>'+esc(val(current[i]))+(state.compare?'<br>Srovnání: '+esc(val(prior[i])):'');}},xAxis:{type:'category',data:current.map(label),axisLabel:{color:'#aaa',hideOverlap:true},axisLine:{lineStyle:{color:'#555'}}},yAxis:{type:'value',min:0,axisLabel:{color:'#aaa',formatter:v=>overviewMetric==='time'?duration(v):format(v,0)},splitLine:{lineStyle:{color:'#414348'}}},series},p=>drill(current[p.dataIndex]));}catch(error){console.error('Graf statistik se nepodařilo vykreslit.',error);Charts?.dispose();}
  if(!chart){el.innerHTML='<div class="stats-chart-fallback">'+current.map(x=>'<button type="button" data-fallback-date="'+esc(x.key)+'">'+esc(label(x))+': '+esc(val(x))+'</button>').join('')+'</div>';el.addEventListener('click',e=>{const btn=e.target.closest('[data-fallback-date]');if(btn)drill(current.find(x=>x.key===btn.dataset.fallbackDate));});}
 }
 let milestoneFilter='all',milestoneExpanded=false;
@@ -319,15 +320,77 @@ function recordStats(a,from,to){
 }
 const aggregationCache=new Map();
 function cachedAggregate(from,to){const key=from+'|'+to;if(!aggregationCache.has(key)){if(aggregationCache.size>=12)aggregationCache.delete(aggregationCache.keys().next().value);aggregationCache.set(key,aggregate(from&&to?range(from,to):[]));}return aggregationCache.get(key);}
+// Statistics range picker: one calendar, two dates, explicit apply.
+let rangeDraft=null,periodMenu=null;
+const closedDate=()=>dayAdd(today,-1);
+const monthLabel=date=>new Date(date+'T12:00:00').toLocaleDateString('cs-CZ',{month:'long',year:'numeric'});
+function rangeButton(kind,from,to){
+ return '<button type="button" class="stats-picker-button" id="stats-range-'+kind+'" data-range-kind="'+kind+'" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16"/><path d="M7 3v4m10-4v4M3 11h18"/></svg><span>'+esc(dateLabel(from)+' – '+dateLabel(to))+'</span><span class="stats-picker-chevron" aria-hidden="true">⌄</span></button>';
+}
+function closePeriodPopup(restore=true){
+ const popup=root.querySelector('.stats-picker-popup');if(!popup)return;
+ const trigger=document.getElementById(popup.dataset.trigger);
+ popup.remove();trigger?.setAttribute('aria-expanded','false');rangeDraft=null;periodMenu=null;
+ if(restore)trigger?.focus({preventScroll:true});
+}
+function placePopup(button,html){
+ closePeriodPopup(false);
+ button.insertAdjacentHTML('afterend',html);
+ button.setAttribute('aria-expanded','true');
+ const popup=root.querySelector('.stats-picker-popup');
+ popup.dataset.trigger=button.id;
+ return popup;
+}
+function rangeHTML(){
+ const {view,from,to}=rangeDraft,y=Number(view.slice(0,4)),m=Number(view.slice(5,7))-1;
+ const first=new Date(y,m,1),offset=(first.getDay()+6)%7,last=new Date(y,m+1,0).getDate();
+ const min=state.db.minDate||closedDate(),max=closedDate(),months=Array.from({length:12},(_,i)=>String(i+1).padStart(2,'0'));
+ const years=Array.from({length:Math.max(1,Number(max.slice(0,4))-Number(min.slice(0,4))+1)},(_,i)=>String(Number(min.slice(0,4))+i));
+ const options=(values,current,labels)=>values.map((v,i)=>'<option value="'+v+'" '+(v===current?'selected':'')+'>'+esc(labels?labels[i]:v)+'</option>').join('');
+ const cells=Array.from({length:offset},()=>'<span></span>').join('')+Array.from({length:last},(_,i)=>{
+ const date=isoDate(new Date(y,m,i+1)),inside=from&&date>=from&&date<=(to||from),edge=date===from||date===to;
+ return '<button type="button" data-range-date="'+date+'" class="stats-picker-day'+(inside?' in-range':'')+(edge?' range-edge':'')+'" aria-label="'+esc(dateLabel(date))+'" aria-pressed="'+Boolean(inside)+'" '+(date<min||date>max?'disabled':'')+'>'+(i+1)+'</button>';
+ }).join('');
+ const prev=isoDate(new Date(y,m-1,1)),next=isoDate(new Date(y,m+1,1));
+ return '<div class="stats-picker-popup stats-range-popup" role="dialog" aria-label="Výběr období"><div class="stats-picker-head"><button type="button" data-range-nav="-1" aria-label="Předchozí měsíc" '+(prev.slice(0,7)<min.slice(0,7)?'disabled':'')+'>‹</button><select id="stats-range-month" aria-label="Měsíc kalendáře">'+options(months,view.slice(5,7),months.map((_,i)=>new Date(2000,i,1).toLocaleDateString('cs-CZ',{month:'long'})))+'</select><select id="stats-range-year" aria-label="Rok kalendáře">'+options(years,String(y))+'</select><button type="button" data-range-nav="1" aria-label="Další měsíc" '+(next.slice(0,7)>max.slice(0,7)?'disabled':'')+'>›</button></div><div class="stats-picker-week">'+['Po','Út','St','Čt','Pá','So','Ne'].map(x=>'<span>'+x+'</span>').join('')+'</div><div class="stats-picker-grid">'+cells+'</div><div class="stats-picker-summary" aria-live="polite">'+(from?esc(dateLabel(from)+(to?' – '+dateLabel(to):' · vyber konec')):'Vyber začátek období')+'</div><div class="stats-picker-actions"><button type="button" data-range-reset>Vymazat</button><button type="button" data-range-cancel>Zrušit</button><button type="button" data-range-apply '+(!from||!to?'disabled':'')+'>Použít</button></div></div>';
+}
+function refreshRange(focus){
+ const popup=root.querySelector('.stats-range-popup');if(!popup||!rangeDraft)return;
+ const trigger=popup.dataset.trigger;popup.outerHTML=rangeHTML();
+ const next=root.querySelector('.stats-range-popup');next.dataset.trigger=trigger;
+ if(focus)next.querySelector(focus)?.focus({preventScroll:true});
+}
+function openRange(button){
+ if(button.getAttribute('aria-expanded')==='true'){closePeriodPopup();return;}
+ const kind=button.dataset.rangeKind,p=interval(),prev=previousInterval(p.from,p.to);
+ const from=kind==='compare'?state.compareFrom||prev.from:p.from,to=kind==='compare'?state.compareTo||prev.to:p.to;
+ const min=state.db.minDate||closedDate(),max=closedDate(),anchor=validDate(from)&&from>=min&&from<=max?from:max;
+ const draft={kind,from:validDate(from)&&from>=min&&from<=max?from:'',to:validDate(to)&&to>=min&&to<=max?to:'',view:anchor.slice(0,7)+'-01'};
+ rangeDraft=draft;const html=rangeHTML();const popup=placePopup(button,html);rangeDraft=draft;popup.querySelector('.range-edge:not(:disabled), .stats-picker-day:not(:disabled)')?.focus({preventScroll:true});
+}
+function pickerSelect(id,label,options,value){
+ const display=options.find(x=>x[0]===value)?.[1]||value;
+ return '<div class="stats-picker-wrap"><button type="button" id="'+id+'" class="stats-picker-button" data-period-picker="'+id+'" aria-label="'+esc(label+': '+display)+'" aria-haspopup="dialog" aria-expanded="false"><span>'+esc(display)+'</span><span class="stats-picker-chevron" aria-hidden="true">⌄</span></button><template data-picker-options="'+id+'">'+options.map(([k,v])=>'<button type="button" data-period-option="'+esc(k)+'" aria-pressed="'+(k===value)+'">'+esc(v)+'</button>').join('')+'</template></div>';
+}
+function choosePeriod(id,value){
+ const keys={'stats-period':'period','stats-year':'year','stats-month':'month'};
+ state[keys[id]]=value;state.drill=null;
+ if(id==='stats-period'&&value==='last30')rollingEnd='';
+ if(state.period==='all'&&!state.manual)state.compare=false;
+ closePeriodPopup(false);render();
+ const trigger=document.getElementById(id);
+ if(id==='stats-period'&&value==='custom'){const range=document.getElementById('stats-range-main');if(range)openRange(range);}
+ else trigger?.focus({preventScroll:true});
+}
 function periodControls(years,from,to,prev){
  const movable=['year','month','last30'].includes(state.period),closed=dayAdd(today,-1);
  const latest=state.period==='last30'?to>=closed:state.period==='year'?Number(state.year)>=now.getFullYear():state.period==='month'?state.year+'-'+state.month>=today.slice(0,7):true;
  const opts=[['year','Rok'],['month','Měsíc'],['last30','Posledních 30 dní'],['all','Celá historie'],['custom','Vlastní rozsah']];
- const select=(id,label,options,value)=>'<select class="stats-period-select" id="'+id+'" aria-label="'+label+'">'+options.map(([k,v])=>'<option value="'+esc(k)+'" '+(k===value?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select>';
- const dates=(id,label,value)=>'<label class="stats-date-inline"><span>'+label+'</span><input type="date" id="'+id+'" aria-label="'+label+'" max="'+closed+'" value="'+esc(value)+'"></label>';
- return '<div class="stats-period-bar"><button type="button" class="stats-nav-button" id="stats-prev" aria-label="Předchozí období" '+(!movable?'disabled':'')+'>‹</button><div class="stats-period-inline">'+select('stats-period','Druh období',opts,state.period)+(['year','month'].includes(state.period)?select('stats-year','Rok',years.map(y=>[y,y]),state.year):'')+(state.period==='month'?select('stats-month','Měsíc',Array.from({length:12},(_,i)=>[String(i+1).padStart(2,'0'),new Date(2000,i,1).toLocaleDateString('cs-CZ',{month:'long'})]),state.month):'')+(state.period==='custom'?dates('stats-from','Od',state.from||from)+dates('stats-to','Do',state.to||to):'')+(state.period==='last30'||state.period==='all'?'<span class="stats-inline-range">'+esc(dateLabel(from)+' – '+dateLabel(to))+'</span>':'')+'</div><button type="button" class="stats-nav-button" id="stats-next" aria-label="Následující období" '+(!movable||latest?'disabled':'')+'>›</button><div class="stats-compare-wrap"><button type="button" class="stats-nav-button stats-compare-icon" id="stats-compare" aria-label="Porovnat období" title="Porovnat období" aria-pressed="'+state.compare+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 19V5M3 19h18M6 15l4-5 4 3 6-7M15 6h5v5"/></svg></button>'+(state.compare?'<div class="stats-compare-pop"><button type="button" class="stats-line-more" id="stats-manual" aria-pressed="'+state.manual+'">'+(state.manual?'Automatické srovnání':'Vlastní srovnání')+'</button>'+(state.manual?dates('stats-compare-from','Srovnat od',state.compareFrom)+dates('stats-compare-to','Srovnat do',state.compareTo):'<small>'+esc(dateLabel(prev.from)+' – '+dateLabel(prev.to))+'</small>')+'</div>':'')+'</div></div>'+(state.drill?'<div class="stats-selected"><span>'+esc(dateLabel(from)+' – '+dateLabel(to))+'</span><button type="button" id="stats-back" class="ui-control">Zpět na období</button></div>':'');
+ const select=pickerSelect;
+ return '<div class="stats-period-bar"><button type="button" class="stats-nav-button" id="stats-prev" aria-label="Předchozí období" '+(!movable?'disabled':'')+'>‹</button><div class="stats-period-inline">'+select('stats-period','Druh období',opts,state.period)+(['year','month'].includes(state.period)?select('stats-year','Rok',years.map(y=>[y,y]),state.year):'')+(state.period==='month'?select('stats-month','Měsíc',Array.from({length:12},(_,i)=>[String(i+1).padStart(2,'0'),new Date(2000,i,1).toLocaleDateString('cs-CZ',{month:'long'})]),state.month):'')+(state.period==='custom'?'<div class="stats-picker-wrap">'+rangeButton('main',from,to)+'</div>':'')+(state.period==='last30'||state.period==='all'?'<span class="stats-inline-range">'+esc(dateLabel(from)+' – '+dateLabel(to))+'</span>':'')+'</div><button type="button" class="stats-nav-button" id="stats-next" aria-label="Následující období" '+(!movable||latest?'disabled':'')+'>›</button><div class="stats-compare-wrap"><button type="button" class="stats-nav-button stats-compare-icon" id="stats-compare" aria-label="Porovnat období" title="Porovnat období" aria-pressed="'+state.compare+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 19V5M3 19h18M6 15l4-5 4 3 6-7M15 6h5v5"/></svg></button>'+(state.compare?'<div class="stats-compare-pop"><button type="button" class="stats-line-more" id="stats-manual" aria-pressed="'+state.manual+'">'+(state.manual?'Automatické srovnání':'Vlastní srovnání')+'</button>'+(state.manual?'<div class="stats-picker-wrap">'+rangeButton('compare',state.compareFrom||prev.from,state.compareTo||prev.to)+'</div>':'<small>'+esc(dateLabel(prev.from)+' – '+dateLabel(prev.to))+'</small>')+'</div>':'')+'</div></div>'+(state.drill?'<div class="stats-selected"><span>'+esc(dateLabel(from)+' – '+dateLabel(to))+'</span><button type="button" id="stats-back" class="ui-control">Zpět na období</button></div>':'');
 }
 function render(){
+ closePeriodPopup(false);
  const {from,to}=interval(),valid=from<=to;
  const a=cachedAggregate(valid?from:null,valid?to:null);
  const prev=previousInterval(from,to),b=cachedAggregate(state.compare&&valid&&prev.from<=prev.to?prev.from:null,state.compare&&valid&&prev.from<=prev.to?prev.to:null);
@@ -360,9 +423,6 @@ function render(){
  if(state.tab==='shifts'&&valid)mountShifts(a,from,to);
  if(state.tab==='lines'&&valid)mountLines(a,b,from,to,prev);
  if(state.tab==='vehicles'&&valid)mountVehicles(a,b,from,to,prev);
- root.querySelector('#stats-period').value=state.period;
- if(root.querySelector('#stats-year'))root.querySelector('#stats-year').value=state.year;
- if(root.querySelector('#stats-month'))root.querySelector('#stats-month').value=state.month;
  if(focusedId)document.getElementById(focusedId)?.focus({preventScroll:true});
  const query=new URLSearchParams({tab:state.tab,period:state.period,year:state.year,month:state.month});if(state.from)query.set('from',state.from);if(state.to)query.set('to',state.to);if(state.selectedLine&&state.tab==='lines')query.set('line',state.selectedLine);if(state.period==='last30'&&rollingEnd)query.set('rollingEnd',rollingEnd);if(state.drill){query.set('drillFrom',state.drill.from);query.set('drillTo',state.drill.to);}history.replaceState(null,'',location.pathname+'?'+query);
 }
@@ -387,11 +447,26 @@ root.addEventListener('keydown',e=>{
 });
 root.addEventListener('change',e=>{
  const id=e.target.id,value=e.target.value;
+ if(rangeDraft&&['stats-range-month','stats-range-year'].includes(id)){const y=id==='stats-range-year'?value:rangeDraft.view.slice(0,4),m=id==='stats-range-month'?value:rangeDraft.view.slice(5,7);rangeDraft.view=y+'-'+m+'-01';refreshRange('#'+id);return;}
  if(id==='stats-calendar-year'){calendarYear=value;render();return;}
  const changes={'stats-period':'period','stats-year':'year','stats-month':'month','stats-from':'from','stats-to':'to','stats-compare-from':'compareFrom','stats-compare-to':'compareTo'};
  if(changes[id]){state[changes[id]]=value;state.drill=null;if(id==='stats-period'&&value==='last30')rollingEnd='';if(state.period==='all'&&!state.manual)state.compare=false;render()}
 });
 root.addEventListener('click',e=>{
+ const rp=e.target.closest('[data-range-kind]'),pp=e.target.closest('[data-period-picker]'),option=e.target.closest('[data-period-option]');
+ if(rp){openRange(rp);return;}
+ if(pp){if(pp.getAttribute('aria-expanded')==='true'){closePeriodPopup();return;}const tpl=pp.parentElement.querySelector('template');const id=pp.dataset.periodPicker;const popup=placePopup(pp,'<div class="stats-picker-popup stats-option-popup" role="dialog" aria-label="'+esc(pp.getAttribute('aria-label'))+'">'+tpl.innerHTML+'</div>');periodMenu=id;popup.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});return;}
+ if(option&&periodMenu){choosePeriod(periodMenu,option.dataset.periodOption);return;}
+ if(rangeDraft){
+  const nav=e.target.closest('[data-range-nav]'),day=e.target.closest('[data-range-date]');
+  if(nav){const d=new Date(rangeDraft.view+'T12:00:00');d.setMonth(d.getMonth()+Number(nav.dataset.rangeNav));rangeDraft.view=isoDate(d);refreshRange('[data-range-nav="'+nav.dataset.rangeNav+'"]');return;}
+  if(day){const date=day.dataset.rangeDate;if(!rangeDraft.from||rangeDraft.to){rangeDraft.from=date;rangeDraft.to='';}else{rangeDraft.to=date;if(rangeDraft.to<rangeDraft.from)[rangeDraft.from,rangeDraft.to]=[rangeDraft.to,rangeDraft.from];}refreshRange('[data-range-date="'+date+'"]');return;}
+  if(e.target.closest('[data-range-reset]')){rangeDraft.from='';rangeDraft.to='';refreshRange('[data-range-reset]');return;}
+  if(e.target.closest('[data-range-cancel]')){closePeriodPopup();return;}
+  if(e.target.closest('[data-range-apply]')&&rangeDraft.from&&rangeDraft.to){const {kind,from,to}=rangeDraft;if(kind==='compare'){state.compareFrom=from;state.compareTo=to;}else{state.period='custom';state.from=from;state.to=to;state.drill=null;}closePeriodPopup(false);render();document.getElementById('stats-range-'+kind)?.focus({preventScroll:true});return;}
+ }
+ if(!e.target.closest('.stats-picker-popup'))closePeriodPopup(false);
+
  const mini=e.target.closest('[data-overview-kind]');if(mini){const kind=mini.dataset.overviewKind,code=mini.dataset.overviewCode;state.tab=kind;state.selectedLine=kind==='lines'?code:null;if(kind==='vehicles')selectedFamily=code;render();if(kind==='shifts')root.querySelector('[data-depot-mode]')?.scrollIntoView({block:'center'});return;}
  const mf=e.target.closest('[data-milestone-filter]');if(mf){milestoneFilter=mf.dataset.milestoneFilter;milestoneExpanded=false;render();return;}if(e.target.closest('[data-milestone-expand]')){milestoneExpanded=!milestoneExpanded;render();return;}
  const fm=e.target.closest('[data-family-metric]'),sf=e.target.closest('[data-select-family]'),vm=e.target.closest('[data-vehicle-metric]');if(fm){familyMetric=fm.dataset.familyMetric;render();return;}if(sf){selectedFamily=sf.dataset.selectFamily;render();root.querySelector('[data-select-family][aria-pressed=true]')?.focus({preventScroll:true});return;}if(vm){vehicleMetric=vm.dataset.vehicleMetric;render();return;}if(e.target.closest('[data-vehicle-expand]')){vehicleExpanded=!vehicleExpanded;render();return;}if(e.target.closest('[data-family-vehicles]')){vehicleFamilyOnly=!vehicleFamilyOnly;vehicleExpanded=false;render();root.querySelector('#stats-vehicle-ranking')?.scrollIntoView({block:'nearest'});return;}
@@ -408,5 +483,7 @@ root.addEventListener('click',e=>{
  if(e.target.closest('#stats-compare')){state.compare=!state.compare;if(state.period==='all'&&state.compare){state.manual=true;state.compareFrom=state.compareFrom||interval().from;state.compareTo=state.compareTo||interval().to;}render();return}
  if(e.target.closest('#stats-manual')){if(!state.manual){const p=previousInterval(interval().from,interval().to);state.compareFrom=p.from;state.compareTo=p.to;}state.manual=!state.manual;if(state.period==='all'&&!state.manual)state.compare=false;render()}
 });
+document.addEventListener('click',e=>{if(!root.contains(e.target))closePeriodPopup(false);});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&root.querySelector('.stats-picker-popup')){e.preventDefault();closePeriodPopup();}});
 window.TramStatsData.load().then(db=>{state.db=db;status.textContent='';render()}).catch(error=>Shared.reportError(status,'Statistiky se nepodařilo načíst.',error));
 })();
