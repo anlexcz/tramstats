@@ -364,7 +364,7 @@ function openRange(button){
  if(button.getAttribute('aria-expanded')==='true'){closePeriodPopup();return;}
  const kind=button.dataset.rangeKind,p=interval(),prev=previousInterval(p.from,p.to);
  const from=kind==='compare'?state.compareFrom||prev.from:p.from,to=kind==='compare'?state.compareTo||prev.to:p.to;
- const min=state.db.minDate||closedDate(),max=closedDate(),anchor=validDate(from)&&from>=min&&from<=max?from:max;
+ const min=state.db.minDate||closedDate(),max=closedDate(),anchor=validDate(to)&&to>=min&&to<=max?to:validDate(from)&&from>=min&&from<=max?from:max;
  const draft={kind,from:validDate(from)&&from>=min&&from<=max?from:'',to:validDate(to)&&to>=min&&to<=max?to:'',view:anchor.slice(0,7)+'-01'};
  rangeDraft=draft;const html=rangeHTML();const popup=placePopup(button,html);rangeDraft=draft;popup.querySelector('.range-edge:not(:disabled), .stats-picker-day:not(:disabled)')?.focus({preventScroll:true});
 }
@@ -483,7 +483,9 @@ root.addEventListener('click',e=>{
  if(e.target.closest('#stats-compare')){state.compare=!state.compare;if(state.period==='all'&&state.compare){state.manual=true;state.compareFrom=state.compareFrom||interval().from;state.compareTo=state.compareTo||interval().to;}render();return}
  if(e.target.closest('#stats-manual')){if(!state.manual){const p=previousInterval(interval().from,interval().to);state.compareFrom=p.from;state.compareTo=p.to;}state.manual=!state.manual;if(state.period==='all'&&!state.manual)state.compare=false;render()}
 });
-document.addEventListener('click',e=>{if(!root.contains(e.target))closePeriodPopup(false);});
+// The original click target can be detached by refreshRange/render before bubbling reaches document.
+// composedPath preserves the original event route, unlike root.contains(e.target).
+document.addEventListener('click',e=>{if(!e.composedPath().includes(root))closePeriodPopup(false);});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&root.querySelector('.stats-picker-popup')){e.preventDefault();closePeriodPopup();}});
 window.TramStatsData.load().then(db=>{state.db=db;status.textContent='';render()}).catch(error=>Shared.reportError(status,'Statistiky se nepodařilo načíst.',error));
 })();
