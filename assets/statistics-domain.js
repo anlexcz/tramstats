@@ -217,13 +217,13 @@ function recordAnalysis(a,from,to,lineByCode=new Map()){
   const one=aggregate([s],lineByCode),km=kmOf(s),time=timeOf(s),r=Domain.blockRange(s.parts||[]);
   return {date:s.date,from:s.date,to:s.date,km:km.complete?km.value:null,time:time.complete?time.value:null,vehicles:one.vehicles,lines:one.lines,start:time.complete?r?.start:null,end:time.complete?r?.end:null};
  });
- for(const [key,label,unit,min] of [['km','Nejvyšší nájezd','km',false],['km','Nejnižší nenulový nájezd','km',true],['time','Nejdelší pracovní směna','time',false],['time','Nejkratší pracovní směna','time',true],['vehicles','Nejvíce různých vozů','count',false],['lines','Nejvíce různých linek','count',false]])extreme(result.day,key,label,unit,dayRows.map(x=>({...x,value:x[key]})),min);
+ for(const [key,label,unit,min] of [['km','Nejvyšší nájezd','km',false],['km','Nejnižší nájezd','km',true],['time','Nejdelší směna','time',false],['time','Nejkratší směna','time',true],['vehicles','Nejvíce různých vozů','count',false],['lines','Nejvíce různých linek','count',false]])extreme(result.day,key,label,unit,dayRows.map(x=>({...x,value:x[key]})),min);
  extreme(result.timing,'start','Nejčasnější nástup','clock',dayRows.map(x=>({...x,value:x.start})),true,true);
  extreme(result.timing,'end','Nejpozdější konec','clock',dayRows.map(x=>({...x,value:x.end})),false,true);
  const dates=[...new Set(a.w.map(s=>s.date))].sort(),runs=[];
  for(const date of dates){const last=runs.at(-1);if(last&&dayAdd(last.to,1)===date){last.to=date;last.value++;}else runs.push({from:date,to:date,value:1});}
- extreme(result.timing,'streak','Nejdelší pracovní série','days',runs);
- extreme(result.timing,'bp','Nejdelší evidovaná BP','time',a.w.flatMap(s=>s.breaksAvailable===true?(s.breaks||[]).map(b=>({date:s.date,value:Domain.blockRange([b])?.duration})):[]));
+ extreme(result.timing,'streak','Nejdelší série směn','days',runs);
+ extreme(result.timing,'bp','Nejdelší BP','time',a.w.flatMap(s=>s.breaksAvailable===true?(s.breaks||[]).map(b=>({date:s.date,value:Domain.blockRange([b])?.duration})):[]));
  for(const grain of ['month','year']){
   const groups=series(a,from,to,grain,'km').filter(x=>grain==='year'?x.from===x.key+'-01-01'&&x.to===x.key+'-12-31':x.from===x.key+'-01'&&x.to===x.key+'-'+String(new Date(Number(x.key.slice(0,4)),Number(x.key.slice(5,7)),0).getDate()).padStart(2,'0')).filter(x=>!x.missing).map(x=>{
    const agg=aggregate(a.rows.filter(s=>s.date>=x.from&&s.date<=x.to),lineByCode);
@@ -238,7 +238,6 @@ function recordAnalysis(a,from,to,lineByCode=new Map()){
  const carRows=[...a.vehicleMap.values()].map(x=>({code:x.name,value:x.days.size,km:metric(x.kmItems)}));
  extreme(result.lines,'line','Nejčastější linka','count',lineRows);
  extreme(result.lines,'line','Nejvíce kilometrů na lince','km',lineRows.map(x=>({...x,value:x.km.complete?x.km.value:null})));
- extreme(result.lines,'line','Nejméně časté linky','count',lineRows,true);
  extreme(result.vehicles,'vehicle','Nejčastější vůz','count',carRows);
  extreme(result.vehicles,'vehicle','Nejvíce kilometrů s vozem','km',carRows.map(x=>({...x,value:x.km.complete?x.km.value:null})));
  extreme(result.vehicles,'family','Nejvíce směn s typem','count',[...a.familyMap.values()].map(x=>({code:x.name,value:x.shifts.size})));

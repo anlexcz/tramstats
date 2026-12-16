@@ -363,15 +363,23 @@ function mountOverview(a,b,from,to,prev){
 }
 function recordStats(a,from,to){
  const r=Stats.recordAnalysis(a,from,to,state.db.indexes.lineByCode);
- const fmt=(v,u)=>u==='km'?format(v,1)+' km':u==='time'?duration(v)+' h':u==='clock'?String(Math.floor(v/60)%24).padStart(2,'0')+':'+String(v%60).padStart(2,'0')+(v>=1440?' (+1 den)':''):u==='days'?format(v,0)+' dní':format(v,0)+' ×';
+ const fmt=(v,u)=>u==='km'?[format(v,1),'km']:u==='time'?[duration(v),'h']:u==='clock'?[String(Math.floor(v/60)%24).padStart(2,'0')+':'+String(v%60).padStart(2,'0'),v>=1440?'+1 den':'']:u==='days'?[format(v,0),v===1?'den':v>=2&&v<=4?'dny':'dní']:[format(v,0),'×'];
  const link=(x,scope,key)=>{
   if(x.code){if(key==='family')return '<span class="stats-line-chip">'+esc(x.code)+'</span>';return '<a class="stats-line-chip" href="'+(key==='line'?statHref('lines',{line:x.code,period:'custom',from,to}):'vuz/'+encodeURIComponent(x.code)+'/')+'">'+esc(x.code)+'</a>';}
   if(x.date)return '<a class="stats-line-chip" href="'+shiftHref(x.date)+'">'+esc(dateLabel(x.date))+'</a>';
   const label=scope==='month'?monthLabel(x.from):scope==='year'?x.from.slice(0,4):dateLabel(x.from)+' – '+dateLabel(x.to);
   return '<a class="stats-line-chip" href="'+statHref('overview',{period:'custom',from:x.from,to:x.to})+'">'+esc(label)+'</a>';
  };
- const recordsList=(items,scope)=>items.length?'<div class="stats-record-list stats-record-enter">'+items.map(x=>{const icon=x.unit==='km'?'km':x.unit==='time'||x.unit==='clock'?'time':x.key==='vehicle'||x.key==='vehicles'||x.key==='family'?'vehicle':'type',links=x.entries.map(e=>link(e,scope,x.key));return '<div class="stats-record-row"><div class="stats-record-main">'+calIcon(icon)+'<div><span>'+esc(x.label)+'</span><div class="stats-record-links">'+links.slice(0,5).join('')+(links.length>5?'<details><summary>Další ('+(links.length-5)+')</summary><div class="stats-record-extra">'+links.slice(5).join('')+'</div></details>':'')+'</div></div></div><strong>'+esc(fmt(x.value,x.unit))+'</strong></div>';}).join('')+'</div>':'<div class="empty empty--inline">Žádné doložené rekordy.</div>';
- return panel('Rekordy směn',recordsList(r.day,'day'))+panel('Časové rekordy',recordsList(r.timing,'timing'))+(r.month.length?panel('Měsíční rekordy',recordsList(r.month,'month')):'')+(r.year.length?panel('Roční rekordy',recordsList(r.year,'year')):'')+panel('Rekordy linek',recordsList(r.lines,'lines'))+panel('Rekordy vozů',recordsList(r.vehicles,'vehicles'));
+ const specialIcons={start:'<path d="M3 18h18M5 22h14M7 15a5 5 0 0 1 10 0M12 2v3M4 7l2 2m12 0 2-2"/>',end:'<path d="M20 15a9 9 0 0 1-11-11 9 9 0 1 0 11 11Z"/>',bp:'<path d="M4 9h12v5a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V9Zm12 1h2a3 3 0 0 1 0 6h-3M3 21h16M8 3v3m4-3v3"/>',streak:'<rect x="3" y="5" width="18" height="16"/><path d="M7 3v4m10-4v4M3 10h18m-14 5h10"/>'};
+ const recordsList=(items,scope)=>items.length?'<div class="stats-record-list stats-record-enter">'+items.map(x=>{
+ const codeScope=scope==='lines'||scope==='vehicles',icon=x.unit==='km'?'km':x.unit==='time'||x.unit==='clock'?'time':x.key==='vehicle'||x.key==='vehicles'||x.key==='family'?'vehicle':'type';
+ const entries=[...x.entries].sort((a,b)=>a.code&&b.code?String(a.code).localeCompare(String(b.code),'cs',{numeric:true}):0),links=entries.map(e=>link(e,scope,x.key));
+ const [value,unit]=fmt(x.value,x.unit),valueUnit=codeScope&&x.unit==='count'?(x.value===1?'směna':x.value<=4?'směny':'směn'):x.key==='vehicles'&&x.unit==='count'?(x.value===1?'vůz':x.value<=4?'vozy':'vozů'):x.key==='lines'&&x.unit==='count'?(x.value===1?'linka':x.value<=4?'linky':'linek'):unit;
+ const iconHtml=specialIcons[x.key]?'<svg viewBox="0 0 24 24" aria-hidden="true">'+specialIcons[x.key]+'</svg>':calIcon(icon);
+ const chips='<div class="stats-record-links'+(codeScope?' stats-record-codes':'')+'">'+links.slice(0,5).join('')+(links.length>5?'<details><summary>Další ('+(links.length-5)+')</summary><div class="stats-record-extra">'+links.slice(5).join('')+'</div></details>':'')+'</div>';
+ return '<div class="stats-record-row'+(codeScope?' stats-record-code-row':'')+'"><div class="stats-record-main">'+iconHtml+'<div><span>'+esc(x.label)+'</span>'+chips+'</div></div><strong class="stats-record-value">'+esc(value)+(valueUnit?' <small>'+esc(valueUnit)+'</small>':'')+'</strong></div>';
+ }).join('')+'</div>':'<div class="empty empty--inline">Žádné doložené rekordy.</div>';
+ return '<div class="stats-record-grid">'+panel('Rekordy směn',recordsList(r.day,'day'))+panel('Časové rekordy',recordsList(r.timing,'timing'))+(r.month.length?panel('Měsíční rekordy',recordsList(r.month,'month')):'')+(r.year.length?panel('Roční rekordy',recordsList(r.year,'year')):'')+panel('Rekordy linek',recordsList(r.lines,'lines'))+panel('Rekordy vozů',recordsList(r.vehicles,'vehicles'))+'</div>';
 }
 const aggregationCache=new Map();
 function cachedAggregate(from,to){const key=from+'|'+to;if(!aggregationCache.has(key)){if(aggregationCache.size>=12)aggregationCache.delete(aggregationCache.keys().next().value);aggregationCache.set(key,aggregate(from&&to?range(from,to):[]));}return aggregationCache.get(key);}
