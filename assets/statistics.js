@@ -14,7 +14,7 @@ const format=(n,digits=1)=>new Intl.NumberFormat('cs-CZ',{maximumFractionDigits:
 const duration=v=>v==null?'—':Math.floor(Math.round(v)/60)+':'+String(Math.round(v)%60).padStart(2,'0');
 const yearEnd=y=>y+'-12-31';
 const monthEnd=m=>dayAdd(m+'-01',new Date(Number(m.slice(0,4)),Number(m.slice(5,7)),0).getDate()-1);
-const state={db:null,tab:'overview',period:'year',year:String(now.getFullYear()),month:String(now.getMonth()+1).padStart(2,'0'),from:'',to:'',compare:false,drill:null,selectedLine:null};
+const state={db:null,tab:'overview',period:'last30',year:String(now.getFullYear()),month:String(now.getMonth()+1).padStart(2,'0'),from:'',to:'',compare:false,drill:null,selectedLine:null};
 const params=new URLSearchParams(location.search);
 if(['distance','time'].includes(params.get('tab')))state.tab='overview';
 if(params.get('tab')==='depots')state.tab='shifts';
