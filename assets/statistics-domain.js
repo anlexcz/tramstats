@@ -118,7 +118,7 @@ function milestones(rows){
  return out;
 }
 function shiftAnalysis(a){
- const starts=Array(24).fill(0),lengths=Array(7).fill(0),weekdays=Array(7).fill(0),types=new Map(),reserve={only:0,withDrive:0,other:0,minutes:[]},bp={count:0,days:0,minutes:[],available:a.w.every(s=>s.breaksAvailable===true)},times=[];
+ const starts=Array(24).fill(0),lengths=Array(13).fill(0),weekdays=Array(7).fill(0),types=new Map(),reserve={only:0,withDrive:0,other:0,minutes:[]},bp={count:0,days:0,minutes:[],available:a.w.every(s=>s.breaksAvailable===true)},times=[];
  let missingStarts=0,missingLengths=0;
  for(const s of a.rows){
   if(!s.actualShift)continue;
@@ -126,7 +126,7 @@ function shiftAnalysis(a){
  }
  for(const s of a.w){
   const ps=s.parts||[],first=ps[0],h=first?.start&&Number(first.start.split(':')[0]);if(Number.isInteger(h)&&h>=0&&h<24)starts[h]++;else missingStarts++;
-  const m=timeOf(s);if(m.complete&&m.value!=null){times.push(m.value);lengths[Math.min(6,Math.floor(m.value/120))]++;}else missingLengths++;
+  const m=timeOf(s);if(m.complete&&m.value!=null){times.push(m.value);lengths[Math.min(12,Math.floor(m.value/60))]++;}else missingLengths++;
   weekdays[(new Date(s.date+'T12:00:00').getDay()+6)%7]++;
   const codes=p=>String(p.line||'').split('+').filter(Boolean);
   const isReserve=p=>codes(p).length>0&&codes(p).every(c=>c==='Z'||p.lineParts?.find(l=>l.line===c)?.lineMeta?.category==='reserve');
