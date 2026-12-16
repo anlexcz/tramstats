@@ -118,15 +118,16 @@ function milestones(rows){
  return out;
 }
 function shiftAnalysis(a){
- const starts=Array(24).fill(0),lengths=Array(13).fill(0),weekdays=Array(7).fill(0),types=new Map(),reserve={only:0,withDrive:0,other:0,minutes:[]},bp={count:0,days:0,minutes:[],available:a.w.every(s=>s.breaksAvailable===true)},times=[];
- let missingStarts=0,missingLengths=0;
+ const starts=Array(24).fill(0),ends=Array(24).fill(0),lengths=[],weekdays=Array(7).fill(0),types=new Map(),reserve={only:0,withDrive:0,other:0,minutes:[]},bp={count:0,days:0,minutes:[],available:a.w.every(s=>s.breaksAvailable===true)},times=[];
+ let missingStarts=0,missingEnds=0,missingLengths=0;
  for(const s of a.rows){
   if(!s.actualShift)continue;
   const t=Shared.shiftType(s.actualShift,s.shiftType),item=types.get(s.actualShift)||{name:t.label,count:0,category:t.category,time:[]};item.count++;if(work(s))item.time.push(timeOf(s));types.set(s.actualShift,item);
  }
  for(const s of a.w){
   const ps=s.parts||[],first=ps[0],h=first?.start&&Number(first.start.split(':')[0]);if(Number.isInteger(h)&&h>=0&&h<24)starts[h]++;else missingStarts++;
-  const m=timeOf(s);if(m.complete&&m.value!=null){times.push(m.value);lengths[Math.min(12,Math.floor(m.value/60))]++;}else missingLengths++;
+  const end=ps.at(-1)?.end,eh=typeof end==='string'&&/^\d{2}:\d{2}/.test(end)?Number(end.slice(0,2)):null;if(Number.isInteger(eh)&&eh>=0&&eh<24)ends[eh]++;else missingEnds++;
+  const m=timeOf(s);if(m.complete&&m.value!=null){times.push(m.value);const hour=Math.floor(m.value/60);lengths[hour]=(lengths[hour]||0)+1;}else missingLengths++;
   weekdays[(new Date(s.date+'T12:00:00').getDay()+6)%7]++;
   const codes=p=>String(p.line||'').split('+').filter(Boolean);
   const isReserve=p=>codes(p).length>0&&codes(p).every(c=>c==='Z'||p.lineParts?.find(l=>l.line===c)?.lineMeta?.category==='reserve');
@@ -135,7 +136,7 @@ function shiftAnalysis(a){
   if(s.breaksAvailable===true){const bs=s.breaks||[];bp.count+=bs.length;if(bs.length)bp.days++;for(const b of bs)bp.minutes.push(Domain.blockRange([b])?.duration??null);}
  }
  const set=new Set(a.w.map(s=>s.date));let streak=0;for(const date of set){if(set.has(dayAdd(date,-1)))continue;let n=0,day=date;while(set.has(day)){n++;day=dayAdd(day,1);}streak=Math.max(streak,n);}
- return {starts,lengths,weekdays,types,reserve,bp,missingStarts,missingLengths,avg:times.length?times.reduce((x,y)=>x+y,0)/times.length:null,streak};
+ return {starts,ends,lengths:Array.from(lengths,v=>v||0),weekdays,types,reserve,bp,missingStarts,missingEnds,missingLengths,avg:times.length?times.reduce((x,y)=>x+y,0)/times.length:null,streak};
 }
 function calendarDays(a,from,to,year,today){
  const rows=new Map(a.rows.map(s=>[s.date,s])),out=[];
