@@ -168,7 +168,7 @@ function lineDateChips(dates){
 }
 const lineRankRects=()=>new Map([...root.querySelectorAll('.stats-line-rank[data-select-line]')].map(el=>[el.dataset.selectLine,{top:el.getBoundingClientRect().top,width:el.querySelector('i')?.getBoundingClientRect().width||0}]));
 function animateLineRanks(before){
- if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ if(window.matchMedia('(prefers-reduced-motion: reduce)').matches||typeof Element.prototype.animate!=='function')return;
  root.querySelectorAll('.stats-line-rank[data-select-line]').forEach(el=>{const old=before.get(el.dataset.selectLine),bar=el.querySelector('i');if(old){const dy=old.top-el.getBoundingClientRect().top;if(dy)el.animate([{transform:'translateY('+dy+'px)'},{transform:'translateY(0)'}],{duration:280,easing:'ease-out'});if(bar&&bar.getBoundingClientRect().width)bar.animate([{width:old.width+'px'},{width:bar.getBoundingClientRect().width+'px'}],{duration:280,easing:'ease-out'});}else el.animate([{opacity:0,transform:'translateY(-5px)'},{opacity:1,transform:'translateY(0)'}],{duration:220,easing:'ease-out'});});
 }
 function lineStats(a,b,from,to){
@@ -363,7 +363,7 @@ function pickerSelect(id,label,options,value){
 }
 function choosePeriod(id,value){
  const keys={'stats-period':'period','stats-year':'year','stats-month':'month'};
- state[keys[id]]=value;state.drill=null;
+ state[keys[id]]=value;if(state.year===today.slice(0,4)&&state.month>today.slice(5,7))state.month=today.slice(5,7);state.drill=null;
  if(id==='stats-period'&&value==='last30')rollingEnd='';
  if(state.period==='all')state.compare=false;
  closePeriodPopup(false);render();
@@ -372,11 +372,11 @@ function choosePeriod(id,value){
  else trigger?.focus({preventScroll:true});
 }
 function periodControls(years,from,to,prev){
- const movable=['year','month','last30'].includes(state.period),closed=dayAdd(today,-1);
+ const movable=['year','month','last30'].includes(state.period),closed=dayAdd(today,-1),min=state.db.minDate||closed,earliest=state.period==='year'?state.year<=min.slice(0,4):state.period==='month'?state.year+'-'+state.month<=min.slice(0,7):from<=min;
  const latest=state.period==='last30'?to>=closed:state.period==='year'?Number(state.year)>=now.getFullYear():state.period==='month'?state.year+'-'+state.month>=today.slice(0,7):true;
  const opts=[['year','Rok'],['month','Měsíc'],['last30','Posledních 30 dní'],['all','Celá historie'],['custom','Vlastní rozsah']];
  const select=pickerSelect;
- return '<div class="stats-period-bar"><button type="button" class="stats-nav-button" id="stats-prev" aria-label="Předchozí období" '+(!movable?'disabled':'')+'>‹</button><div class="stats-period-inline">'+select('stats-period','Druh období',opts,state.period)+(['year','month'].includes(state.period)?select('stats-year','Rok',years.map(y=>[y,y]),state.year):'')+(state.period==='month'?select('stats-month','Měsíc',Array.from({length:12},(_,i)=>[String(i+1).padStart(2,'0'),new Date(2000,i,1).toLocaleDateString('cs-CZ',{month:'long'})]),state.month):'')+(state.period==='custom'?'<div class="stats-picker-wrap">'+rangeButton('main',from,to)+'</div>':'')+(state.period==='last30'||state.period==='all'?'<span class="stats-inline-range">'+esc(dateLabel(from)+' – '+dateLabel(to))+'</span>':'')+'</div><button type="button" class="stats-nav-button" id="stats-next" aria-label="Následující období" '+(!movable||latest?'disabled':'')+'>›</button>'+(canCompare()?'<button type="button" class="stats-nav-button stats-compare-icon" id="stats-compare" aria-label="'+(state.compare?'Vypnout':'Zapnout')+' automatické srovnání" title="'+(state.compare?'Vypnout':'Zapnout')+' automatické srovnání" aria-pressed="'+state.compare+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 19V5M3 19h18M6 15l4-5 4 3 6-7M15 6h5v5"/></svg></button>':'')+'</div>'+(state.drill?'<div class="stats-selected"><span>'+esc(dateLabel(from)+' – '+dateLabel(to))+'</span><button type="button" id="stats-back" class="ui-control">Zpět na období</button></div>':'');
+ return '<div class="stats-period-bar"><button type="button" class="stats-nav-button" id="stats-prev" aria-label="Předchozí období" '+(!movable||earliest?'disabled':'')+'>‹</button><div class="stats-period-inline">'+select('stats-period','Druh období',opts,state.period)+(['year','month'].includes(state.period)?select('stats-year','Rok',years.map(y=>[y,y]),state.year):'')+(state.period==='month'?select('stats-month','Měsíc',Array.from({length:12},(_,i)=>[String(i+1).padStart(2,'0'),new Date(2000,i,1).toLocaleDateString('cs-CZ',{month:'long'})]).filter(([m])=>state.year+'-'+m<=today.slice(0,7)),state.month):'')+(state.period==='custom'?'<div class="stats-picker-wrap">'+rangeButton('main',from,to)+'</div>':'')+(state.period==='last30'||state.period==='all'?'<span class="stats-inline-range">'+esc(dateLabel(from)+' – '+dateLabel(to))+'</span>':'')+'</div><button type="button" class="stats-nav-button" id="stats-next" aria-label="Následující období" '+(!movable||latest?'disabled':'')+'>›</button>'+(canCompare()?'<button type="button" class="stats-nav-button stats-compare-icon" id="stats-compare" aria-label="'+(state.compare?'Vypnout':'Zapnout')+' automatické srovnání" title="'+(state.compare?'Vypnout':'Zapnout')+' automatické srovnání" aria-pressed="'+state.compare+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 19V5M3 19h18M6 15l4-5 4 3 6-7M15 6h5v5"/></svg></button>':'')+'</div>'+(state.drill?'<div class="stats-selected"><span>'+esc(dateLabel(from)+' – '+dateLabel(to))+'</span><button type="button" id="stats-back" class="ui-control">Zpět na období</button></div>':'');
 }
 function render(){
  closePeriodPopup(false);closeCalendarPopover();
@@ -384,7 +384,7 @@ function render(){
  if(!canCompare())state.compare=false;
  const a=Stats.withCoverage(cachedAggregate(valid?from:null,valid?to:null),from,to);
  const prev=previousInterval(from,to),b=state.compare&&valid?Stats.withCoverage(cachedAggregate(prev.from,prev.to),prev.from,prev.to):cachedAggregate(null,null);
- const years=[...new Set(state.db.shifts.map(s=>s.date.slice(0,4)))].sort().reverse();
+ const years=[...new Set(state.db.shifts.filter(s=>s.date<today).map(s=>s.date.slice(0,4)))].sort().reverse();
  if(!years.includes(state.year))years.unshift(state.year);
  const focusedId=root.contains(document.activeElement)?document.activeElement.id:'';
  let tablist=root.querySelector('.stats-tabs');
@@ -414,7 +414,7 @@ function render(){
  if(state.tab==='lines'&&valid)mountLines(a,b,from,to,prev);
  if(state.tab==='vehicles'&&valid)mountVehicles(a,b,from,to,prev);
  if(focusedId)document.getElementById(focusedId)?.focus({preventScroll:true});
- const query=new URLSearchParams({tab:state.tab,period:state.period,year:state.year,month:state.month});if(state.from)query.set('from',state.from);if(state.to)query.set('to',state.to);if(state.selectedLine&&state.tab==='lines')query.set('line',state.selectedLine);if(state.period==='last30'&&rollingEnd)query.set('rollingEnd',rollingEnd);if(state.drill){query.set('drillFrom',state.drill.from);query.set('drillTo',state.drill.to);}history.replaceState(null,'',location.pathname+'?'+query);
+ const query=new URLSearchParams({tab:state.tab,period:state.period,year:state.year,month:state.month});if(state.period==='custom'&&state.from)query.set('from',state.from);if(state.period==='custom'&&state.to)query.set('to',state.to);if(state.selectedLine&&state.tab==='lines')query.set('line',state.selectedLine);if(state.period==='last30'&&rollingEnd)query.set('rollingEnd',rollingEnd);if(state.drill){query.set('drillFrom',state.drill.from);query.set('drillTo',state.drill.to);}history.replaceState(null,'',location.pathname+'?'+query);
 }
 function selectTab(tab){
  if(state.tab!==tab.dataset.tab){
@@ -462,7 +462,7 @@ root.addEventListener('click',e=>{
  const mini=e.target.closest('[data-overview-kind]');if(mini){const kind=mini.dataset.overviewKind,code=mini.dataset.overviewCode;state.tab=kind;state.selectedLine=kind==='lines'?code:null;if(kind==='vehicles')selectedFamily=code;render();if(kind==='shifts')root.querySelector('[data-depot-mode]')?.scrollIntoView({block:'center'});return;}
 
  const fm=e.target.closest('[data-family-metric]'),sf=e.target.closest('[data-select-family]'),vm=e.target.closest('[data-vehicle-metric]');
- if(fm||vm||e.target.closest('[data-vehicle-expand]')){const before=new Map([...root.querySelectorAll('[data-select-family],[data-vehicle-rank]')].map(el=>[el.dataset.selectFamily||el.dataset.vehicleRank,el.getBoundingClientRect().top]));if(fm)familyMetric=fm.dataset.familyMetric;else if(vm)vehicleMetric=vm.dataset.vehicleMetric;else vehicleExpanded=!vehicleExpanded;render();if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)root.querySelectorAll('[data-select-family],[data-vehicle-rank]').forEach(el=>{const old=before.get(el.dataset.selectFamily||el.dataset.vehicleRank);if(old!=null)el.animate([{transform:'translateY('+(old-el.getBoundingClientRect().top)+'px)'},{transform:'translateY(0)'}],{duration:280,easing:'ease-out'});else el.animate([{opacity:0},{opacity:1}],{duration:220});});return;}
+ if(fm||vm||e.target.closest('[data-vehicle-expand]')){const before=new Map([...root.querySelectorAll('[data-select-family],[data-vehicle-rank]')].map(el=>[el.dataset.selectFamily||el.dataset.vehicleRank,el.getBoundingClientRect().top]));if(fm)familyMetric=fm.dataset.familyMetric;else if(vm)vehicleMetric=vm.dataset.vehicleMetric;else vehicleExpanded=!vehicleExpanded;render();if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&typeof Element.prototype.animate==='function')root.querySelectorAll('[data-select-family],[data-vehicle-rank]').forEach(el=>{const old=before.get(el.dataset.selectFamily||el.dataset.vehicleRank);if(old!=null)el.animate([{transform:'translateY('+(old-el.getBoundingClientRect().top)+'px)'},{transform:'translateY(0)'}],{duration:280,easing:'ease-out'});else el.animate([{opacity:0},{opacity:1}],{duration:220});});return;}
  if(sf){selectedFamily=sf.dataset.selectFamily;render();root.querySelector('[data-select-family][aria-pressed=true]')?.focus({preventScroll:true});if(window.matchMedia('(max-width:767px)').matches)root.querySelector('#stats-family-detail')?.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});return;}
  if(e.target.closest('[data-family-vehicles]')){vehicleFilter=selectedFamily||'';vehicleExpanded=false;render();root.querySelector('#stats-vehicle-ranking')?.scrollIntoView({block:'nearest',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});return;}
  const lm=e.target.closest('[data-line-metric]'),ls=e.target.closest('[data-select-line]'),lc=e.target.closest('[data-line-chart-metric]');if(lc){lineChartMetric=lc.dataset.lineChartMetric;render();return;}if(lm){const before=lineRankRects();lineMetric=lm.dataset.lineMetric;render();animateLineRanks(before);return;}if(ls){state.selectedLine=ls.dataset.selectLine;render();root.querySelector('.stats-line-rank[data-select-line][aria-pressed=true]')?.focus({preventScroll:true});if(window.matchMedia('(max-width: 767px)').matches)root.querySelector('#stats-line-detail')?.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});return;}if(e.target.closest('[data-line-expand]')){const before=lineRankRects();lineExpanded=!lineExpanded;render();animateLineRanks(before);return;}
@@ -482,5 +482,5 @@ document.addEventListener('click',e=>{if(!e.composedPath().includes(root))closeP
 document.addEventListener('pointerdown',e=>{if(calendarPopover&&!calendarPopover.contains(e.target)&&!e.target.closest('#shift-calendar'))closeCalendarPopover();});
 window.addEventListener('resize',closeCalendarPopover);window.addEventListener('scroll',closeCalendarPopover,{passive:true});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&calendarPopover){e.preventDefault();closeCalendarPopover();return;}if(e.key==='Escape'&&root.querySelector('.stats-picker-popup')){e.preventDefault();closePeriodPopup();}});
-window.TramStatsData.load().then(db=>{state.db=db;status.textContent='';render()}).catch(error=>Shared.reportError(status,'Statistiky se nepodařilo načíst.',error));
+window.TramStatsData.load().then(db=>{state.db=db;state.year=String(Math.max(Number((db.minDate||today).slice(0,4)),Math.min(now.getFullYear(),Number(state.year))));if(state.year===today.slice(0,4)&&state.month>today.slice(5,7))state.month=today.slice(5,7);status.textContent='';render()}).catch(error=>Shared.reportError(status,'Statistiky se nepodařilo načíst.',error));
 })();
