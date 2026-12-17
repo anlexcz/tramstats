@@ -115,7 +115,7 @@ if($relative==='assets/shared.js'){
     if(($user['role']??'')==='admin'){
         $source.="\n". "if(document.body.matches('.page-overview,.page-shifts')){const head=document.querySelector('.page-head');if(head&&!head.querySelector('.add-shift')){const a=document.createElement('a');a.className='ui-control is-primary add-shift';a.href='/tramstats/smena/nova/';a.textContent='+ Přidat směnu';head.append(a);}}";
     }
-    if(!$user)$source.="\n". "document.querySelector('header')?.insertAdjacentHTML('beforeend','<a class=\"ui-control\" href=\"/tramstats/login/\">Přihlásit se</a>');";
+    if(!$user)$source.="\n". "document.querySelector('header')?.insertAdjacentHTML('beforeend','<a id=\"ts-login-link\" class=\"ui-control\" href=\"/tramstats/login/\">Přihlásit se</a>');";
     if($user)$source.="\n". "(()=>{const clear=()=>{try{for(const key of Object.keys(sessionStorage))if(key.startsWith('tramstats-'))sessionStorage.removeItem(key);}catch{}};let busy=false;const verify=async()=>{if(busy)return;busy=true;try{const r=await fetch('/tramstats/api/?action=me',{cache:'no-store'});if(!r.ok||!(await r.json()).user){clear();location.replace('/tramstats/login/');}}catch{}finally{busy=false;}};window.addEventListener('pageshow',e=>{if(e.persisted)verify();});document.addEventListener('visibilitychange',()=>{if(!document.hidden)verify();});setInterval(()=>{if(!document.hidden)verify();},60000);})();";
     echo $source;return;
 }
