@@ -80,7 +80,7 @@ function admin_action(PDO $db,array $user,string $action): void {
         respond(200,['ok'=>true,'keys'=>$keys,'fields'=>$fields,'rows'=>$db->query($sql)->fetchAll()]);
     }
     if($action==='users'){
-        respond(200,['ok'=>true,'rows'=>$db->query('SELECT id,username,role,active FROM users ORDER BY username')->fetchAll()]);
+        respond(200,['ok'=>true,'rows'=>$db->query('SELECT u.id,u.username,u.role,u.active,(SELECT MAX(l.attempted_at) FROM login_attempts l WHERE l.user_id=u.id AND l.success=1) AS last_login FROM users u ORDER BY u.username')->fetchAll()]);
     }
     require_same_origin();
     if(($_SERVER['REQUEST_METHOD']??'')!=='POST')respond(405,['ok'=>false,'error'=>'POST required']);
