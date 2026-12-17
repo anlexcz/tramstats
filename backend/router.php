@@ -18,14 +18,20 @@ if ($relative === 'login/' || $relative === 'login') {
 }
 require_once __DIR__.'/bootstrap.php';
 require_once __DIR__.'/auth.php';
+require_once __DIR__.'/public-policy.php';
 $isAsset=str_starts_with($relative,'assets/');
 $isPublicStyle=$isAsset && preg_match('~^assets/[A-Za-z0-9_-]+\.css$~D',$relative);
 if(!$isPublicStyle){
     try {$db=tramstats_db();$user=session_user($db);}catch(Throwable $e){error_log($e->getMessage());http_response_code(503);exit;}
-    if(!$user){if($isAsset||str_starts_with($relative,'media/')){http_response_code(401);exit;}header('Location: /tramstats/login/');return;}
+    if(!$user){
+        if(!public_preview_enabled()){if($isAsset||str_starts_with($relative,'media/')){http_response_code(401);exit;}header('Location: /tramstats/login/');return;}
+        // F6.1: only preview media is exposed; public pages await the F6.2 UI.
+        if(!preg_match('~^media/photos/([1-9][0-9]{0,19})/(web|thumb)$~D',$relative)){http_response_code(403);exit;}
+    }
 }
 if(preg_match('~^media/photos/([1-9][0-9]{0,19})/(orig|web|thumb)$~D',$relative,$m)){
     if(!photos_v2($db)){http_response_code(404);return;}
+    if(!$user&&!public_media_allowed($m[1],$m[2],public_photo_ids($db,public_cutoff()))){http_response_code(404);return;}
     photo_media_serve($db,$m[1],$m[2]);return;
 }
 if(preg_match('~^media/photos/([a-f0-9]{32})/(original\.(jpg|png|webp)|web\.jpg|thumb\.jpg)$~D',$relative,$m)){
@@ -86,9 +92,12 @@ if ($ext === 'js' && $relative === 'assets/data.js') {
     $source = file_get_contents($file);
     $source = preg_replace_callback("~const API_URL='[^']+';~", static fn()=> "const API_URL='/tramstats/api/';", $source, 1, $count);
     if ($count !== 1) { http_response_code(500); exit; }
-    $source=str_replace("const CACHE_KEY='tramstats-db-v7-live-only';","const CACHE_KEY='tramstats-local-auth';",$source);
-    $source=str_replace('let raw=!options.force?readCache():null;','let raw=null;',$source);
-    $source=str_replace('writeCache(raw);','/* private data: no browser storage */',$source);
+    $source=preg_replace("~const CACHE_KEY='[^']+';~","const CACHE_KEY='tramstats-local-auth';",$source,1,$cacheCount);
+    if($cacheCount!==1){http_response_code(500);exit;}
+    $source=str_replace('let raw=!options.force?readCache():null;','let raw=null;',$source,$readCount);
+    if($readCount!==1){http_response_code(500);exit;}
+    $source=str_replace('writeCache(raw);','/* private data: no browser storage */',$source,$writeCount);
+    if($writeCount!==1){http_response_code(500);exit;}
     echo $source;
     return;
 }
@@ -98,7 +107,7 @@ if($relative==='assets/shared.js'){
     $source=str_replace("return /", "return location.pathname.includes('/kalendar/')?'calendar':location.pathname.includes('/sprava/')?'admin':/", $source);
     $source=str_replace("const pages=[","icons.calendar=icons.shifts;icons.admin=icons.overview;const pages=[",$source);
     $source=str_replace("Zdroj pravdy: Google Sheets · web je pouze pro čtení","Zdroj pravdy: MariaDB",$source);
-    $source.="\n". "document.querySelector('header')?.insertAdjacentHTML('beforeend','<button id=\"ts-logout\" type=\"button\">Odhlásit</button>');document.getElementById('ts-logout')?.addEventListener('click',async()=>{const r=await fetch('/tramstats/api/?action=logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(r.ok){sessionStorage.removeItem('tramstats-local-auth');location.replace('/tramstats/login/');}});";
+    $source.="\n". "document.querySelector('header')?.insertAdjacentHTML('beforeend','<button id=\"ts-logout\" type=\"button\">Odhlásit</button>');document.getElementById('ts-logout')?.addEventListener('click',async()=>{const r=await fetch('/tramstats/api/?action=logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(r.ok){for(const key of Object.keys(sessionStorage))if(key.startsWith('tramstats-'))sessionStorage.removeItem(key);location.replace('/tramstats/login/');}});";
     if($user['role']==='admin'){
         $source.="\n". "if(document.body.matches('.page-overview,.page-shifts')){const head=document.querySelector('.page-head');if(head&&!head.querySelector('.add-shift')){const a=document.createElement('a');a.className='ui-control is-primary add-shift';a.href='/tramstats/smena/nova/';a.textContent='+ Přidat směnu';head.append(a);}}";
     }

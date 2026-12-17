@@ -9,6 +9,15 @@ function public_line_code(string $code): string {
     if(preg_match('/^[0-9]{2}$/D',$code)&&(int)$code>=50&&(int)$code<=89&&$code!=='73')return 'MJ';
     return $code;
 }
+function public_preview_enabled(): bool {
+    return getenv('TRAMSTATS_PUBLIC_PREVIEW')==='1';
+}
+function public_shift_date_allowed(string $date,string $cutoff): bool {
+    return preg_match('/^\d{4}-\d{2}-\d{2}$/D',$date)===1 && checkdate((int)substr($date,5,2),(int)substr($date,8,2),(int)substr($date,0,4)) && $date<$cutoff;
+}
+function public_media_allowed(string $id,string $variant,array $ids): bool {
+    return in_array($variant,['web','thumb'],true)&&isset($ids[$id]);
+}
 function public_allowed_table(string $table): bool {
     return in_array($table,['shifts','shift_parts','shift_part_lines','vehicles','depots','lines','shift_types','photos','photo_variants','shift_photos','shift_part_photos','vehicle_photos'],true);
 }
@@ -38,7 +47,7 @@ function public_project_rows(string $table,array $rows,string $cutoff,array $pho
     foreach($rows as $row){
         if(in_array($table,['shifts','shift_parts','shift_part_lines','shift_photos','shift_part_photos'],true)){
             $date=$row[$table==='shifts'?'date':'shift_date']??null;
-            if(!is_string($date)||$date>=$cutoff)continue;
+            if(!is_string($date)||!public_shift_date_allowed($date,$cutoff))continue;
         }
         if($table==='shifts'&&empty($row['shift_type']))continue;
         if(in_array($table,['photos','photo_variants','shift_photos','shift_part_photos','vehicle_photos'],true)&&!isset($photoIds[$row[$table==='photos'?'id':'photo_id']??'']))continue;
@@ -61,5 +70,11 @@ function public_rows(PDO $db,string $table,string $cutoff): array {
     if(in_array($table,['photos','photo_variants','shift_photos','shift_part_photos','vehicle_photos'],true)&&!$photos)return [];
     $masked=[];
     if($table==='shift_parts')foreach(tramstats_rows($db,'shift_part_lines') as $line)if(public_line_code((string)$line['line'])!==(string)$line['line'])$masked[$line['shift_date'].'|'.$line['part_no']]=true;
-    return public_project_rows($table,tramstats_rows($db,$table),$cutoff,$photos,$masked);
+    $rows=tramstats_rows($db,$table);
+    if(in_array($table,['shift_parts','shift_part_lines','shift_photos','shift_part_photos'],true)){
+        $q=$db->prepare("SELECT date FROM shifts WHERE date<? AND shift_type IS NOT NULL AND shift_type<>''");
+        $q->execute([$cutoff]);$dates=array_fill_keys($q->fetchAll(PDO::FETCH_COLUMN),true);
+        $rows=array_values(array_filter($rows,static fn($row)=>isset($dates[$row['shift_date']??''])));
+    }
+    return public_project_rows($table,$rows,$cutoff,$photos,$masked);
 }

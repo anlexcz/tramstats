@@ -24,7 +24,7 @@ try {
     if(in_array($action,['login','logout','me'],true))auth_action($db,$action);
     $user=session_user($db);
     if(!$user){
-        if(getenv('TRAMSTATS_PUBLIC_PREVIEW')!=='1')respond(401,['ok'=>false,'error'=>'Login required']);
+        if(!public_preview_enabled())respond(401,['ok'=>false,'error'=>'Login required']);
         if($action!==''||($_SERVER['REQUEST_METHOD']??'')!=='GET')respond(403,['ok'=>false,'error'=>'Forbidden']);
         $table=$_GET['table']??'';
         if(!is_string($table)||!public_allowed_table($table))respond(403,['ok'=>false,'error'=>'Forbidden']);

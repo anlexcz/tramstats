@@ -12,3 +12,6 @@ check($r[0]['course']===null&&$r[0]['order_no']===null&&!isset($r[0]['note'])&&$
 check(!public_allowed_table('breaks')&&!public_allowed_table('rosters')&&!public_allowed_table('shift_courses'),'private tables denied');
 $r=public_project_rows('photos',[['id'=>'1','taken_at'=>'2026-12-15','description'=>'private'],['id'=>'2']],$cut,['1'=>true]);
 check(count($r)===1&&!isset($r[0]['description'])&&str_ends_with($r[0]['original_file'],'/web'),'photo allowlist');
+
+check(public_shift_date_allowed('2026-12-16',$cut)&&!public_shift_date_allowed($cut,$cut)&&!public_shift_date_allowed('2026-02-30',$cut),'valid historical dates only');
+check(public_media_allowed('1','web',['1'=>true])&&!public_media_allowed('1','orig',['1'=>true])&&!public_media_allowed('2','thumb',['1'=>true]),'media authorization');
