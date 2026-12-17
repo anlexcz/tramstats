@@ -122,17 +122,6 @@ function series(a,from,to,grain,field,cumulative=false){
  }
  return out;
 }
-const milestoneSteps={km:10000,time:60000,shifts:100,vehicles:50,lines:10};
-function milestones(rows){
- const sorted=workShifts(rows).sort((a,b)=>a.date.localeCompare(b.date)),out=[],totals={km:0,time:0,shifts:0,vehicles:0,lines:0},steps=milestoneSteps,seenVehicles=new Set(),seenLines=new Set(),seenFamilies=new Set();
- for(const s of sorted){
-  const old={...totals};totals.km+=kmOf(s).value??0;totals.time+=timeOf(s).value??0;totals.shifts++;
-  for(const p of s.parts||[]){for(const id of [p.frontVehicle,p.rearVehicle])if(id)seenVehicles.add(id);for(const l of (p.lineParts?.length?p.lineParts:String(p.line||'').split('+').filter(Boolean).map(line=>({line}))))if(l.line&&statisticalLine(l.line,l.lineMeta))seenLines.add(l.line);for(const family of [p.frontVehicle?(p.frontVehicleMeta?.family||p.vehicleType):null,p.rearVehicle?(p.rearVehicleMeta?.family||p.vehicleType):null])if(family&&!seenFamilies.has(family)){seenFamilies.add(family);out.push({kind:'family',value:family,date:s.date});}}
-  totals.vehicles=seenVehicles.size;totals.lines=seenLines.size;
-  for(const k of Object.keys(steps))for(let v=(Math.floor(old[k]/steps[k])+1)*steps[k];v<=totals[k];v+=steps[k])out.push({kind:k,value:v,date:s.date});
- }
- return out;
-}
 function shiftAnalysis(a){
  const starts=Array(24).fill(0),ends=Array(24).fill(0),lengths=[],weekdays=Array(7).fill(0),types=new Map(),reserve={only:0,withDrive:0,other:0,minutes:[]},bp={count:0,days:0,minutes:[],available:a.w.every(s=>s.breaksAvailable===true)},times=[];
  let missingStarts=0,missingEnds=0,missingLengths=0;
@@ -202,27 +191,8 @@ function familyAnalysis(a,code){
  }
  return {days,vehicles,shifts:days.size,km:metric([...days.values()].flat())};
 }
-function familyHistory(a,from,to,grain='year'){
- const buckets=grain==='week'?[]:series(a,from,to,grain,'km');
- if(grain==='week')for(let cursor=from;cursor<=to;){
-  const weekday=(new Date(cursor+'T12:00:00').getDay()+6)%7,end=dayAdd(cursor,6-weekday),last=end>to?to:end;
-  const bucket=series(a,cursor,last,'day','km');
-  buckets.push({key:cursor,from:cursor,to:last,complete:bucket.every(x=>x.complete),missing:bucket.reduce((n,x)=>n+x.missing,0)});
-  cursor=dayAdd(last,1);
- }
- return buckets.map(b=>{
-  const groups=new Map(),rows=a.w.filter(s=>s.date>=b.from&&s.date<=b.to);
-  for(const s of rows)for(const p of s.parts||[]){
-   const ids=[...new Set([p.frontVehicle,p.rearVehicle].filter(Boolean))];
-   const families=new Set(ids.map(id=>(id===p.frontVehicle?p.frontVehicleMeta:p.rearVehicleMeta)?.family||p.vehicleType||null));
-   const key=families.size===1&&![...families].includes(null)?[...families][0]:'__unknown';
-   const list=groups.get(key)||[];list.push(p.km);groups.set(key,list);
-  }
-  return {...b,groups:new Map([...groups].map(([key,v])=>[key,metric(v)]))};
- });
-}
 function recordAnalysis(a,from,to,lineByCode=new Map()){
- const result={day:[],month:[],year:[],career:[],timing:[],lines:[],vehicles:[]};
+ const result={day:[],month:[],year:[],timing:[],lines:[],vehicles:[]};
  const extreme=(target,key,label,unit,rows,min=false,allowZero=false)=>{
   const candidates=rows.filter(x=>Number.isFinite(x.value)&&(allowZero?x.value>=0:x.value>0));
   if(!candidates.length)return;
@@ -257,12 +227,8 @@ function recordAnalysis(a,from,to,lineByCode=new Map()){
  extreme(result.vehicles,'vehicle','Nejčastější vůz','count',carRows);
  extreme(result.vehicles,'vehicle','Nejvíce kilometrů s vozem','km',carRows.map(x=>({...x,value:x.km.complete?x.km.value:null})));
  extreme(result.vehicles,'family','Nejvíce směn s typem','count',[...a.familyMap.values()].map(x=>({code:x.name,value:x.shifts.size})));
- result.career=[...result.timing.filter(x=>x.key==='streak'),...result.lines.slice(0,1),...result.vehicles.slice(0,1)];
+
  return result;
 }
-function careerProgress(a){
- const current={km:a.km.value,time:a.time.value,shifts:a.shifts,vehicles:a.vehicles,lines:a.lines};
- return Object.entries(milestoneSteps).map(([kind,step])=>{const value=current[kind];const base=value==null?null:Math.floor(value/step)*step;return {kind,value,base,next:base==null?null:base+step,remaining:base==null?null:base+step-value,progress:base==null?null:(value-base)/step,complete:kind==='km'?a.km.complete:kind==='time'?a.time.complete:true};});
-}
-window.TramStatsStatisticsDomain={withCoverage,alignComparison,recordAnalysis,careerProgress,firstVehicles,familyAnalysis,familyHistory,lineAnalysis,lineSeries,shiftAnalysis,calendarDays,series,milestones,aggregate,monthly,kmOf,timeOf,previousYearDate,cumulativeMonths,statisticalLine};
+window.TramStatsStatisticsDomain={withCoverage,alignComparison,recordAnalysis,firstVehicles,familyAnalysis,lineAnalysis,lineSeries,shiftAnalysis,calendarDays,series,aggregate,monthly,kmOf,timeOf,previousYearDate,cumulativeMonths,statisticalLine};
 })();

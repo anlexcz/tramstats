@@ -269,8 +269,8 @@ assert.match(read('assets/shared.js'), /\['statistics','Statistiky','statistiky\
 assert.match(read('assets/shift-detail.js'), /tab=lines&period=all/);
 assert.match(read('assets/vehicle-detail.js'), /tab=vehicles/);
 assert.match(read('assets/dashboard-v2.js'), /tab=depots/);
-assert.match(read('assets/statistics.js'), /data-month/);
-assert.match(read('assets/statistics.js'), /stats-history/);
+assert.match(read('assets/statistics.js'), /data-heat-year/);
+assert.doesNotMatch(read('assets/statistics.js'), /data-milestone|family-history-chart/);
 assert.match(read('assets/statistics.js'), /s\.date<today/);
 assert.match(read('smeny/index.html'), /Statistiky směn/);
 assert.equal(exists('shifts/index.html'),false);
@@ -279,3 +279,18 @@ assert.match(read('assets/app.js'), /path==='smeny'/);
 for(const path of ['assets/dashboard-v2.js','assets/statistics.js','assets/shift-detail.js'])assert.doesNotMatch(read(path), /href="shifts\//);
 assert.match(read('vozy/index.html'), /Statistiky vozů/);
 console.log('PASS: statistics navigation and cross-link integrity');
+
+// F5 final regression: coverage, positive mileage minimum and leap alignment.
+const auditRows=[{date:'2026-01-01',actualShift:'R',parts:[{partNo:1,km:0,start:'04:00',end:'12:00'}]},{date:'2026-01-02',actualShift:'R',parts:[{partNo:1,km:10,start:'20:00',end:'02:00'}]},{date:'2026-01-03',actualShift:'R',parts:[{partNo:1,km:null,start:'04:00',end:'12:00'}]},{date:'2026-01-04',actualShift:'R',parts:[{partNo:1,km:10,start:'04:00',end:'12:00'}]}];
+const auditAg=stats.aggregate(auditRows),auditRecords=stats.recordAnalysis(auditAg,'2026-01-01','2026-01-15');
+assert.equal(auditRecords.day.find(x=>x.label==='Nejnižší nájezd').value,10);
+assert.equal(auditRecords.day.find(x=>x.label==='Nejnižší nájezd').entries.length,2);
+assert.equal(auditRecords.timing.find(x=>x.key==='end').value,1560);
+assert.equal(stats.withCoverage(auditAg,'2026-01-01','2026-01-05').missingDays,1);
+assert.equal(stats.withCoverage(auditAg,'2026-01-01','2026-01-05').km.complete,false);
+assert.equal(stats.withCoverage(stats.aggregate([{date:'2026-01-01',actualShift:'V',parts:[]}]),'2026-01-01','2026-01-01').km.value,0);
+assert.equal(stats.series(auditAg,'2026-01-02','2026-01-02','month','km')[0].value,10);
+assert.equal(stats.alignComparison([{key:'2024-02-28'},{key:'2024-02-29'},{key:'2024-03-01'}],[{key:'2023-02-28',value:1},{key:'2023-03-01',value:2}],'day',true).map(x=>x?.value).join(','),'1,,2');
+assert.equal(stats.calendarDays({rows:[]},'2024-01-01','2024-12-31','2024','2025-01-01').length,366);
+assert.doesNotMatch(read('assets/statistics-domain.js'),/function (milestones|careerProgress|familyHistory)\(/);
+console.log('PASS: final statistics coverage, comparison, records and calendar regressions');
