@@ -49,7 +49,7 @@ function rosterCode(key){
  return rosterDays.get(String(r.id)+'|'+(((diff%n)+n)%n+1))||'';
 }
 function performance(a){
- return window.TramStatsShiftDomain.compactRows({actualShift:a.shift_type,splitSeq:a.split_seq,parts:parts.get(a.date)||[]}).map(b=>b.groups.map(g=>g.label==='Záloha'?'Z':g.label).join(' · ')).filter(Boolean).join(' | ');
+ return window.TramStatsShiftDomain.compactRows({actualShift:a.shift_type,splitSeq:a.split_seq,parts:parts.get(a.date)||[]}).map(b=>b.groups.map(g=>g.special?g.lines.join('+'):g.label).join(' · ')).filter(Boolean).join(' | ');
 }
 function render(){
  if(publicView&&month.value>today().slice(0,7))month.value=today().slice(0,7);document.getElementById('next').disabled=publicView&&month.value>=today().slice(0,7);
