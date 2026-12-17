@@ -123,11 +123,13 @@ function series(a,from,to,grain,field,cumulative=false){
  return out;
 }
 function shiftAnalysis(a){
- const starts=Array(24).fill(0),ends=Array(24).fill(0),lengths=[],weekdays=Array(7).fill(0),types=new Map(),reserve={only:0,withDrive:0,other:0,minutes:[]},bp={count:0,days:0,minutes:[],available:a.w.every(s=>s.breaksAvailable===true)},times=[];
+ const starts=Array(24).fill(0),ends=Array(24).fill(0),lengths=[],weekdays=Array(7).fill(0),types=new Map(),reserve={only:0,withDrive:0,unknown:0,minutes:[]},bp={count:0,days:0,minutes:[],available:a.w.every(s=>s.breaksAvailable===true)},times=[];
  let missingStarts=0,missingEnds=0,missingLengths=0;
  for(const s of a.rows){
   if(!s.actualShift)continue;
-  const t=Shared.shiftType(s.actualShift,s.shiftType),item=types.get(s.actualShift)||{name:t.label,count:0,category:t.category,time:[]};item.count++;if(work(s))item.time.push(timeOf(s));types.set(s.actualShift,item);
+  const t=Shared.shiftType(s.actualShift,s.shiftType),label=t.label,working=work(s);
+  const name=working?label:/covid|překážk|neplacené/iu.test(label)?'Ostatní volno':s.actualShift==='D'||label==='Dovolená'?'Dovolená':t.category==='sick'?'Nemoc':s.actualShift==='V'||s.actualShift==='VVS'||/^volno(?: za svátek)?$/iu.test(label)?'Volno':t.category==='free'?'Ostatní volno':label;
+  const item=types.get(name)||{name,count:0,category:working?'work':t.category,time:[]};item.count++;if(working)item.time.push(timeOf(s));types.set(name,item);
  }
  for(const s of a.w){
   const ps=s.parts||[],r=Domain.blockRange(ps),h=Number.isFinite(r?.start)?Math.floor(r.start/60)%24:null;if(Number.isInteger(h)&&h>=0&&h<24)starts[h]++;else missingStarts++;
@@ -137,7 +139,13 @@ function shiftAnalysis(a){
   const codes=p=>String(p.line||'').split('+').filter(Boolean);
   const isReserve=p=>codes(p).length>0&&codes(p).every(c=>c==='Z'||p.lineParts?.find(l=>l.line===c)?.lineMeta?.category==='reserve');
   const reserves=ps.filter(isReserve);
-  if(reserves.length){if(ps.every(isReserve))reserve.only++;else if(ps.some(p=>!isReserve(p)&&(p.frontVehicle||p.rearVehicle||p.km>0)))reserve.withDrive++;else reserve.other++;for(const p of reserves)reserve.minutes.push(Domain.blockRange([p])?.duration??null);}
+  if(reserves.length){
+   const rest=ps.filter(p=>!isReserve(p));
+   if(rest.some(p=>p.frontVehicle||p.rearVehicle||p.km>0))reserve.withDrive++;
+   else if(rest.every(p=>p.km===0||codes(p).length>0&&codes(p).every(code=>['Š','JP'].includes(code))))reserve.only++;
+   else reserve.unknown++;
+   for(const p of reserves)reserve.minutes.push(Domain.blockRange([p])?.duration??null);
+  }
   if(s.breaksAvailable===true){const bs=s.breaks||[];bp.count+=bs.length;if(bs.length)bp.days++;for(const b of bs)bp.minutes.push(Domain.blockRange([b])?.duration??null);}
  }
  const set=new Set(a.w.map(s=>s.date));let streak=0;for(const date of set){if(set.has(dayAdd(date,-1)))continue;let n=0,day=date;while(set.has(day)){n++;day=dayAdd(day,1);}streak=Math.max(streak,n);}

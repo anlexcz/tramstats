@@ -294,3 +294,14 @@ assert.equal(stats.alignComparison([{key:'2024-02-28'},{key:'2024-02-29'},{key:'
 assert.equal(stats.calendarDays({rows:[]},'2024-01-01','2024-12-31','2024','2025-01-01').length,366);
 assert.doesNotMatch(read('assets/statistics-domain.js'),/function (milestones|careerProgress|familyHistory)\(/);
 console.log('PASS: final statistics coverage, comparison, records and calendar regressions');
+
+// Reserve combined with training and other work is not a driving departure.
+const reserveAuditRows=[{"date":"2021-09-14","actualShift":"O","parts":[{"partNo":1,"line":"Z","start":"13:00","end":"16:00","km":null},{"partNo":2,"line":"Š","start":"16:00","end":"20:00","km":null},{"partNo":3,"line":"JP","start":"20:00","end":"21:00","km":null}]},{"date":"2021-09-15","actualShift":"R","parts":[{"partNo":1,"line":"Z","start":"06:00","end":"07:00","km":0},{"partNo":2,"line":"10","start":"07:00","end":"09:00","km":10}]},{"date":"2021-09-16","actualShift":"V","parts":[]},{"date":"2021-09-17","actualShift":"VVS","parts":[]},{"date":"2021-09-18","actualShift":"PN","parts":[]},{"date":"2021-09-19","actualShift":"SD","parts":[]},{"date":"2021-09-20","actualShift":"X","shiftType":{"category":"free","display_name":"Překážka – Covid-19"},"parts":[]},{"date":"2021-09-21","actualShift":"R","parts":[{"partNo":1,"line":"Z","start":"06:00","end":"07:00","km":0},{"partNo":2,"line":"10","start":"07:00","end":"09:00","km":null}]}];
+const reserveAudit=stats.shiftAnalysis(stats.aggregate(reserveAuditRows));
+assert.equal(reserveAudit.reserve.only,1);
+assert.equal(reserveAudit.reserve.withDrive,1);
+assert.equal(reserveAudit.reserve.unknown,1);
+assert.equal(reserveAudit.reserve.minutes.reduce((a,b)=>a+b,0),300);
+assert.equal(reserveAudit.types.get('Volno').count,2);
+assert.equal(reserveAudit.types.get('Nemoc').count,2);
+assert.equal(reserveAudit.types.get('Ostatní volno').count,1);
