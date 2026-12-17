@@ -207,3 +207,12 @@
 .page-admin-users .account-text-action:hover,.page-admin-users .account-back:hover{text-decoration:underline;text-underline-offset:3px}
 .page-admin-users .account-menu summary{font-size:1.5rem;line-height:1;min-width:28px;display:flex;align-items:center;justify-content:center;padding:6px}.page-admin-users .account-toolbar{align-items:center;gap:16px}.page-admin-users .account-toolbar #new-account{min-height:32px;padding:5px 12px}.page-admin-users .account-row:hover{background:color-mix(in srgb,var(--muted) 4%,transparent)}
 @media(max-width:767px){.page-admin-users .account-table th,.page-admin-users .account-table td{padding:8px 4px}.page-admin-users .account-table th:first-child{width:32%}.page-admin-users .account-table th:nth-child(2){width:34%}.page-admin-users .account-table th:last-child{width:30px}.page-admin-users .account-text-action,.page-admin-users .account-last{font-size:var(--font-caption)}.page-admin-users .account-toolbar{gap:8px}.page-admin-users .account-back{font-size:var(--font-caption)}}
+
+/* F6.3b: compact account actions */
+.page-admin-users .account-menu-items{min-width:210px;padding:4px;background:var(--surface);color:var(--ink)}
+.page-admin-users .account-menu-action{display:block;width:100%;border:0;background:transparent;color:inherit;text-align:left;padding:8px 10px;font:inherit;cursor:pointer}
+.page-admin-users .account-menu-action:hover,.page-admin-users .account-menu-action:focus-visible{background:var(--surface-heading)}
+.page-admin-users .account-dialog [hidden]{display:none}
+.page-admin-users .account-dialog{border-radius:0}
+.page-admin-users #account-action-error:empty{display:none}
+.page-admin-users #account-action-description{margin:0;color:var(--text-secondary)}

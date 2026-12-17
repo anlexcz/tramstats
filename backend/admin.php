@@ -9,6 +9,7 @@ require_once __DIR__.'/photo-upload.php';
 require_once __DIR__.'/photo-library.php';
 require_once __DIR__.'/photo-upload-v2.php';
 require_once __DIR__.'/photo-admin.php';
+require_once __DIR__.'/user-admin.php';
 function admin_action(PDO $db,array $user,string $action): void {
     if($user['role']!=='admin')respond(403,['ok'=>false,'error'=>'Admin required']);
     if($action==='dictionaries'){
@@ -80,7 +81,8 @@ function admin_action(PDO $db,array $user,string $action): void {
         respond(200,['ok'=>true,'keys'=>$keys,'fields'=>$fields,'rows'=>$db->query($sql)->fetchAll()]);
     }
     if($action==='users'){
-        respond(200,['ok'=>true,'rows'=>$db->query('SELECT u.id,u.username,u.role,u.active,(SELECT MAX(l.attempted_at) FROM login_attempts l WHERE l.user_id=u.id AND l.success=1) AS last_login FROM users u ORDER BY u.username')->fetchAll()]);
+        if(($_SERVER['REQUEST_METHOD']??'')!=='GET')respond(405,['ok'=>false,'error'=>'GET required']);
+        respond(200,['ok'=>true,'self_id'=>(string)$user['id'],'rows'=>$db->query('SELECT u.id,u.username,u.role,u.active,(SELECT MAX(l.attempted_at) FROM login_attempts l WHERE l.user_id=u.id AND l.success=1) AS last_login FROM users u ORDER BY u.username')->fetchAll()]);
     }
     require_same_origin();
     if(($_SERVER['REQUEST_METHOD']??'')!=='POST')respond(405,['ok'=>false,'error'=>'POST required']);
@@ -115,23 +117,14 @@ function admin_action(PDO $db,array $user,string $action): void {
     if(in_array($action,['shift_import_preview','shift_import_commit'],true))shift_import_action($db,$user,$action,$body);
     if($action==='save_shift_editor')editor_save($db,$user,$body);
     if(in_array($action,['save_record','delete_record'],true))record_action($db,$action,$body);
-    if($action==='create_user'){
-        $name=$body['username']??'';$role=$body['role']??'viewer';
-        if(!is_string($name)||!preg_match('/^[A-Za-z0-9_.-]{1,100}$/D',$name)||!in_array($role,['admin','viewer'],true))respond(400,['ok'=>false,'error'=>'Invalid account']);
-        $password=bin2hex(random_bytes(16));
-        $q=$db->prepare('INSERT INTO users(username,password_hash,role) VALUES(?,?,?)');
-        $q->execute([$name,password_hash($password,PASSWORD_DEFAULT),$role]);
-        respond(201,['ok'=>true,'password'=>$password]);
-    }
-    if($action==='reset_password'){
-        $id=$body['id']??null;
-        if(!is_string($id)&&!is_int($id))respond(400,['ok'=>false,'error'=>'Invalid ID']);
-        $password=bin2hex(random_bytes(16));
-        $db->beginTransaction();
-        $q=$db->prepare('UPDATE users SET password_hash=? WHERE id=?');$q->execute([password_hash($password,PASSWORD_DEFAULT),$id]);
-        if(!$q->rowCount()){$db->rollBack();respond(404,['ok'=>false,'error'=>'User not found']);}
-        $q=$db->prepare('DELETE FROM user_sessions WHERE user_id=?');$q->execute([$id]);
-        $db->commit();respond(200,['ok'=>true,'password'=>$password]);
+    if(in_array($action,['create_user','reset_password','user_role','user_activate','user_deactivate','user_revoke'],true)){
+        try {
+            $result=account_mutate($db,$user,$action,$body,hash('sha256',$_COOKIE['tramstats_session']));
+            respond($action==='create_user'?201:200,['ok'=>true,...$result]);
+        }catch(InvalidArgumentException $e){respond(400,['ok'=>false,'error'=>$e->getMessage()]);}
+        catch(OutOfBoundsException $e){respond(404,['ok'=>false,'error'=>$e->getMessage()]);}
+        catch(DomainException $e){respond(409,['ok'=>false,'error'=>$e->getMessage()]);}
+        catch(LogicException $e){respond(403,['ok'=>false,'error'=>$e->getMessage()]);}
     }
     if($action==='save_shift'){
         $date=$body['date']??'';$type=$body['shift_type']??'';$depot=$body['depot']??null;$note=$body['note']??null;
