@@ -21,7 +21,7 @@ try {
     $db = tramstats_db();
     $action=$_GET['action']??'';
     if(!is_string($action))respond(400,['ok'=>false,'error'=>'Invalid action']);
-    if(in_array($action,['login','logout','me'],true))auth_action($db,$action);
+    if(in_array($action,['login','logout','me','change_password'],true))auth_action($db,$action);
     $user=session_user($db);
     header('Vary: Cookie');
     if(!$user){

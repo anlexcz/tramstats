@@ -281,3 +281,18 @@ h2{font-size:var(--font-section);line-height:var(--leading-heading);margin:0 0 v
 
 /* Account action stays at the trailing edge on desktop and mobile. */
 #ts-login-link{margin-inline-start:auto;flex-shrink:0;white-space:nowrap}
+
+/* F6.4 – account menu */
+.ts-account-menu{position:relative;margin-left:auto;flex:none;font-family:Barlow,sans-serif}
+.ts-account-menu summary{cursor:pointer;list-style:none;padding:6px 10px;overflow-wrap:anywhere;max-width:160px}
+.ts-account-menu summary::-webkit-details-marker{display:none}
+.ts-account-items{position:absolute;right:0;top:100%;min-width:170px;background:var(--surface);color:var(--ink);border:var(--edge);z-index:1000;padding:4px}
+.ts-account-items button{display:block;width:100%;text-align:left;background:transparent;color:inherit;border:0;padding:9px 10px;font:inherit;cursor:pointer}
+.ts-account-items button:hover,.ts-account-items button:focus-visible{background:var(--surface-heading)}
+.ts-password-dialog{width:min(360px,calc(100% - 32px));margin:auto;padding:20px;border:var(--edge);border-radius:0;background:var(--surface);color:var(--ink);font-family:Barlow,sans-serif}
+.ts-password-dialog::backdrop{background:#0009}
+.ts-password-dialog form,.ts-password-dialog label{display:grid;gap:8px}
+.ts-password-dialog form{gap:14px}
+.ts-password-dialog input{width:100%;box-sizing:border-box;padding:9px;border:var(--edge);border-radius:0;background:var(--surface);color:var(--ink);font:inherit}
+.ts-password-actions{display:flex;justify-content:flex-end;gap:8px}
+.ts-password-status{margin:0;min-height:1em;font-size:.9rem}

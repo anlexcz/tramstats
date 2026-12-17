@@ -26,6 +26,26 @@ function auth_action(PDO $db,string $action): void {
     if (($_SERVER['REQUEST_METHOD'] ?? '')!=='POST') respond(405,['ok'=>false,'error'=>'POST required']);
     $body=json_decode(file_get_contents('php://input'),true);
     if (!is_array($body)) respond(400,['ok'=>false,'error'=>'Invalid JSON']);
+    if ($action==='change_password') {
+        $user=session_user($db);
+        if(!$user)respond(401,['ok'=>false,'error'=>'Přihlaste se znovu.']);
+        $current=$body['current']??null;$next=$body['password']??null;$repeat=$body['repeat']??null;
+        if(!is_string($current)||strlen($current)>1024||!is_string($next)||strlen($next)<12||strlen($next)>72||str_contains($next,"\0")||$next!==$repeat)
+            respond(400,['ok'=>false,'error'=>'Nové heslo musí mít 12–72 bajtů a obě zadání musí souhlasit.']);
+        $hash=hash('sha256',$_COOKIE['tramstats_session']);
+        $db->beginTransaction();
+        try {
+            $q=$db->prepare('SELECT password_hash FROM users WHERE id=? AND active=1 FOR UPDATE');$q->execute([$user['id']]);$old=$q->fetchColumn();
+            $q=$db->prepare('SELECT token_hash FROM user_sessions WHERE user_id=? AND token_hash=? AND expires_at>UTC_TIMESTAMP() FOR UPDATE');$q->execute([$user['id'],$hash]);
+            if(!$old||!$q->fetchColumn()){$db->rollBack();respond(401,['ok'=>false,'error'=>'Přihlaste se znovu.']);}
+            if(!password_verify($current,$old)){$db->rollBack();respond(403,['ok'=>false,'error'=>'Současné heslo není správné.']);}
+            $q=$db->prepare('UPDATE users SET password_hash=? WHERE id=?');$q->execute([password_hash($next,PASSWORD_DEFAULT),$user['id']]);
+            $q=$db->prepare('DELETE FROM user_sessions WHERE user_id=? AND token_hash<>?');$q->execute([$user['id'],$hash]);
+            $q=$db->prepare("INSERT INTO audit_log(user_id,action,entity,entity_key) VALUES(?,'change_password','users',?)");$q->execute([$user['id'],$user['id']]);
+            $db->commit();
+        }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
+        respond(200,['ok'=>true]);
+    }
     if ($action==='logout') {
         $token=$_COOKIE['tramstats_session'] ?? '';
         if(is_string($token)){$q=$db->prepare('DELETE FROM user_sessions WHERE token_hash=?');$q->execute([hash('sha256',$token)]);}
@@ -43,12 +63,19 @@ function auth_action(PDO $db,string $action): void {
     $q=$db->prepare('INSERT INTO login_attempts(username,user_id,ip_address,success) VALUES(?,?,?,?)');
     $q->execute([$username,$u['id'] ?? null,$ip,$ok?1:0]);
     if(!$ok) respond(401,['ok'=>false,'error'=>'Invalid credentials']);
+    $db->beginTransaction();
+    try {
+    $q=$db->prepare('SELECT password_hash,role FROM users WHERE id=? AND active=1 FOR UPDATE');$q->execute([$u['id']]);$fresh=$q->fetch();
+    if(!$fresh||$fresh['password_hash']!==$u['password_hash']){$db->rollBack();respond(401,['ok'=>false,'error'=>'Invalid credentials']);}
+    $u['role']=$fresh['role'];
     $old=$_COOKIE['tramstats_session'] ?? '';
     if(is_string($old)&&$old!==''){$q=$db->prepare('DELETE FROM user_sessions WHERE token_hash=?');$q->execute([hash('sha256',$old)]);}
     $remember=($body['remember'] ?? false)===true;
     $token=bin2hex(random_bytes(32));$expiry=time()+($remember?30*86400:12*3600);
     $q=$db->prepare('INSERT INTO user_sessions(token_hash,user_id,expires_at) VALUES(?,?,?)');
     $q->execute([hash('sha256',$token),$u['id'],gmdate('Y-m-d H:i:s',$expiry)]);
+    $db->commit();
+    }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
     session_cookie($token,$remember?$expiry:0);
     unset($u['password_hash']);respond(200,['ok'=>true,'user'=>$u]);
 }
