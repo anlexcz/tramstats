@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__).'/bootstrap.php';
 require_once dirname(__DIR__).'/auth.php';
 require_once dirname(__DIR__).'/admin.php';
+require_once dirname(__DIR__).'/public-policy.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
@@ -22,7 +23,13 @@ try {
     if(!is_string($action))respond(400,['ok'=>false,'error'=>'Invalid action']);
     if(in_array($action,['login','logout','me'],true))auth_action($db,$action);
     $user=session_user($db);
-    if(!$user)respond(401,['ok'=>false,'error'=>'Login required']);
+    if(!$user){
+        if(getenv('TRAMSTATS_PUBLIC_PREVIEW')!=='1')respond(401,['ok'=>false,'error'=>'Login required']);
+        if($action!==''||($_SERVER['REQUEST_METHOD']??'')!=='GET')respond(403,['ok'=>false,'error'=>'Forbidden']);
+        $table=$_GET['table']??'';
+        if(!is_string($table)||!public_allowed_table($table))respond(403,['ok'=>false,'error'=>'Forbidden']);
+        respond(200,['ok'=>true,'table'=>$table,'rows'=>public_rows($db,$table,public_cutoff())]);
+    }
     if($action!=='')admin_action($db,$user,$action);
     if(($_SERVER['REQUEST_METHOD']??'')!=='GET')respond(405,['ok'=>false,'error'=>'GET required']);
     $table=$_GET['table']??'';
