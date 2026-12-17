@@ -19,7 +19,8 @@ function require_same_origin(): void {
 }
 function auth_action(PDO $db,string $action): void {
     if ($action==='me') {
-        respond(200,['ok'=>true,'user'=>session_user($db)]);
+        if(($_SERVER['REQUEST_METHOD']??'')!=='GET')respond(405,['ok'=>false,'error'=>'GET required']);
+        respond(200,['ok'=>true,'user'=>session_user($db),'publicPreview'=>function_exists('public_preview_enabled')&&public_preview_enabled(),'cutoff'=>(new DateTimeImmutable('today',new DateTimeZone('Europe/Prague')))->format('Y-m-d')]);
     }
     require_same_origin();
     if (($_SERVER['REQUEST_METHOD'] ?? '')!=='POST') respond(405,['ok'=>false,'error'=>'POST required']);

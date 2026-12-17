@@ -18,6 +18,19 @@ function public_shift_date_allowed(string $date,string $cutoff): bool {
 function public_media_allowed(string $id,string $variant,array $ids): bool {
     return in_array($variant,['web','thumb'],true)&&isset($ids[$id]);
 }
+function public_statistics_start(string $cutoff): string {
+    return (new DateTimeImmutable($cutoff,new DateTimeZone('Europe/Prague')))->modify('-30 days')->format('Y-m-d');
+}
+function public_page_allowed(string $relative,string $cutoff): bool {
+    if(in_array(rtrim($relative,'/'),['','index.html','smeny','vozy','statistiky','kalendar','smeny/index.html','vozy/index.html','statistiky/index.html'],true))return true;
+    if(preg_match('~^smena/([0-9]{4})([0-9]{2})([0-9]{2})/?$~D',$relative,$m))return public_shift_date_allowed("$m[1]-$m[2]-$m[3]",$cutoff);
+    return preg_match('~^vuz/[A-Za-z0-9._-]+/?$~D',$relative)===1;
+}
+function public_statistics_rows(string $table,array $rows,string $cutoff): array {
+    if(!in_array($table,['shifts','shift_parts','shift_part_lines'],true))return $rows;
+    $key=$table==='shifts'?'date':'shift_date';$start=public_statistics_start($cutoff);
+    return array_values(array_filter($rows,static fn($r)=>isset($r[$key])&&$r[$key]>=$start&&$r[$key]<$cutoff));
+}
 function public_allowed_table(string $table): bool {
     return in_array($table,['shifts','shift_parts','shift_part_lines','vehicles','depots','lines','shift_types','photos','photo_variants','shift_photos','shift_part_photos','vehicle_photos'],true);
 }
@@ -64,7 +77,7 @@ function public_project_rows(string $table,array $rows,string $cutoff,array $pho
     }
     return $out;
 }
-function public_rows(PDO $db,string $table,string $cutoff): array {
+function public_rows(PDO $db,string $table,string $cutoff,bool $statistics=false): array {
     if(!public_allowed_table($table))return [];
     $photos=in_array($table,['photos','photo_variants','shift_photos','shift_part_photos','vehicle_photos'],true)?public_photo_ids($db,$cutoff):[];
     if(in_array($table,['photos','photo_variants','shift_photos','shift_part_photos','vehicle_photos'],true)&&!$photos)return [];
@@ -76,5 +89,6 @@ function public_rows(PDO $db,string $table,string $cutoff): array {
         $q->execute([$cutoff]);$dates=array_fill_keys($q->fetchAll(PDO::FETCH_COLUMN),true);
         $rows=array_values(array_filter($rows,static fn($row)=>isset($dates[$row['shift_date']??''])));
     }
-    return public_project_rows($table,$rows,$cutoff,$photos,$masked);
+    $projected=public_project_rows($table,$rows,$cutoff,$photos,$masked);
+    return $statistics?public_statistics_rows($table,$projected,$cutoff):$projected;
 }

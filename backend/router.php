@@ -19,6 +19,7 @@ if ($relative === 'login/' || $relative === 'login') {
 require_once __DIR__.'/bootstrap.php';
 require_once __DIR__.'/auth.php';
 require_once __DIR__.'/public-policy.php';
+header('Vary: Cookie');
 $isAsset=str_starts_with($relative,'assets/');
 $isPublicStyle=$isAsset && preg_match('~^assets/[A-Za-z0-9_-]+\.css$~D',$relative);
 if(!$isPublicStyle){
@@ -26,6 +27,7 @@ if(!$isPublicStyle){
     if(!$user){
         if(!public_preview_enabled()){if($isAsset||str_starts_with($relative,'media/')){http_response_code(401);exit;}header('Location: /tramstats/login/');return;}
         // F6.1: only preview media is exposed; public pages await the F6.2 UI.
+        if(preg_match('~^smena/\\d{8}/?$~D',$relative)&&!public_page_allowed($relative,public_cutoff())){http_response_code(404);exit;}
         if(!preg_match('~^media/photos/([1-9][0-9]{0,19})/(web|thumb)$~D',$relative)){http_response_code(403);exit;}
     }
 }
@@ -111,6 +113,7 @@ if($relative==='assets/shared.js'){
     if($user['role']==='admin'){
         $source.="\n". "if(document.body.matches('.page-overview,.page-shifts')){const head=document.querySelector('.page-head');if(head&&!head.querySelector('.add-shift')){const a=document.createElement('a');a.className='ui-control is-primary add-shift';a.href='/tramstats/smena/nova/';a.textContent='+ Přidat směnu';head.append(a);}}";
     }
+    $source.="\n". "(()=>{const clear=()=>{try{for(const key of Object.keys(sessionStorage))if(key.startsWith('tramstats-'))sessionStorage.removeItem(key);}catch{}};let busy=false;const verify=async()=>{if(busy)return;busy=true;try{const r=await fetch('/tramstats/api/?action=me',{cache:'no-store'});if(!r.ok||!(await r.json()).user){clear();location.replace('/tramstats/login/');}}catch{}finally{busy=false;}};window.addEventListener('pageshow',e=>{if(e.persisted)verify();});document.addEventListener('visibilitychange',()=>{if(!document.hidden)verify();});setInterval(()=>{if(!document.hidden)verify();},60000);})();";
     echo $source;return;
 }
 readfile($file);

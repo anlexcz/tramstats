@@ -15,3 +15,7 @@ check(count($r)===1&&!isset($r[0]['description'])&&str_ends_with($r[0]['original
 
 check(public_shift_date_allowed('2026-12-16',$cut)&&!public_shift_date_allowed($cut,$cut)&&!public_shift_date_allowed('2026-02-30',$cut),'valid historical dates only');
 check(public_media_allowed('1','web',['1'=>true])&&!public_media_allowed('1','orig',['1'=>true])&&!public_media_allowed('2','thumb',['1'=>true]),'media authorization');
+
+check(public_statistics_start($cut)==='2026-11-17','rolling 30 closed days');
+check(public_page_allowed('smena/20261216/',$cut)&&!public_page_allowed('smena/20261217/',$cut)&&!public_page_allowed('smena/20261216/upravit/',$cut)&&!public_page_allowed('sprava/',$cut),'public route allowlist');
+check(count(public_statistics_rows('shifts',[['date'=>'2026-11-16'],['date'=>'2026-11-17'],['date'=>'2026-12-16'],['date'=>'2026-12-17']],$cut))===2,'statistics window');

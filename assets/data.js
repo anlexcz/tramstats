@@ -38,7 +38,8 @@
     const controller=new AbortController();
     const timeout=setTimeout(()=>controller.abort(),timeoutMs);
     try{
-      const response=await fetch(`${API_URL}?table=${encodeURIComponent(name)}`,{cache:'no-store',signal:controller.signal});
+      const scope=API_URL.startsWith('/tramstats/')&&location.pathname.includes('/statistiky')?'&scope=statistics':'';
+      const response=await fetch(`${API_URL}?table=${encodeURIComponent(name)}${scope}`,{cache:'no-store',signal:controller.signal});
       if(!response.ok)throw new Error(`${name}: HTTP ${response.status}`);
       const payload=await response.json();
       if(!payload||payload.ok!==true||!Array.isArray(payload.rows))throw new Error(`${name}: neplatná odpověď API`);
@@ -223,7 +224,7 @@
       if(!raw){
         const rows=await Promise.all(TABLES.map(fetchTable));
         raw=Object.fromEntries(TABLES.map((name,i)=>[name,rows[i]]));
-        if(API_URL.startsWith('/tramstats/'))raw.shift_courses=await fetchTable('shift_courses');
+        if(API_URL.startsWith('/tramstats/')){const response=await fetch('/tramstats/api/?action=me',{cache:'no-store'});if(!response.ok)throw Error('Relace není dostupná');const access=await response.json();if(access.user)raw.shift_courses=await fetchTable('shift_courses');else raw.shift_courses=[];}
         else try{raw.shift_courses=await fetchTable('shift_courses',{timeoutMs:7000});}catch{raw.shift_courses=[];}
         try{raw.breaks=await fetchTable('breaks',{timeoutMs:7000});}catch{raw.breaks=null;}
         // A missing photo endpoint must not break the core shift and vehicle views.
