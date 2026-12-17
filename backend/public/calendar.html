@@ -3,7 +3,8 @@
 const month=document.getElementById('month'),grid=document.getElementById('calendar'),status=document.getElementById('status');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
-const today=()=>iso(new Date());
+const publicView=window.TramStatsAccess?.public===true;
+const today=()=>window.TramStatsAccess?.cutoff||iso(new Date());
 month.value=today().slice(0,7);
 const monthNames=['Leden','Únor','Březen','Duben','Květen','Červen','Červenec','Srpen','Září','Říjen','Listopad','Prosinec'];
 const picker=document.getElementById('month-picker'),trigger=document.getElementById('month-trigger'),panel=document.getElementById('month-panel'),monthLabel=document.getElementById('month-label'),pickerMonths=document.getElementById('picker-months'),yearLabel=document.getElementById('picker-year');
@@ -16,7 +17,7 @@ function syncMonthLabel(){
 function drawPicker(){
  yearLabel.textContent=pickerYear;
  const [y,m]=month.value.split('-').map(Number);
- pickerMonths.querySelectorAll('button').forEach((button,i)=>button.setAttribute('aria-pressed',String(y===pickerYear&&m===i+1)));
+ pickerMonths.querySelectorAll('button').forEach((button,i)=>{button.setAttribute('aria-pressed',String(y===pickerYear&&m===i+1));button.disabled=publicView&&String(pickerYear)+'-'+String(i+1).padStart(2,'0')>today().slice(0,7);});document.getElementById('year-next').disabled=publicView&&pickerYear>=Number(today().slice(0,4));
 }
 function closePicker(restore=false){
  if(!pickerOpen)return;
@@ -51,12 +52,13 @@ function performance(a){
  return window.TramStatsShiftDomain.compactRows({actualShift:a.shift_type,splitSeq:a.split_seq,parts:parts.get(a.date)||[]}).map(b=>b.groups.map(g=>g.label==='Záloha'?'Z':g.label).join(' · ')).filter(Boolean).join(' | ');
 }
 function render(){
+ if(publicView&&month.value>today().slice(0,7))month.value=today().slice(0,7);document.getElementById('next').disabled=publicView&&month.value>=today().slice(0,7);
  syncMonthLabel();
  const [y,m]=month.value.split('-').map(Number);if(!y||!m)return;
  const first=new Date(y,m-1,1),offset=(first.getDay()+6)%7,start=new Date(y,m-1,1-offset),count=Math.ceil((offset+new Date(y,m,0).getDate())/7)*7;
  grid.innerHTML=['Po','Út','St','Čt','Pá','So','Ne'].map(x=>'<strong>'+x+'</strong>').join('');
  for(let i=0;i<count;i++){
-  const d=new Date(start);d.setDate(d.getDate()+i);const key=iso(d),a=actual.get(key),r=rosterCode(key);
+  const d=new Date(start);d.setDate(d.getDate()+i);const key=iso(d),a=publicView&&key>=today()?null:actual.get(key),r=publicView?'':rosterCode(key);
   const code=a?.shift_type||r,source=a?'actual':r?'roster':'empty',info=code?typeInfo(code,!a):null;
   const perf=a?performance(a):'',original=a?.planned_shift||r,changed=original&&code&&original!==code;
   const cell=document.createElement(a?'a':'div');
@@ -82,7 +84,7 @@ new ResizeObserver(fitPerformances).observe(grid);
 if(document.fonts)document.fonts.ready.then(fitPerformances);
 function move(n){closePicker();const [y,m]=month.value.split('-').map(Number);month.value=iso(new Date(y,m-1+n,1)).slice(0,7);render();}
 document.getElementById('prev').onclick=()=>move(-1);document.getElementById('next').onclick=()=>move(1);document.getElementById('today').onclick=()=>{closePicker();month.value=today().slice(0,7);render();};
-async function rows(t){const r=await fetch('api/?table='+t,{cache:'no-store'});if(!r.ok)throw Error(t+': HTTP '+r.status);const data=await r.json();if(!Array.isArray(data.rows))throw Error(t+': neplatná data');return data.rows;}
+async function rows(t){if(publicView&&['rosters','roster_days'].includes(t))return [];const r=await fetch('api/?table='+t,{cache:'no-store'});if(!r.ok)throw Error(t+': HTTP '+r.status);const data=await r.json();if(!Array.isArray(data.rows))throw Error(t+': neplatná data');return data.rows;}
 Promise.all(['shifts','shift_types','shift_parts','shift_part_lines','rosters','roster_days','lines'].map(rows)).then(([a,t,sp,sl,rs,rd,ld])=>{
  types=new Map(t.map(r=>[r.code,r]));const lineDict=new Map(ld.map(r=>[r.code,r]));actual=new Map(a.map(r=>[r.date,r]));rosters=rs;rosterDays=new Map(rd.map(r=>[String(r.roster_id)+'|'+r.day_no,r.roster_code]));
  const lines=new Map();for(const l of sl){const k=l.shift_date+'|'+l.part_no;if(!lines.has(k))lines.set(k,[]);lines.get(k).push(l);}

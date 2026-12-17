@@ -5,7 +5,8 @@ const Shared=window.TramStatsShared,Domain=window.TramStatsShiftDomain;
 const tabs=[['overview','Přehled'],['shifts','Směny'],['lines','Linky'],['vehicles','Vozy'],['records','Rekordy']];
 const Stats=window.TramStatsStatisticsDomain;
 const {kmOf}=Stats;
-const now=new Date(),today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+const publicView=window.TramStatsAccess?.public===true;
+const now=new Date(),today=window.TramStatsAccess?.cutoff||[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
 const isoDate=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 const dayAdd=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return isoDate(d)};
 const dateLabel=iso=>new Date(iso+'T12:00:00').toLocaleDateString('cs-CZ');
@@ -38,6 +39,7 @@ const shiftHref=date=>'smena/'+date.replaceAll('-','')+'/';
 const metric=Shared.measure;
 const range=(a,b)=>state.db.shifts.filter(s=>s.date>=a&&s.date<=b&&s.date<today);
 function interval(){
+  if(publicView)return {from:dayAdd(today,-30),to:dayAdd(today,-1)};
   let from,to;
   if(state.period==='all'){from=state.db.minDate||today;to=state.db.maxDate||today}
   else if(state.period==='custom'){from=state.from||state.db.minDate||today;to=state.to||today}
@@ -54,7 +56,7 @@ function previousInterval(from,to){
  const days=Math.round((new Date(to+'T12:00:00')-new Date(from+'T12:00:00'))/86400000)+1;
  return {from:dayAdd(from,-days),to:dayAdd(from,-1)};
 }
-const canCompare=()=>state.period!=='all'&&['overview','lines','vehicles'].includes(state.tab);
+const canCompare=()=>!publicView&&state.period!=='all'&&['overview','lines','vehicles'].includes(state.tab);
 const comparisonLabel=(from,to)=>dateLabel(from)+' – '+dateLabel(to);
 const aggregate=rows=>Stats.aggregate(rows,state.db.indexes.lineByCode);
 function shown(m,kind='km'){return esc(Shared.metricText(m,kind))}
@@ -84,6 +86,7 @@ function closeCalendarPopover(){calendarPopover?.remove();calendarPopover=null;r
 const calIcon=(kind)=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+({km:'<path d="M4 17a8 8 0 1 1 16 0M12 13l4-4M7 17h10"/>',time:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',type:'<rect x="4" y="5" width="16" height="15"/><path d="M8 3v4m8-4v4M4 10h16"/>',vehicle:'<rect x="5" y="3" width="14" height="16" rx="2"/><path d="M5 11h14M8 22l2-3m6 3-2-3M8 15h1m6 0h1"/>',arrow:'<path d="M5 12h14m-5-5 5 5-5 5"/>',close:'<path d="m6 6 12 12M18 6 6 18"/>'}[kind]||'')+'</svg>';
 let calendarMode='km',calendarYear=null,typeMode='count',depotMode='count';
 function moveHeatYear(step){
+ if(publicView)return;
  const min=Number((state.db.minDate||today).slice(0,4)),max=Number(today.slice(0,4)),next=Number(calendarYear)+step;
  if(next<min||next>max)return;
  calendarYear=String(next);calendarDirection=step;render();root.querySelector('[data-heat-year="'+step+'"]')?.focus({preventScroll:true});
@@ -109,7 +112,7 @@ function shiftStats(a,from,to){
  const knownBP=q.bp.minutes.filter(Number.isFinite),avgBP=knownBP.length?knownBP.reduce((n,x)=>n+x,0)/knownBP.length:null;
  const breaks='<div class="stats-mini-kpis">'+info('Počet BP',q.bp.count)+info('Celkový čas',q.bp.minutes.length?shown(bp,'time'):'—')+info('Průměrná délka',duration(avgBP))+info('Směny s BP',q.bp.days)+'</div><p class="stats-bp-note">Pouze zaznamenané přestávky.</p>';
  const depots=panel('Vozovny',switches([['count','Směny'],['km','km'],['time','Čas']],'data-depot-mode',depotMode)+bars(depotRows,x=>x.m,x=>state.db.indexes.depotByCode?.get(x.name)?.name||x.name,25,false,false,false,depotMode));
- return panel('',summary,'',true)+panel('Kalendář směn',cal,'',true)+panel('Typy směn',switches([['count','Počet'],['time','Čas']],'data-shift-type-mode',typeMode)+bars(typeRows,x=>x.m,x=>x.name,30,false,false,false,typeMode))+depots+panel('Začátky a konce směn','<div id="shift-starts" class="stats-small-chart" role="img" aria-label="Histogram nástupů a konců"></div>',[q.missingStarts?'Neznámé nástupy: '+q.missingStarts:'',q.missingEnds?'Neznámé konce: '+q.missingEnds:''].filter(Boolean).join(' · '))+panel('Délky směn','<div id="shift-lengths" class="stats-small-chart" role="img" aria-label="Histogram délek směn"></div>',q.missingLengths?'Neúplná délka: '+q.missingLengths+' směn, mimo histogram.':'')+'<div class="stats-shift-bottom">'+panel('Dny v týdnu','<div id="shift-weekdays" class="stats-small-chart stats-weekday-chart" role="img" aria-label="Počet směn podle dnů týdne"></div>')+panel('Zálohy',special)+panel('Bezpečnostní přestávky',breaks)+'</div>';
+ return panel('',summary,'',true)+(!publicView?panel('Kalendář směn',cal,'',true):'')+panel('Typy směn',switches([['count','Počet'],['time','Čas']],'data-shift-type-mode',typeMode)+bars(typeRows,x=>x.m,x=>x.name,30,false,false,false,typeMode))+depots+panel('Začátky a konce směn','<div id="shift-starts" class="stats-small-chart" role="img" aria-label="Histogram nástupů a konců"></div>',[q.missingStarts?'Neznámé nástupy: '+q.missingStarts:'',q.missingEnds?'Neznámé konce: '+q.missingEnds:''].filter(Boolean).join(' · '))+panel('Délky směn','<div id="shift-lengths" class="stats-small-chart" role="img" aria-label="Histogram délek směn"></div>',q.missingLengths?'Neúplná délka: '+q.missingLengths+' směn, mimo histogram.':'')+'<div class="stats-shift-bottom">'+panel('Dny v týdnu','<div id="shift-weekdays" class="stats-small-chart stats-weekday-chart" role="img" aria-label="Počet směn podle dnů týdne"></div>')+panel('Zálohy',special)+(!publicView?panel('Bezpečnostní přestávky',breaks):'')+'</div>';
 
 }
 function mountShifts(a,from,to){
@@ -140,6 +143,7 @@ function mountShifts(a,from,to){
  pop.querySelector('[data-close-day]').addEventListener('click',()=>{closeCalendarPopover();anchor?.focus({preventScroll:true});});
  };
 
+ if(!publicView){
  const el=root.querySelector('#shift-calendar'),legend=root.querySelector('#shift-calendar-legend');
  const entries=calendarMode==='type'?Object.entries(typeColors):calendarMode==='time'?[['0–4 h',palette[0]],['4–8 h',palette[1]],['8–11 h',palette[2]],['11+ h',palette[3]]]:[['0–50 km',palette[0]],['50–100 km',palette[1]],['100–150 km',palette[2]],['150+ km',palette[3]]];
  legend.innerHTML=[...entries,['Volno / nemoc','#345344'],['Neznámé','#56585d'],['Budoucí dny','#25272a']].map(([l,c])=>'<span><i style="background:'+c+'"></i>'+esc(l)+'</span>').join('');
@@ -158,6 +162,7 @@ function mountShifts(a,from,to){
  let touch=null;
  el.addEventListener('touchstart',e=>{const t=e.touches[0];touch={x:t.clientX,y:t.clientY};},{passive:true});
  el.addEventListener('touchend',e=>{if(!touch)return;const t=e.changedTouches[0],dx=t.clientX-touch.x,dy=t.clientY-touch.y;touch=null;if(Math.abs(dx)>65&&Math.abs(dx)>Math.abs(dy)*1.5){const scroll=el.closest('.stats-calendar-scroll');if(scroll&&scroll.scrollWidth>scroll.clientWidth+4)return;moveHeatYear(dx<0?1:-1);}}, {passive:true});
+ }
  const histogram=(id,labels,values,ends=null)=>{const node=root.querySelector('#'+id);try{const chart=Charts?.mount(node,{legend:ends?{data:['Začátky','Konce'],textStyle:{color:'#aaa'}}:undefined,grid:{left:8,right:10,top:ends?45:28,bottom:20,containLabel:true},tooltip:{trigger:'axis',backgroundColor:chartToken('--surface','#1a1c20'),textStyle:{color:chartToken('--text-strong','#f1f2f4')}},xAxis:{type:'category',data:labels,axisLabel:{color:'#aaa',hideOverlap:true}},yAxis:{type:'value',minInterval:1,axisLabel:{color:'#aaa'},splitLine:{lineStyle:{color:'#414348'}}},series:[{name:ends?'Začátky':'Směny',type:'bar',data:values,itemStyle:{color:chartToken('--accent-secondary','#28c7c7')},label:{show:true,position:'top',color:chartToken('--text-secondary','#cbd0d6'),formatter:p=>p.value?String(p.value):''},labelLayout:{hideOverlap:true},barMaxWidth:32},...(ends?[{name:'Konce',type:'bar',data:ends,itemStyle:{color:'#92969c'},label:{show:true,position:'top',color:chartToken('--text-secondary','#cbd0d6'),formatter:p=>p.value?String(p.value):''},labelLayout:{hideOverlap:true},barMaxWidth:32}]:[])]});if(chart)return;}catch(e){console.error(e);}node.innerHTML='<div class="stats-hist-fallback">'+labels.map((l,i)=>'<span>'+esc(l)+': '+values[i]+(ends?' / '+ends[i]:'')+'</span>').join('')+'</div>';};
  histogram('shift-weekdays',['Po','Út','St','Čt','Pá','So','Ne'],q.weekdays);
  histogram('shift-starts',Array.from({length:24},(_,i)=>String(i).padStart(2,'0')),q.starts,q.ends);
@@ -236,7 +241,7 @@ function vehicleStats(a,from,to){
  const selected=families.find(x=>x.name===selectedFamily),q=selected?Stats.familyAnalysis(a,selected.name):null;
  const switches=(items,attr,current)=>'<div class="stats-mini-switch">'+items.map(([key,label])=>'<button type="button" '+attr+'="'+key+'" aria-pressed="'+(current===key)+'">'+label+'</button>').join('')+'</div>';
  const info=(icon,label,value)=>'<div><span class="stats-line-detail-label">'+calIcon(icon)+label+'</span><strong>'+value+'</strong></div>';
- const summary='<div class="stats-shift-metrics stats-shift-summary stats-line-summary">'+info('vehicle','Různé vozy',a.vehicles)+info('vehicle','Nově odjeté',fresh.length)+info('type','Typy vozů',families.length)+'</div>';
+ const summary='<div class="stats-shift-metrics stats-shift-summary stats-line-summary">'+info('vehicle','Různé vozy',a.vehicles)+(publicView?'':info('vehicle','Nově odjeté',fresh.length))+info('type','Typy vozů',families.length)+'</div>';
  const composition=switches([['km','km'],['shifts','Směny'],['count','Vozy']],'data-family-metric',familyMetric)+'<div class="stats-line-ranking">'+families.map((x,i)=>'<button type="button" class="stats-line-rank stats-family-rank" data-select-family="'+esc(x.name)+'" aria-pressed="'+(x===selected)+'"><span class="stats-rank-number">'+(i+1)+'.</span><strong>'+esc(x.name)+'</strong><span class="stats-line-track"><i style="width:'+((fv(x)??0)/Math.max(1,...families.map(f=>fv(f)??0))*100)+'%"></i></span><span class="stats-line-value">'+(familyMetric==='km'?shown(x.m):fv(x)+' ×')+'</span><span aria-hidden="true">›</span></button>').join('')+'</div>';
  const pct=q&&q.km.complete&&a.km.complete&&a.km.value>0?q.km.value/a.km.value*100:null;
  const detail=q?'<div id="stats-family-detail" class="stats-line-detail-enter"><div class="stats-line-detail-kpis stats-family-kpis">'+info('km','Kilometry',shown(q.km))+info('type','Směny',q.shifts)+info('vehicle','Různé vozy',q.vehicles.size)+'</div>'+(pct!=null?'<div class="stats-line-share"><div><span>Podíl celkového nájezdu</span><strong>'+format(pct,1)+' %</strong></div><span class="stats-line-track"><i style="width:'+Math.min(100,pct)+'%;background:var(--accent-secondary)"></i></span></div>':'')+'<h3>Vývoj nájezdu</h3><div id="family-chart" class="stats-small-chart" role="img" aria-label="Nájezd typu vozu"></div><button type="button" class="stats-line-more" data-family-vehicles>'+calIcon('vehicle')+' Zobrazit vozy typu '+esc(selected.name)+' '+calIcon('arrow')+'</button></div>':'<div class="empty">Bez doložených typů.</div>';
@@ -250,7 +255,7 @@ function vehicleStats(a,from,to){
  const recent=[...fresh].sort((x,y)=>y.date.localeCompare(x.date)||x.id.localeCompare(y.id));
  const newRows=recent.map(x=>'<div class="stats-new-vehicle-row">'+calIcon('vehicle')+'<a href="vuz/'+encodeURIComponent(x.id)+'/">'+esc(x.id)+'</a><span>'+esc(x.family||'—')+'</span><a href="'+shiftHref(x.date)+'">'+esc(dateLabel(x.date))+'</a></div>').join('');
  const newPanel='<div id="new-vehicles-chart" class="stats-small-chart" role="img" aria-label="Nově odjeté vozy"></div>'+(recent.length>10?'<details class="stats-line-shift-list"><summary>Nové vozy ('+recent.length+')</summary><div class="stats-line-chip-reveal">'+newRows+'</div></details>':'<h3>Nové vozy ('+recent.length+')</h3>'+ (newRows||'<p>Žádné nové vozy.</p>'));
- return panel('',summary,'',true)+panel('Typy vozů',composition)+panel(selected?'Typ '+selected.name:'Detail typu',detail)+panel('Nejčastější vozy','<div id="stats-vehicle-ranking">'+ranking+'</div>')+panel('Nově odjeté vozy',newPanel);
+ return panel('',summary,'',true)+panel('Typy vozů',composition)+panel(selected?'Typ '+selected.name:'Detail typu',detail)+panel('Nejčastější vozy','<div id="stats-vehicle-ranking">'+ranking+'</div>')+(!publicView?panel('Nově odjeté vozy',newPanel):'');
 }
 function mountVehicles(a,b,from,to,prev){
  const span=(new Date(to+'T12:00:00')-new Date(from+'T12:00:00'))/86400000,grain=span<=45?'day':span<=730?'month':'year';
@@ -311,7 +316,7 @@ function recordStats(a,from,to){
  const chips='<div class="stats-record-links'+(codeScope?' stats-record-codes':'')+'">'+links.slice(0,5).join('')+(links.length>5?'<details><summary>Další ('+(links.length-5)+')</summary><div class="stats-record-extra">'+links.slice(5).join('')+'</div></details>':'')+'</div>';
  return '<div class="stats-record-row'+(codeScope?' stats-record-code-row':'')+'"><div class="stats-record-main">'+iconHtml+'<div><span>'+esc(x.label)+'</span>'+chips+'</div></div><strong class="stats-record-value">'+esc(value)+(valueUnit?' <small>'+esc(valueUnit)+'</small>':'')+'</strong></div>';
  }).join('')+'</div>':'<div class="empty empty--inline">Žádné doložené rekordy.</div>';
- return '<div class="stats-record-grid">'+panel('Rekordy směn',recordsList(r.day,'day'))+panel('Časové rekordy',recordsList(r.timing,'timing'))+(r.month.length?panel('Měsíční rekordy',recordsList(r.month,'month')):'')+(r.year.length?panel('Roční rekordy',recordsList(r.year,'year')):'')+panel('Rekordy linek',recordsList(r.lines,'lines'))+panel('Rekordy vozů',recordsList(r.vehicles,'vehicles'))+'</div>';
+ return '<div class="stats-record-grid">'+panel('Rekordy směn',recordsList(r.day,'day'))+panel('Časové rekordy',recordsList(publicView?r.timing.filter(x=>x.key!=='bp'):r.timing,'timing'))+(r.month.length?panel('Měsíční rekordy',recordsList(r.month,'month')):'')+(r.year.length?panel('Roční rekordy',recordsList(r.year,'year')):'')+panel('Rekordy linek',recordsList(r.lines,'lines'))+panel('Rekordy vozů',recordsList(r.vehicles,'vehicles'))+'</div>';
 }
 const aggregationCache=new Map();
 function cachedAggregate(from,to){const key=from+'|'+to;if(!aggregationCache.has(key)){if(aggregationCache.size>=12)aggregationCache.delete(aggregationCache.keys().next().value);aggregationCache.set(key,aggregate(from&&to?range(from,to):[]));}return aggregationCache.get(key);}
@@ -377,6 +382,7 @@ function choosePeriod(id,value){
  else trigger?.focus({preventScroll:true});
 }
 function periodControls(years,from,to,prev){
+ if(publicView)return '<div class="stats-period-bar"><strong>Posledních 30 dní</strong></div>';
  const movable=['year','month','last30'].includes(state.period),closed=dayAdd(today,-1),min=state.db.minDate||closed,earliest=state.period==='year'?state.year<=min.slice(0,4):state.period==='month'?state.year+'-'+state.month<=min.slice(0,7):from<=min;
  const latest=state.period==='last30'?to>=closed:state.period==='year'?Number(state.year)>=now.getFullYear():state.period==='month'?state.year+'-'+state.month>=today.slice(0,7):true;
  const opts=[['year','Rok'],['month','Měsíc'],['last30','Posledních 30 dní'],['all','Celá historie'],['custom','Vlastní rozsah']];
@@ -384,6 +390,7 @@ function periodControls(years,from,to,prev){
  return '<div class="stats-period-bar"><button type="button" class="stats-nav-button" id="stats-prev" aria-label="Předchozí období" '+(!movable||earliest?'disabled':'')+'>‹</button><div class="stats-period-inline">'+select('stats-period','Druh období',opts,state.period)+(['year','month'].includes(state.period)?select('stats-year','Rok',years.map(y=>[y,y]),state.year):'')+(state.period==='month'?select('stats-month','Měsíc',Array.from({length:12},(_,i)=>[String(i+1).padStart(2,'0'),new Date(2000,i,1).toLocaleDateString('cs-CZ',{month:'long'})]).filter(([m])=>state.year+'-'+m<=today.slice(0,7)),state.month):'')+(state.period==='custom'?'<div class="stats-picker-wrap">'+rangeButton('main',from,to)+'</div>':'')+(state.period==='last30'||state.period==='all'?'<span class="stats-inline-range">'+esc(dateLabel(from)+' – '+dateLabel(to))+'</span>':'')+'</div><button type="button" class="stats-nav-button" id="stats-next" aria-label="Následující období" '+(!movable||latest?'disabled':'')+'>›</button>'+(canCompare()?'<button type="button" class="stats-nav-button stats-compare-icon" id="stats-compare" aria-label="'+(state.compare?'Vypnout':'Zapnout')+' automatické srovnání" title="'+(state.compare?'Vypnout':'Zapnout')+' automatické srovnání" aria-pressed="'+state.compare+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 19V5M3 19h18M6 15l4-5 4 3 6-7M15 6h5v5"/></svg></button>':'')+'</div>'+(state.drill?'<div class="stats-selected"><span>'+esc(dateLabel(from)+' – '+dateLabel(to))+'</span><button type="button" id="stats-back" class="ui-control">Zpět na období</button></div>':'');
 }
 function render(){
+ if(publicView){state.period='last30';state.compare=false;state.drill=null;rollingEnd='';}
  closePeriodPopup(false);closeCalendarPopover();
  const {from,to}=interval(),valid=from<=to;
  if(!canCompare())state.compare=false;

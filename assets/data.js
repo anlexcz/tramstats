@@ -226,7 +226,7 @@
         raw=Object.fromEntries(TABLES.map((name,i)=>[name,rows[i]]));
         if(API_URL.startsWith('/tramstats/')){const response=await fetch('/tramstats/api/?action=me',{cache:'no-store'});if(!response.ok)throw Error('Relace není dostupná');const access=await response.json();if(access.user)raw.shift_courses=await fetchTable('shift_courses');else raw.shift_courses=[];}
         else try{raw.shift_courses=await fetchTable('shift_courses',{timeoutMs:7000});}catch{raw.shift_courses=[];}
-        try{raw.breaks=await fetchTable('breaks',{timeoutMs:7000});}catch{raw.breaks=null;}
+        if(window.TramStatsAccess?.public)raw.breaks=null;else try{raw.breaks=await fetchTable('breaks',{timeoutMs:7000});}catch{raw.breaks=null;}
         // A missing photo endpoint must not break the core shift and vehicle views.
         const photoResults=await Promise.allSettled(PHOTO_TABLES.map(name=>fetchTable(name,{timeoutMs:7000})));
         for(let i=0;i<PHOTO_TABLES.length;i++){

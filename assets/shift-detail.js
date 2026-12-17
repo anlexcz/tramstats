@@ -27,7 +27,7 @@ function splitDivider(a,b){const x=Domain.blockRange(a.parts),y=Domain.blockRang
 function timeline(shift,blocks){const remaining=[...(shift.breaks||[])].sort((a,b)=>(Domain.blockRange([a])?.start??Infinity)-(Domain.blockRange([b])?.start??Infinity));let html='';
  for(let i=0;i<blocks.length;i++){const block=blocks[i];if(i)html+=splitDivider(blocks[i-1],block);for(const p of block.parts){const pr=Domain.blockRange([p]);if(pr){while(remaining.length&&(Domain.blockRange([remaining[0]])?.start??Infinity)<pr.start)html+=bpRow(remaining.shift());}html+=partRow(p);if(pr){while(remaining.length&&(Domain.blockRange([remaining[0]])?.start??Infinity)<pr.end)html+=bpRow(remaining.shift());}}}
  if(remaining.length)html+=remaining.map(bpRow).join('');
- return html?'<section class="shift-detail-section"><h2>Průběh směny</h2><ol class="shift-part-list">'+html+'</ol>'+(!shift.breaksAvailable?'<p class="shift-photo-note">Údaje o BP nejsou dostupné.</p>':'')+'</section>':'';
+ return html?'<section class="shift-detail-section"><h2>Průběh směny</h2><ol class="shift-part-list">'+html+'</ol>'+(!window.TramStatsAccess?.public&&!shift.breaksAvailable?'<p class="shift-photo-note">Údaje o BP nejsou dostupné.</p>':'')+'</section>':'';
 }
 function summaryPerformance(parts){return Domain.assignmentGroups(parts).map(g=>g.label);}
 function summary(shift,blocks){const ps=shift.parts||[],r=Domain.blockRange(ps),split=blocks.length>1;
