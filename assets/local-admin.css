@@ -192,3 +192,9 @@
 .import-part.is-removed{border-left:3px solid #e99898;background:rgba(200,70,70,.08)}
 .import-change.is-same{color:var(--text-secondary)}
 @media(width < 768px){.import-change{grid-template-columns:minmax(0,1fr);gap:var(--space-1)}.import-part{padding:var(--space-2)}.import-change-values{gap:var(--space-1)}}
+
+/* Account list */
+.page-admin-users .account-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(75px,auto) 40px;align-items:center;gap:var(--space-3);padding:var(--space-3) 0;border-top:var(--edge)}
+.account-identity{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}.account-identity small,.account-state{color:var(--muted);font-size:var(--font-meta)}.account-state[data-active=true]{color:var(--semantic-success,#55b88a)}
+.account-menu{position:relative;justify-self:end}.account-menu summary{list-style:none;cursor:pointer;font-size:1.5rem;min-width:36px;text-align:center}.account-menu summary::-webkit-details-marker{display:none}.account-menu-items{position:absolute;right:0;top:calc(100% + 4px);z-index:10;min-width:160px;padding:4px;background:var(--surface-heading);border:var(--edge);display:grid;gap:4px}.account-menu-items button{white-space:nowrap;justify-content:flex-start}
+.page-admin-users .ts-panel[open]>summary{margin-bottom:var(--space-3)}
