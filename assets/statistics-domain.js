@@ -13,19 +13,19 @@ const kmOf=s=>metric(s.parts?.length?s.parts.map(p=>p.km):[null]);
 const timeOf=s=>Domain.durationMetric(s);
 function aggregate(rows,lineByCode=new Map()){
   const w=workShifts(rows),p=parts(w),lineMap=new Map(),vehicleMap=new Map(),familyMap=new Map(),depotMap=new Map(),typeMap=new Map(),daily=new Map();
-  const kmMetric=metric(w.flatMap(s=>s.parts.length?s.parts.map(x=>x.km):[null]));
+  const kmMetric=metric(w.flatMap(s=>s.parts?.length?s.parts.map(x=>x.km):[null]));
   const timeMetric=Shared.measureMetrics(w.map(timeOf));
   for(const s of w){
     const d=daily.get(s.date)||{date:s.date,shifts:0,kmItems:[],timeItems:[]};
-    d.shifts++;d.kmItems.push(...(s.parts.length?s.parts.map(x=>x.km):[null]));d.timeItems.push(timeOf(s));daily.set(s.date,d);
+    d.shifts++;d.kmItems.push(...(s.parts?.length?s.parts.map(x=>x.km):[null]));d.timeItems.push(timeOf(s));daily.set(s.date,d);
     const ty=s.actualShift||'—';const t=typeMap.get(ty)||{name:window.TramStatsShared.shiftType(ty,s.shiftType).label,shifts:0,kmItems:[],timeItems:[]};
-    t.shifts++;t.kmItems.push(...(s.parts.length?s.parts.map(x=>x.km):[null]));t.timeItems.push(timeOf(s));typeMap.set(ty,t);
+    t.shifts++;t.kmItems.push(...(s.parts?.length?s.parts.map(x=>x.km):[null]));t.timeItems.push(timeOf(s));typeMap.set(ty,t);
     if(s.depot){
       const d=depotMap.get(s.depot)||{name:s.depot,shifts:0,kmItems:[],timeItems:[],lines:new Set()};
-      d.shifts++;d.kmItems.push(...(s.parts.length?s.parts.map(x=>x.km):[null]));d.timeItems.push(timeOf(s));depotMap.set(s.depot,d);
+      d.shifts++;d.kmItems.push(...(s.parts?.length?s.parts.map(x=>x.km):[null]));d.timeItems.push(timeOf(s));depotMap.set(s.depot,d);
     }
     const dayLines=new Set();
-    for(const part of s.parts){
+    for(const part of s.parts||[]){
       const distinct=[...new Set([part.frontVehicle,part.rearVehicle].filter(Boolean))];
       for(const id of distinct){
         const v=vehicleMap.get(id)||{name:id,count:0,days:new Set(),kmItems:[],timeItems:[],type:part.frontVehicle===id?part.frontVehicleMeta?.family:part.rearVehicleMeta?.family};
@@ -39,7 +39,7 @@ function aggregate(rows,lineByCode=new Map()){
         t.shifts.add(s.date);ids.forEach(id=>t.vehicles.add(id));t.kmItems.push(families.size===1&&ids.length===distinct.length?part.km:null);t.timeItems.push(families.size===1&&ids.length===distinct.length?window.TramStatsVehicleDomain.partDuration(part):null);familyMap.set(family,t);
       }
       const entries=part.lineParts||[];
-      const valid=entries.filter(x=>x.line&&statisticalLine(x.line,x.lineMeta));
+      const valid=entries.filter(x=>x.line&&statisticalLine(x.line,x.lineMeta||lineByCode.get(x.line)));
             for(const e of valid){
         dayLines.add(e.line);
         const l=lineMap.get(e.line)||{name:e.line,shifts:new Set(),parts:new Set(),kmItems:[],vehicles:new Set(),depots:new Set(),first:null,last:null};
@@ -77,6 +77,22 @@ function monthly(a,field='km'){
  }
  return [...out.values()].sort((x,y)=>x.name.localeCompare(y.name));
 }
+function withCoverage(a,from,to){
+ if(!from||!to||from>to)return {...a,missingDays:0};
+ const observed=new Set(a.rows.filter(s=>s.actualShift).map(s=>s.date));
+ let missingDays=0;
+ for(let date=from;date<=to;date=dayAdd(date,1))if(!observed.has(date))missingDays++;
+ const adjust=m=>missingDays?{...m,complete:false}:a.w.length?m:{value:0,complete:true,known:0,total:0};
+ return {...a,missingDays,km:adjust(a.km),time:adjust(a.time)};
+}
+function alignComparison(current,prior,grain,calendar){
+ if(!calendar)return current.map((_,i)=>prior[i]);
+ const map=new Map(prior.map(x=>[x.key,x]));
+ return current.map(x=>{
+  const key=grain==='year'?String(Number(x.key)-1):grain==='month'?String(Number(x.key.slice(0,4))-1)+x.key.slice(4):previousYearDate(x.key);
+  return grain==='day'&&key.slice(5)!==x.key.slice(5)?undefined:map.get(key);
+ });
+}
 function previousYearDate(date){
  const year=Number(date.slice(0,4))-1,month=Number(date.slice(5,7)),day=Number(date.slice(8));
  return String(year).padStart(4,'0')+date.slice(4,8)+String(Math.min(day,new Date(year,month,0).getDate())).padStart(2,'0');
@@ -95,7 +111,7 @@ function series(a,from,to,grain,field,cumulative=false){
   const key=keyOf(cursor),start=cursor;
   let end=grain==='day'?cursor:grain==='year'?key+'-12-31':key+'-'+String(new Date(Number(key.slice(0,4)),Number(key.slice(5,7)),0).getDate()).padStart(2,'0');
   if(end>to)end=to;
-  const rows=groups.get(key)||[];
+  const rows=(groups.get(key)||[]).filter(s=>s.date>=start&&s.date<=end);
   let missing=0;for(let day=start;day<=end;day=dayAdd(day,1))if(!observed.has(day))missing++;
   let m=field==='shifts'?{value:rows.length,complete:true}:Shared.measureMetrics(rows.map(field==='time'?timeOf:kmOf));
   if(!rows.length)m={value:missing?null:0,complete:!missing};
@@ -125,8 +141,8 @@ function shiftAnalysis(a){
   const t=Shared.shiftType(s.actualShift,s.shiftType),item=types.get(s.actualShift)||{name:t.label,count:0,category:t.category,time:[]};item.count++;if(work(s))item.time.push(timeOf(s));types.set(s.actualShift,item);
  }
  for(const s of a.w){
-  const ps=s.parts||[],first=ps[0],h=first?.start&&Number(first.start.split(':')[0]);if(Number.isInteger(h)&&h>=0&&h<24)starts[h]++;else missingStarts++;
-  const end=ps.at(-1)?.end,eh=typeof end==='string'&&/^\d{2}:\d{2}/.test(end)?Number(end.slice(0,2)):null;if(Number.isInteger(eh)&&eh>=0&&eh<24)ends[eh]++;else missingEnds++;
+  const ps=s.parts||[],r=Domain.blockRange(ps),h=Number.isFinite(r?.start)?Math.floor(r.start/60)%24:null;if(Number.isInteger(h)&&h>=0&&h<24)starts[h]++;else missingStarts++;
+  const eh=Number.isFinite(r?.end)?Math.floor(r.end/60)%24:null;if(Number.isInteger(eh)&&eh>=0&&eh<24)ends[eh]++;else missingEnds++;
   const m=timeOf(s);if(m.complete&&m.value!=null){times.push(m.value);const hour=Math.floor(m.value/60);lengths[hour]=(lengths[hour]||0)+1;}else missingLengths++;
   weekdays[(new Date(s.date+'T12:00:00').getDay()+6)%7]++;
   const codes=p=>String(p.line||'').split('+').filter(Boolean);
@@ -248,5 +264,5 @@ function careerProgress(a){
  const current={km:a.km.value,time:a.time.value,shifts:a.shifts,vehicles:a.vehicles,lines:a.lines};
  return Object.entries(milestoneSteps).map(([kind,step])=>{const value=current[kind];const base=value==null?null:Math.floor(value/step)*step;return {kind,value,base,next:base==null?null:base+step,remaining:base==null?null:base+step-value,progress:base==null?null:(value-base)/step,complete:kind==='km'?a.km.complete:kind==='time'?a.time.complete:true};});
 }
-window.TramStatsStatisticsDomain={recordAnalysis,careerProgress,firstVehicles,familyAnalysis,familyHistory,lineAnalysis,lineSeries,shiftAnalysis,calendarDays,series,milestones,aggregate,monthly,kmOf,timeOf,previousYearDate,cumulativeMonths,statisticalLine};
+window.TramStatsStatisticsDomain={withCoverage,alignComparison,recordAnalysis,careerProgress,firstVehicles,familyAnalysis,familyHistory,lineAnalysis,lineSeries,shiftAnalysis,calendarDays,series,milestones,aggregate,monthly,kmOf,timeOf,previousYearDate,cumulativeMonths,statisticalLine};
 })();
