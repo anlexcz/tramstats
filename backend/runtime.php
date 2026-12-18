@@ -27,8 +27,14 @@ function tramstats_rebase(string $source): string {
     return tramstats_production()?str_replace('/tramstats/','/',$source):$source;
 }
 function tramstats_output_template(string $file): void {
-    if(!tramstats_production()){readfile($file);return;}
+    $html=strtolower(pathinfo($file,PATHINFO_EXTENSION))==='html';
+    if(!$html&&!tramstats_production()){readfile($file);return;}
     $source=file_get_contents($file);
     if($source===false){http_response_code(500);return;}
-    echo tramstats_rebase($source);
+    $source=tramstats_rebase($source);
+    if($html){
+        $icon='<link rel="icon" type="image/webp" href="'.tramstats_url('assets/favicon.webp').'">';
+        $source=str_ireplace('</head>',$icon.'</head>',$source);
+    }
+    echo $source;
 }

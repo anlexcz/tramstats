@@ -13,3 +13,6 @@ check(tramstats_rebase('<base href="/tramstats/"><script>fetch("/tramstats/api/"
 check(!tramstats_http_allowed(),'CLI does not allow HTTP actions');
 $_SERVER['HTTPS']='on';check(tramstats_https(),'HTTPS detection');
 $_SERVER['HTTPS']='off';check(!tramstats_https(),'HTTP detection');
+ob_start();tramstats_output_template(dirname(__DIR__).'/backend/public/login.html');$page=ob_get_clean();
+check(str_contains($page,'<link rel="icon" type="image/webp" href="'.$base.'assets/favicon.webp">'),'favicon on login page');
+check(is_file(dirname(__DIR__).'/assets/favicon.webp'),'favicon file exists');

@@ -22,8 +22,8 @@ require_once __DIR__.'/auth.php';
 require_once __DIR__.'/public-policy.php';
 header('Vary: Cookie, Accept-Encoding');
 $isAsset=str_starts_with($relative,'assets/');
-$isPublicStyle=$isAsset && preg_match('~^assets/[A-Za-z0-9_-]+\.css$~D',$relative);
-if(!$isPublicStyle){
+$isPublicStatic=$relative==='assets/favicon.webp'||($isAsset&&preg_match('~^assets/[A-Za-z0-9_-]+\.css$~D',$relative));
+if(!$isPublicStatic){
     try {$db=tramstats_db();$user=session_user($db);}catch(Throwable $e){error_log($e->getMessage());http_response_code(503);exit;}
     if(!$user){
         if(!public_preview_enabled()){if($isAsset||str_starts_with($relative,'media/')){http_response_code(401);exit;}header('Location: '.tramstats_url('login/'));return;}
