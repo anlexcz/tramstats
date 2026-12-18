@@ -1,8 +1,33 @@
 <?php
 declare(strict_types=1);
 // Public projection is deliberately opt-in until the public router and UI are ready.
+require_once __DIR__.'/shift-audit.php';
+function public_now(): DateTimeImmutable {
+    return new DateTimeImmutable('now',new DateTimeZone('Europe/Prague'));
+}
 function public_cutoff(): string {
-    return (new DateTimeImmutable('today',new DateTimeZone('Europe/Prague')))->format('Y-m-d');
+    return public_now()->format('Y-m-d');
+}
+function public_part_finished(string $date,array $part,DateTimeImmutable $now): bool {
+    $now=$now->setTimezone(new DateTimeZone('Europe/Prague'));
+    if(!public_shift_date_allowed($date,$now->format('Y-m-d')))return false;
+    [, $end]=shift_interval($part);
+    $day=intdiv($end,86400);$clock=$end%86400;
+    $finish=(new DateTimeImmutable($date,new DateTimeZone('Europe/Prague')))
+        ->modify("+$day days")->setTime(intdiv($clock,3600),intdiv($clock%3600,60),$clock%60);
+    return $finish<=$now;
+}
+function public_visible_dates(PDO $db,DateTimeImmutable $now): array {
+    $cutoff=$now->setTimezone(new DateTimeZone('Europe/Prague'))->format('Y-m-d');
+    $q=$db->prepare("SELECT date FROM shifts WHERE date<? AND shift_type IS NOT NULL AND shift_type<>''");
+    $q->execute([$cutoff]);$dates=array_fill_keys($q->fetchAll(PDO::FETCH_COLUMN),true);
+    $q=$db->prepare('SELECT shift_date,start_time,end_time,start_day_offset FROM shift_parts WHERE shift_date<? AND ADDDATE(shift_date,start_day_offset+IF(end_time<start_time,1,0))>=?');
+    $q->execute([$cutoff,$cutoff]);
+    foreach($q as $part){
+        $date=$part['shift_date'];
+        if(isset($dates[$date])&&!public_part_finished($date,$part,$now))unset($dates[$date]);
+    }
+    return $dates;
 }
 function public_line_code(string $code): string {
     if(preg_match('/^8[0-9]+$/D',$code))return 'SJ';
@@ -21,9 +46,9 @@ function public_media_allowed(string $id,string $variant,array $ids): bool {
 function public_statistics_start(string $cutoff): string {
     return (new DateTimeImmutable($cutoff,new DateTimeZone('Europe/Prague')))->modify('-30 days')->format('Y-m-d');
 }
-function public_page_allowed(string $relative,string $cutoff): bool {
+function public_page_allowed(string $relative,string $cutoff,array $visibleDates=[]): bool {
     if(in_array(rtrim($relative,'/'),['','index.html','smeny','vozy','statistiky','kalendar','smeny/index.html','vozy/index.html','statistiky/index.html'],true))return true;
-    if(preg_match('~^smena/([0-9]{4})([0-9]{2})([0-9]{2})/?$~D',$relative,$m))return public_shift_date_allowed("$m[1]-$m[2]-$m[3]",$cutoff);
+    if(preg_match('~^smena/([0-9]{4})([0-9]{2})([0-9]{2})/?$~D',$relative,$m))return public_shift_date_allowed("$m[1]-$m[2]-$m[3]",$cutoff)&&isset($visibleDates["$m[1]-$m[2]-$m[3]"]);
     return preg_match('~^vuz/[A-Za-z0-9._-]+/?$~D',$relative)===1;
 }
 function public_statistics_rows(string $table,array $rows,string $cutoff): array {
@@ -34,12 +59,23 @@ function public_statistics_rows(string $table,array $rows,string $cutoff): array
 function public_allowed_table(string $table): bool {
     return in_array($table,['shifts','shift_parts','shift_part_lines','vehicles','depots','lines','shift_types','photos','photo_variants','shift_photos','shift_part_photos','vehicle_photos'],true);
 }
-function public_photo_ids(PDO $db,string $cutoff): array {
-    // Only ready photos explicitly linked to historical shifts; unknown/unlinked images stay private.
+function public_photo_ids(PDO $db,DateTimeImmutable $now,?array $visibleDates=null): array {
+    // All linked shifts must be public, including links through parts.
     if(!photos_v2($db))return [];
-    $q=$db->prepare("SELECT DISTINCT p.id FROM photos p WHERE p.status='ready' AND p.taken_at IS NOT NULL AND p.taken_at<? AND (EXISTS(SELECT 1 FROM shift_photos sp WHERE sp.photo_id=p.id AND sp.shift_date<?) OR EXISTS(SELECT 1 FROM shift_part_photos pp JOIN shift_parts s ON s.id=pp.part_id WHERE pp.photo_id=p.id AND s.shift_date<?)) AND NOT EXISTS(SELECT 1 FROM shift_photos sp WHERE sp.photo_id=p.id AND sp.shift_date>=?) AND NOT EXISTS(SELECT 1 FROM shift_part_photos pp JOIN shift_parts s ON s.id=pp.part_id WHERE pp.photo_id=p.id AND s.shift_date>=?)");
-    $q->execute(array_fill(0,5,$cutoff));
-    return array_fill_keys($q->fetchAll(PDO::FETCH_COLUMN),true);
+    $visibleDates??=public_visible_dates($db,$now);
+    $cutoff=$now->setTimezone(new DateTimeZone('Europe/Prague'))->format('Y-m-d');
+    $q=$db->prepare("SELECT id FROM photos WHERE status='ready' AND taken_at IS NOT NULL AND taken_at<?");
+    $q->execute([$cutoff]);$candidates=array_fill_keys($q->fetchAll(PDO::FETCH_COLUMN),true);
+    if(!$candidates)return [];
+    $linked=[];$blocked=[];
+    $q=$db->query('SELECT photo_id,shift_date FROM shift_photos UNION SELECT pp.photo_id,s.shift_date FROM shift_part_photos pp JOIN shift_parts s ON s.id=pp.part_id');
+    foreach($q as $link){
+        $id=$link['photo_id'];
+        if(!isset($candidates[$id]))continue;
+        if(isset($visibleDates[$link['shift_date']]))$linked[$id]=true;
+        else $blocked[$id]=true;
+    }
+    return array_diff_key($linked,$blocked);
 }
 function public_project_rows(string $table,array $rows,string $cutoff,array $photoIds=[],array $maskedParts=[]): array {
     $fields=[
@@ -77,17 +113,20 @@ function public_project_rows(string $table,array $rows,string $cutoff,array $pho
     }
     return $out;
 }
-function public_rows(PDO $db,string $table,string $cutoff,bool $statistics=false): array {
+function public_rows(PDO $db,string $table,DateTimeImmutable $now,bool $statistics=false): array {
     if(!public_allowed_table($table))return [];
-    $photos=in_array($table,['photos','photo_variants','shift_photos','shift_part_photos','vehicle_photos'],true)?public_photo_ids($db,$cutoff):[];
-    if(in_array($table,['photos','photo_variants','shift_photos','shift_part_photos','vehicle_photos'],true)&&!$photos)return [];
+    $cutoff=$now->setTimezone(new DateTimeZone('Europe/Prague'))->format('Y-m-d');
+    $photoTable=in_array($table,['photos','photo_variants','shift_photos','shift_part_photos','vehicle_photos'],true);
+    $dateTable=in_array($table,['shifts','shift_parts','shift_part_lines','shift_photos','shift_part_photos'],true);
+    $dates=($dateTable||$photoTable)?public_visible_dates($db,$now):[];
+    $photos=$photoTable?public_photo_ids($db,$now,$dates):[];
+    if($photoTable&&!$photos)return [];
     $masked=[];
     if($table==='shift_parts')foreach(tramstats_rows($db,'shift_part_lines') as $line)if(public_line_code((string)$line['line'])!==(string)$line['line'])$masked[$line['shift_date'].'|'.$line['part_no']]=true;
     $rows=tramstats_rows($db,$table);
-    if(in_array($table,['shift_parts','shift_part_lines','shift_photos','shift_part_photos'],true)){
-        $q=$db->prepare("SELECT date FROM shifts WHERE date<? AND shift_type IS NOT NULL AND shift_type<>''");
-        $q->execute([$cutoff]);$dates=array_fill_keys($q->fetchAll(PDO::FETCH_COLUMN),true);
-        $rows=array_values(array_filter($rows,static fn($row)=>isset($dates[$row['shift_date']??''])));
+    if($dateTable){
+        $key=$table==='shifts'?'date':'shift_date';
+        $rows=array_values(array_filter($rows,static fn($row)=>isset($dates[$row[$key]??''])));
     }
     $projected=public_project_rows($table,$rows,$cutoff,$photos,$masked);
     return $statistics?public_statistics_rows($table,$projected,$cutoff):$projected;

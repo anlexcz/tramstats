@@ -281,3 +281,5 @@ details[open] .shift-summary-number:before{content:'▾'}
 }
 
 .shift-split-divider{display:flex;align-items:center;gap:var(--space-2);color:var(--accent-primary,#ff3636);font-size:var(--font-meta);font-weight:600;margin:var(--space-2) 0;white-space:nowrap}.shift-split-divider:before,.shift-split-divider:after{content:'';flex:1;height:1px;background:currentColor}
+
+.shift-form-bottom > button[type=submit]{margin-inline-start:auto}

@@ -1,10 +1,8 @@
 'use strict';
 (function(){
-  const API_URL='https://script.google.com/macros/s/AKfycbwVDu4SCysr91opTkdaluTYvoOXXdvFHz26ZfzlaYwn8VJ1GWZzeCg_-PDtYZi23gBiQw/exec';
+  const API_URL='/tramstats/api/';
   const TABLES=['shifts','shift_parts','shift_part_lines','vehicles','depots','lines','shift_types'];
   const PHOTO_TABLES=['photos','photo_variants','shift_photos','shift_part_photos','vehicle_photos'];
-  const CACHE_KEY='tramstats-db-v9-dictionaries';
-  const CACHE_TTL=5*60*1000;
   let loadPromise=null;
   const status={mode:'idle',error:null,photoErrors:[],apiUrl:API_URL,loadedAt:null,source:'TramStats – databáze'};
 
@@ -47,19 +45,6 @@
     }finally{
       clearTimeout(timeout);
     }
-  }
-
-  function readCache(){
-    try{
-      const raw=sessionStorage.getItem(CACHE_KEY);
-      if(!raw)return null;
-      const cached=JSON.parse(raw);
-      if(!cached||Date.now()-cached.savedAt>CACHE_TTL||!cached.tables)return null;
-      return cached.tables;
-    }catch{return null;}
-  }
-  function writeCache(tables){
-    try{sessionStorage.setItem(CACHE_KEY,JSON.stringify({savedAt:Date.now(),tables}));}catch{}
   }
 
   function normalize(raw){
@@ -220,12 +205,11 @@
     if(loadPromise&&!options.force)return loadPromise;
     loadPromise=(async()=>{
       status.mode='loading';status.error=null;status.photoErrors=[];
-      let raw=!options.force?readCache():null;
-      if(!raw){
+      let raw;
+      {
         const rows=await Promise.all(TABLES.map(fetchTable));
         raw=Object.fromEntries(TABLES.map((name,i)=>[name,rows[i]]));
-        if(API_URL.startsWith('/tramstats/')){const response=await fetch('/tramstats/api/?action=me',{cache:'no-store'});if(!response.ok)throw Error('Relace není dostupná');const access=await response.json();if(access.user)raw.shift_courses=await fetchTable('shift_courses');else raw.shift_courses=[];}
-        else try{raw.shift_courses=await fetchTable('shift_courses',{timeoutMs:7000});}catch{raw.shift_courses=[];}
+        const response=await fetch('/tramstats/api/?action=me',{cache:'no-store'});if(!response.ok)throw Error('Relace není dostupná');const access=await response.json();if(access.user)raw.shift_courses=await fetchTable('shift_courses');else raw.shift_courses=[];
         if(window.TramStatsAccess?.public)raw.breaks=null;else try{raw.breaks=await fetchTable('breaks',{timeoutMs:7000});}catch{raw.breaks=null;}
         // A missing photo endpoint must not break the core shift and vehicle views.
         const photoResults=await Promise.allSettled(PHOTO_TABLES.map(name=>fetchTable(name,{timeoutMs:7000})));
@@ -236,7 +220,6 @@
             console.warn('TramStats: photo table unavailable',PHOTO_TABLES[i],photoResults[i].reason);
           }
         }
-        writeCache(raw);
       }
       const db=normalize(raw);
       status.mode='live';status.loadedAt=new Date().toISOString();

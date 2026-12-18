@@ -33,6 +33,10 @@ try {
     }
     & $php backend/check.php
     CheckExit
+    & $php scripts/test-public-policy.php
+    CheckExit
+    & $php scripts/test-public-policy-db.php
+    CheckExit
     $server=Start-Process -FilePath $php -ArgumentList '-S','127.0.0.1:8081','-t','backend/public','backend/router.php' -WorkingDirectory (Get-Location).Path -PassThru -NoNewWindow
     $ready=$false
     for($i=0;$i -lt 30;$i++){

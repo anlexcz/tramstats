@@ -19,7 +19,7 @@ if ($relative === 'login/' || $relative === 'login') {
 require_once __DIR__.'/bootstrap.php';
 require_once __DIR__.'/auth.php';
 require_once __DIR__.'/public-policy.php';
-header('Vary: Cookie');
+header('Vary: Cookie, Accept-Encoding');
 $isAsset=str_starts_with($relative,'assets/');
 $isPublicStyle=$isAsset && preg_match('~^assets/[A-Za-z0-9_-]+\.css$~D',$relative);
 if(!$isPublicStyle){
@@ -29,12 +29,16 @@ if(!$isPublicStyle){
         // Public preview remains local and opt-in.
         $publicAsset=$isAsset&&preg_match('~^assets/(?!admin-|record-editor|shift-editor|shift-form|shift-photo-editor|photo-batch-upload|km-audit)[A-Za-z0-9_./-]+$~D',$relative);
         $publicMedia=preg_match('~^media/photos/([1-9][0-9]{0,19})/(web|thumb)$~D',$relative);
-        if(!$publicAsset&&!$publicMedia&&!public_page_allowed($relative,public_cutoff())){http_response_code(404);exit;}
+        if(!$publicAsset&&!$publicMedia){
+            $now=public_now();
+            $dates=preg_match('~^smena/[0-9]{8}/?$~D',$relative)?public_visible_dates($db,$now):[];
+            if(!public_page_allowed($relative,$now->format('Y-m-d'),$dates)){http_response_code(404);exit;}
+        }
     }
 }
 if(preg_match('~^media/photos/([1-9][0-9]{0,19})/(orig|web|thumb)$~D',$relative,$m)){
     if(!photos_v2($db)){http_response_code(404);return;}
-    if(!$user&&!public_media_allowed($m[1],$m[2],public_photo_ids($db,public_cutoff()))){http_response_code(404);return;}
+    if(!$user&&!public_media_allowed($m[1],$m[2],public_photo_ids($db,public_now()))){http_response_code(404);return;}
     photo_media_serve($db,$m[1],$m[2]);return;
 }
 if(preg_match('~^media/photos/([a-f0-9]{32})/(original\.(jpg|png|webp)|web\.jpg|thumb\.jpg)$~D',$relative,$m)){
@@ -57,7 +61,7 @@ if(in_array($relative,['sprava/fotografie','sprava/fotografie/'],true)){
     header('Content-Type: text/html; charset=utf-8');header('Cache-Control: no-store');
     readfile(__DIR__.'/public/photo-library.html');return;
 }
-$adminPages=['sprava/audit'=>'admin-audit','sprava/import'=>'admin-import','sprava/ciselniky'=>'admin-dictionaries','sprava/uzivatele'=>'admin-users','sprava/servis'=>'admin-service'];
+$adminPages=['sprava/audit'=>'admin-audit','sprava/import'=>'admin-import','sprava/ciselniky'=>'admin-dictionaries','sprava/uzivatele'=>'admin-users'];
 $adminPage=$adminPages[rtrim($relative,'/')]??null;
 if($adminPage!==null){
     if(($user['role']??'')!=='admin'){http_response_code(403);exit;}
@@ -89,21 +93,12 @@ $types = ['html'=>'text/html; charset=utf-8','js'=>'application/javascript; char
 $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
 if (!isset($types[$ext])) { http_response_code(404); exit; }
 header('Content-Type: '.$types[$ext]);
-header('Cache-Control: no-store');
+// shared.js embeds per-session data; only unchanged static assets may be cached.
+if($isAsset&&$relative!=='assets/shared.js'&&in_array($ext,['css','js'],true)){
+    header('Cache-Control: private, max-age=3600, must-revalidate');
+}else header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
-if ($ext === 'js' && $relative === 'assets/data.js') {
-    $source = file_get_contents($file);
-    $source = preg_replace_callback("~const API_URL='[^']+';~", static fn()=> "const API_URL='/tramstats/api/';", $source, 1, $count);
-    if ($count !== 1) { http_response_code(500); exit; }
-    $source=preg_replace("~const CACHE_KEY='[^']+';~","const CACHE_KEY='tramstats-local-auth';",$source,1,$cacheCount);
-    if($cacheCount!==1){http_response_code(500);exit;}
-    $source=str_replace('let raw=!options.force?readCache():null;','let raw=null;',$source,$readCount);
-    if($readCount!==1){http_response_code(500);exit;}
-    $source=str_replace('writeCache(raw);','/* private data: no browser storage */',$source,$writeCount);
-    if($writeCount!==1){http_response_code(500);exit;}
-    echo $source;
-    return;
-}
+if($isAsset&&in_array($ext,['css','js'],true)&&function_exists('ob_gzhandler')&&!filter_var(ini_get('zlib.output_compression'),FILTER_VALIDATE_BOOLEAN))ob_start('ob_gzhandler');
 if($relative==='assets/shared.js'){
     $source=file_get_contents($file);
     $source='window.TramStatsAccess='.json_encode(['public'=>!$user,'role'=>$user['role']??null,'username'=>$user['username']??null,'cutoff'=>public_cutoff()],JSON_THROW_ON_ERROR|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT).';'."\n".$source;

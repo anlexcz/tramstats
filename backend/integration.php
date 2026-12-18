@@ -55,21 +55,20 @@ try{
     expect(req('action=records&entity=shifts',null,$v)[0]===403,'viewer admin blocked');
     $type=$db->query('SELECT code FROM shift_types LIMIT 1')->fetchColumn();
     $line=$db->query('SELECT code FROM '.chr(96).'lines'.chr(96).' LIMIT 1')->fetchColumn();
-    $save=static fn($e,$r,$c)=>req('action=save_record',['entity'=>$e,'values'=>$r],$c);
-    $header=['date'=>$date,'shift_type'=>$type,'completion_status'=>'unreviewed'];
-    expect($save('shifts',$header,$v)[0]===403,'viewer write blocked');
-    expect(req('action=save_record',['entity'=>'shifts','values'=>$header],$a,false)[0]===403,'cross-origin write blocked');
-    expect($save('shifts',$header,$a)[0]===200,'create shift');
-    $p=['shift_date'=>$date,'part_no'=>1,'start_time'=>'23:00','end_time'=>'01:00','start_day_offset'=>0,'km'=>'12.345'];
-    expect($save('parts',$p,$a)[0]===200,'create midnight part');
-    expect($save('part_lines',['shift_date'=>$date,'part_no'=>1,'seq'=>1,'line'=>$line,'km'=>'12.345'],$a)[0]===200,'create line split');
-    expect($save('breaks',['shift_date'=>$date,'break_no'=>1,'start_time'=>'00:10','end_time'=>'00:30','start_day_offset'=>1],$a)[0]===200,'create break');
-    expect($save('parts',['shift_date'=>$date,'part_no'=>1,'km'=>'-1'],$a)[0]===400,'negative km blocked');
+    $header=['shift_type'=>$type,'completion_status'=>'unreviewed'];
+    $loadNew=req('action=shift_editor&date='.$date,null,$a);
+    expect($loadNew[0]===200,'load new shift');
+    $body=['date'=>$date,'revision'=>$loadNew[1]['editor']['revision'],'shift'=>$header,
+        'parts'=>[['start_time'=>'23:00','end_time'=>'01:00','start_day_offset'=>0,'km'=>'12.345','lines'=>[['line'=>$line,'km'=>'12.345']]]],
+        'breaks'=>[['start_time'=>'00:10','end_time'=>'00:30','start_day_offset'=>1]]];
+    expect(req('action=save_shift_editor',$body,$v)[0]===403,'viewer write blocked');
+    expect(req('action=save_shift_editor',$body,$a,false)[0]===403,'cross-origin write blocked');
+    expect(req('action=records&entity=shifts',null,$a)[0]===404,'generic reader removed');
+    foreach(['save_record','delete_record','save_shift'] as $action)
+        expect(req('action='.$action,['entity'=>'shifts','values'=>['date'=>$date,...$header],'confirm'=>true],$a)[0]===404,'removed '.$action);
+    expect(req('action=save_shift_editor',$body,$a)[0]===200,'create shift with midnight part, line and BP');
     [$s,$b]=req('action=shift_audit&date='.$date,null,$a);
     expect($s===200&&$b['audit']['warnings']===[]&&abs($b['audit']['km_known']-12.345)<0.00001,'audit matches');
-    expect($save('parts',['shift_date'=>$date,'part_no'=>1,'note'=>'test update'],$a)[0]===200,'partial update');
-    [$s,$b]=req('action=shift_audit&date='.$date,null,$a);
-    expect($s===200&&count($b['audit']['lines'])===1&&count($b['audit']['breaks'])===1&&$b['audit']['parts'][0]['note']==='test update','relationships preserved');
     // Exercise the real whole-shift API, including its transactional rebuild.
     $load=static function()use($date,$a){[$s,$b]=req('action=shift_editor&date='.$date,null,$a);expect($s===200,'load editor');return $b['editor'];};
     $payload=static function(array $s)use($date):array{
@@ -81,6 +80,12 @@ try{
         }
         return ['date'=>$date,'revision'=>$s['revision'],'shift'=>$s['shift'],'parts'=>$parts,'breaks'=>$s['breaks']];
     };
+    $s=$load();$body=$payload($s);$body['parts'][0]['km']='-1';
+    expect(req('action=save_shift_editor',$body,$a)[0]===400,'negative km blocked');
+    $s=$load();$body=$payload($s);$body['parts'][0]['note']='test update';
+    expect(req('action=save_shift_editor',$body,$a)[0]===200,'update shift');
+    [$code,$audit]=req('action=shift_audit&date='.$date,null,$a);
+    expect($code===200&&count($audit['audit']['lines'])===1&&count($audit['audit']['breaks'])===1&&$audit['audit']['parts'][0]['note']==='test update','relationships preserved');
     $s=$load();
     if(photos_v2($db)){
         $q=$db->prepare("INSERT INTO photos(sha256,original_name,original_file,mime,size_bytes,width,height,taken_at,taken_at_source,time_zone,status) VALUES(UNHEX(SHA2(?,256)),?,?,'image/jpeg',1,1,1,?,'manual','Europe/Prague','ready')");
@@ -260,7 +265,7 @@ try{
     $body=$payload($s);array_shift($body['parts']);$body['confirm_remove_parts']=true;
     expect(req('action=save_shift_editor',$body,$a)[0]===200,'remove part');
     $s=$load();expect(count($s['parts'])===1&&(string)$s['parts'][0]['id']===$id,'remaining identity survives deletion');
-    expect(req('action=delete_record',['entity'=>'shifts','values'=>['date'=>$date],'confirm'=>true],$a)[0]===200,'delete shift');
+    $q=$db->prepare('DELETE FROM shifts WHERE date=?');$q->execute([$date]); // Disposable test fixture cleanup, not a public API.
     $q=$db->prepare('SELECT COUNT(*) FROM shift_parts WHERE shift_date=?');$q->execute([$date]);expect((int)$q->fetchColumn()===0,'cascade');
     expect(req('action=logout',['logout'=>true],$a)[0]===200,'logout');
     expect(req('table=shifts',null,$a)[0]===401,'logged-out token rejected');

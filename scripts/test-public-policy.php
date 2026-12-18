@@ -17,5 +17,15 @@ check(public_shift_date_allowed('2026-12-16',$cut)&&!public_shift_date_allowed($
 check(public_media_allowed('1','web',['1'=>true])&&!public_media_allowed('1','orig',['1'=>true])&&!public_media_allowed('2','thumb',['1'=>true]),'media authorization');
 
 check(public_statistics_start($cut)==='2026-11-17','rolling 30 closed days');
-check(public_page_allowed('smena/20261216/',$cut)&&!public_page_allowed('smena/20261217/',$cut)&&!public_page_allowed('smena/20261216/upravit/',$cut)&&!public_page_allowed('sprava/',$cut),'public route allowlist');
+check(public_page_allowed('smena/20261216/',$cut,['2026-12-16'=>true])&&!public_page_allowed('smena/20261217/',$cut)&&!public_page_allowed('smena/20261216/upravit/',$cut)&&!public_page_allowed('sprava/',$cut),'public route allowlist');
 check(count(public_statistics_rows('shifts',[['date'=>'2026-11-16'],['date'=>'2026-11-17'],['date'=>'2026-12-16'],['date'=>'2026-12-17']],$cut))===2,'statistics window');
+
+$tz=new DateTimeZone('Europe/Prague');
+$at=static fn(string $time):DateTimeImmutable=>new DateTimeImmutable($time,$tz);
+$night=['start_time'=>'23:00','end_time'=>'01:00','start_day_offset'=>0];
+check(!public_part_finished('2026-12-16',$night,$at('2026-12-17 00:00:00')),'overnight hidden at midnight');
+check(!public_part_finished('2026-12-16',$night,$at('2026-12-17 00:59:59')),'overnight hidden before end');
+check(public_part_finished('2026-12-16',$night,$at('2026-12-17 01:00:00')),'overnight visible at end on next day');
+check(!public_part_finished('2026-12-16',['start_time'=>'06:00','end_time'=>'14:00','start_day_offset'=>0],$at('2026-12-16 20:00:00')),'same day still hidden');
+check(!public_part_finished('2026-12-16',['start_time'=>'01:00','end_time'=>'02:00','start_day_offset'=>1],$at('2026-12-17 01:59:59')),'explicit day offset hidden until end');
+check(!public_page_allowed('smena/20261216/',$cut,[]),'unfinished route denied');

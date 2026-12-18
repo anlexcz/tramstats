@@ -98,3 +98,8 @@
 .shift-line,.shift-interval,.shift-km{font-size:var(--font-data)}
 }
 @media(prefers-reduced-motion:reduce){.shift-extra{transition:none}}
+
+@media (max-width: 480px){
+  .shift-bp{align-items:flex-start;flex-wrap:wrap}
+  .shift-bp-place{flex:1 1 50%;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+}

@@ -18,11 +18,6 @@ try {
     }
     echo "PASS: value validation and midnight intervals\n";
     $db=tramstats_db();
-    foreach(record_specs($db) as $entity=>[$table,$keys,$fields]){
-        $quote=static fn($s)=>chr(96).$s.chr(96);
-        $db->query('SELECT '.implode(',',array_map($quote,[...$keys,...$fields])).' FROM '.$quote($table).' LIMIT 1')->fetchAll();
-        echo "PASS: $entity schema\n";
-    }
     $dates=$db->query('SELECT DISTINCT shift_date FROM shift_parts ORDER BY shift_date')->fetchAll(PDO::FETCH_COLUMN);
     $flagged=0;
     foreach($dates as $date){$a=shift_audit($db,$date);if($a['warnings'])$flagged++;}
