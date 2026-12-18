@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/runtime.php';
 function session_user(PDO $db): ?array {
     $token = $_COOKIE['tramstats_session'] ?? '';
     if (!is_string($token) || !preg_match('/^[a-f0-9]{64}$/D', $token)) return null;
@@ -8,11 +9,11 @@ function session_user(PDO $db): ?array {
     return $q->fetch() ?: null;
 }
 function session_cookie(string $token, int $expires): void {
-    setcookie('tramstats_session',$token,['expires'=>$expires,'path'=>'/tramstats/','httponly'=>true,'secure'=>!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS']!=='off','samesite'=>'Strict']);
+    setcookie('tramstats_session',$token,['expires'=>$expires,'path'=>tramstats_base_path(),'httponly'=>true,'secure'=>tramstats_https(),'samesite'=>'Strict']);
 }
 function require_same_origin(): void {
     $origin=$_SERVER['HTTP_ORIGIN'] ?? '';
-    $scheme=(!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS']!=='off')?'https':'http';
+    $scheme=tramstats_https()?'https':'http';
     if ($origin !== $scheme.'://'.($_SERVER['HTTP_HOST'] ?? '') || ($_SERVER['HTTP_SEC_FETCH_SITE'] ?? 'same-origin') !== 'same-origin') {
         respond(403,['ok'=>false,'error'=>'Invalid origin']);
     }

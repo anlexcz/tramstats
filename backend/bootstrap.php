@@ -1,12 +1,20 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/runtime.php';
 require_once __DIR__.'/photos.php';
 require_once __DIR__.'/photo-storage.php';
 function tramstats_db(): PDO {
-    $host = getenv('TRAMSTATS_DB_HOST') ?: '127.0.0.1';
-    $name = getenv('TRAMSTATS_DB_NAME') ?: 'tramstats';
-    $user = getenv('TRAMSTATS_DB_USER');
-    $pass = getenv('TRAMSTATS_DB_PASSWORD');
+    $host = tramstats_setting('TRAMSTATS_DB_HOST') ?: '127.0.0.1';
+    $name = tramstats_setting('TRAMSTATS_DB_NAME') ?: 'tramstats';
+    $user = tramstats_setting('TRAMSTATS_DB_USER');
+    $pass = tramstats_setting('TRAMSTATS_DB_PASSWORD');
+    if(tramstats_production()){
+        foreach(['TRAMSTATS_DB_HOST','TRAMSTATS_DB_NAME','TRAMSTATS_DB_USER','TRAMSTATS_DB_PASSWORD'] as $key){
+            $value=tramstats_setting($key);
+            if($value===false||$value===''||$value==='CHANGE_ME')throw new RuntimeException('Production DB configuration missing');
+        }
+        if(strtolower($user)==='root')throw new RuntimeException('Production DB cannot use root');
+    }
     if ($user === false || $user === '') { throw new RuntimeException('Database user not configured'); }
     return new PDO("mysql:host={$host};dbname={$name};charset=utf8mb4", $user, $pass === false ? '' : $pass, [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,

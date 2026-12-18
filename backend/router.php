@@ -1,20 +1,21 @@
 <?php
 declare(strict_types=1);
-// Local development router; never use as a production web server.
-if (!in_array(PHP_SAPI, ['cli-server', 'apache2handler'], true) || getenv('TRAMSTATS_LOCAL_DEV') !== '1' ||
-    !in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1','::1'], true)) {
+require_once __DIR__.'/runtime.php';
+if (!tramstats_http_allowed()) {
     http_response_code(403); exit;
 }
 $root = dirname(__DIR__);
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
 if (!is_string($path)) { http_response_code(400); exit; }
-if (in_array($path, ['/tramstats/api/', '/tramstats/api', '/index.php'], true)) { require __DIR__.'/public/index.php'; return; }
-if ($path === '/' || $path === '/tramstats') { header('Location: /tramstats/'); return; }
-if (!str_starts_with($path, '/tramstats/')) { http_response_code(404); exit; }
-$relative = rawurldecode(substr($path, strlen('/tramstats/')));
+$base=tramstats_base_path();
+if (in_array($path, [tramstats_url('api/'),tramstats_url('api')], true) || (!tramstats_production()&&$path==='/index.php')) { require __DIR__.'/public/index.php'; return; }
+if (!tramstats_production()&&($path==='/'||$path===rtrim($base,'/'))) { header('Location: '.$base); return; }
+if (!str_starts_with($path,$base)) { http_response_code(404); exit; }
+$relative=rawurldecode(substr($path,strlen($base)));
+if(str_contains($relative,"\0")){http_response_code(400);exit;}
 if ($relative === 'login/' || $relative === 'login') {
     header('Content-Type: text/html; charset=utf-8');header('Cache-Control: no-store');
-    readfile(__DIR__.'/public/login.html');return;
+    tramstats_output_template(__DIR__.'/public/login.html');return;
 }
 require_once __DIR__.'/bootstrap.php';
 require_once __DIR__.'/auth.php';
@@ -25,8 +26,8 @@ $isPublicStyle=$isAsset && preg_match('~^assets/[A-Za-z0-9_-]+\.css$~D',$relativ
 if(!$isPublicStyle){
     try {$db=tramstats_db();$user=session_user($db);}catch(Throwable $e){error_log($e->getMessage());http_response_code(503);exit;}
     if(!$user){
-        if(!public_preview_enabled()){if($isAsset||str_starts_with($relative,'media/')){http_response_code(401);exit;}header('Location: /tramstats/login/');return;}
-        // Public preview remains local and opt-in.
+        if(!public_preview_enabled()){if($isAsset||str_starts_with($relative,'media/')){http_response_code(401);exit;}header('Location: '.tramstats_url('login/'));return;}
+        // Public visibility remains explicitly opt-in.
         $publicAsset=$isAsset&&preg_match('~^assets/(?!admin-|record-editor|shift-editor|shift-form|shift-photo-editor|photo-batch-upload|km-audit)[A-Za-z0-9_./-]+$~D',$relative);
         $publicMedia=preg_match('~^media/photos/([1-9][0-9]{0,19})/(web|thumb)$~D',$relative);
         if(!$publicAsset&&!$publicMedia){
@@ -54,28 +55,28 @@ if(preg_match('~^media/photos/([a-f0-9]{32})/(original\.(jpg|png|webp)|web\.jpg|
 if(preg_match('~^smena/(nova|[0-9]{8}/upravit)/?$~D',$relative)){
     if(($user['role']??'')!=='admin'){http_response_code(403);exit;}
     header('Content-Type: text/html; charset=utf-8');header('Cache-Control: no-store');
-    readfile(__DIR__.'/public/shift-form.html');return;
+    tramstats_output_template(__DIR__.'/public/shift-form.html');return;
 }
 if(in_array($relative,['sprava/fotografie','sprava/fotografie/'],true)){
     if(($user['role']??'')!=='admin'){http_response_code(403);exit;}
     header('Content-Type: text/html; charset=utf-8');header('Cache-Control: no-store');
-    readfile(__DIR__.'/public/photo-library.html');return;
+    tramstats_output_template(__DIR__.'/public/photo-library.html');return;
 }
 $adminPages=['sprava/audit'=>'admin-audit','sprava/import'=>'admin-import','sprava/ciselniky'=>'admin-dictionaries','sprava/uzivatele'=>'admin-users'];
 $adminPage=$adminPages[rtrim($relative,'/')]??null;
 if($adminPage!==null){
     if(($user['role']??'')!=='admin'){http_response_code(403);exit;}
     header('Content-Type: text/html; charset=utf-8');header('Cache-Control: no-store');
-    readfile(__DIR__.'/public/'.$adminPage.'.html');return;
+    tramstats_output_template(__DIR__.'/public/'.$adminPage.'.html');return;
 }
 if(in_array($relative,['kalendar','kalendar/','sprava','sprava/'],true)){
     $admin=str_starts_with($relative,'sprava');
     if($admin&&($user['role']??'')!=='admin'){http_response_code(403);exit;}
     header('Content-Type: text/html; charset=utf-8');header('Cache-Control: no-store');
-    readfile(__DIR__.'/public/'.($admin?'admin':'calendar').'.html');return;
+    tramstats_output_template(__DIR__.'/public/'.($admin?'admin':'calendar').'.html');return;
 }
 if(preg_match('~^photo-review(?:/|$)~D',$relative)){http_response_code(404);exit;}
-if ($relative === '' || $relative === 'index.html') { header('Location: /tramstats/smeny/'); return; }
+if ($relative === '' || $relative === 'index.html' || (tramstats_production()&&$relative==='index.php')) { header('Location: '.tramstats_url('smeny/')); return; }
 if (preg_match('~^(smena/\d{8}|vuz/[A-Za-z0-9._-]+)/?$~D', $relative)) {
     $relative = '404.html';
 } elseif (in_array($relative, ['smeny','vozy','statistiky'], true)) {
@@ -101,7 +102,7 @@ header('X-Content-Type-Options: nosniff');
 if($isAsset&&in_array($ext,['css','js'],true)&&function_exists('ob_gzhandler')&&!filter_var(ini_get('zlib.output_compression'),FILTER_VALIDATE_BOOLEAN))ob_start('ob_gzhandler');
 if($relative==='assets/shared.js'){
     $source=file_get_contents($file);
-    $source='window.TramStatsAccess='.json_encode(['public'=>!$user,'role'=>$user['role']??null,'username'=>$user['username']??null,'cutoff'=>public_cutoff()],JSON_THROW_ON_ERROR|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT).';'."\n".$source;
+
     $source=str_replace("['statistics','Statistiky','statistiky/']];","['calendar','Kalendář','kalendar/'],['statistics','Statistiky','statistiky/']".(($user['role']??'')==='admin'?",['admin','Správa','sprava/']":"")."];",$source);
     $source=str_replace("return /", "return location.pathname.includes('/kalendar/')?'calendar':location.pathname.includes('/sprava/')?'admin':/", $source);
     $source=str_replace("const pages=[","icons.calendar=icons.shifts;icons.admin=icons.overview;const pages=[",$source);
@@ -112,6 +113,9 @@ if($relative==='assets/shared.js'){
     }
     if(!$user)$source.="\n". "document.querySelector('header')?.insertAdjacentHTML('beforeend','<a id=\"ts-login-link\" class=\"ui-control\" href=\"/tramstats/login/\">Přihlásit se</a>');";
     if($user)$source.="\n". "(()=>{const clear=()=>{try{for(const key of Object.keys(sessionStorage))if(key.startsWith('tramstats-'))sessionStorage.removeItem(key);}catch{}};let busy=false;const verify=async()=>{if(busy)return;busy=true;try{const r=await fetch('/tramstats/api/?action=me',{cache:'no-store'});if(!r.ok||!(await r.json()).user){clear();location.replace('/tramstats/login/');}}catch{}finally{busy=false;}};window.addEventListener('pageshow',e=>{if(e.persisted)verify();});document.addEventListener('visibilitychange',()=>{if(!document.hidden)verify();});setInterval(()=>{if(!document.hidden)verify();},60000);})();";
+    $source=tramstats_rebase($source);
+    $source='window.TramStatsAccess='.json_encode(['public'=>!$user,'role'=>$user['role']??null,'username'=>$user['username']??null,'cutoff'=>public_cutoff()],JSON_THROW_ON_ERROR|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT).';'."\n".$source;
     echo $source;return;
 }
-readfile($file);
+if(in_array($ext,['html','js'],true))tramstats_output_template($file);
+else readfile($file);

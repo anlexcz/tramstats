@@ -12,9 +12,8 @@ function respond(int $status, array $body): never {
     echo json_encode($body, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
     exit;
 }
-// Development only. Never expose this API on shared hosting before authentication.
-if (!in_array(PHP_SAPI, ['cli-server', 'apache2handler'], true) || getenv('TRAMSTATS_LOCAL_DEV') !== '1' ||
-    !in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1','::1'], true)) {
+// Local development or explicitly configured HTTPS hosting entry point.
+if (!tramstats_http_allowed()) {
     respond(403, ['ok'=>false,'error'=>'Forbidden']);
 }
 try {

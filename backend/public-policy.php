@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/runtime.php';
 // Public projection is deliberately opt-in until the public router and UI are ready.
 require_once __DIR__.'/shift-audit.php';
 function public_now(): DateTimeImmutable {
@@ -35,7 +36,7 @@ function public_line_code(string $code): string {
     return $code;
 }
 function public_preview_enabled(): bool {
-    return getenv('TRAMSTATS_PUBLIC_PREVIEW')==='1';
+    return tramstats_setting('TRAMSTATS_PUBLIC_PREVIEW')==='1';
 }
 function public_shift_date_allowed(string $date,string $cutoff): bool {
     return preg_match('/^\d{4}-\d{2}-\d{2}$/D',$date)===1 && checkdate((int)substr($date,5,2),(int)substr($date,8,2),(int)substr($date,0,4)) && $date<$cutoff;

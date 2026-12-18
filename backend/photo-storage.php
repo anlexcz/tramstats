@@ -1,12 +1,13 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/runtime.php';
 // Database keys are relative to a private root, never public URLs.
 function photo_v2_root(): string {
-    return getenv('TRAMSTATS_PHOTO_DIR') ?: dirname(__DIR__).DIRECTORY_SEPARATOR.'storage'.DIRECTORY_SEPARATOR.'Photos';
+    return tramstats_setting('TRAMSTATS_PHOTO_DIR') ?: dirname(__DIR__).DIRECTORY_SEPARATOR.'storage'.DIRECTORY_SEPARATOR.'Photos';
 }
 function photo_media_url(string $id,string $variant): string {
     if(!preg_match('/^[1-9][0-9]{0,19}$/D',$id)||!in_array($variant,['orig','web','thumb'],true))throw new InvalidArgumentException('Invalid photo media identity');
-    return '/tramstats/media/photos/'.$id.'/'.$variant;
+    return tramstats_url('media/photos/'.$id.'/'.$variant);
 }
 function photo_storage_key(string $id,?string $taken,string $variant,string $mime): string {
     photo_media_url($id,$variant);

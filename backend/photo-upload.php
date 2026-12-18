@@ -1,7 +1,8 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/runtime.php';
 function photo_storage(): string {
-    return getenv('TRAMSTATS_PHOTO_DIR') ?: dirname(__DIR__).DIRECTORY_SEPARATOR.'storage'.DIRECTORY_SEPARATOR.'photos';
+    return tramstats_setting('TRAMSTATS_PHOTO_DIR') ?: dirname(__DIR__).DIRECTORY_SEPARATOR.'storage'.DIRECTORY_SEPARATOR.'photos';
 }
 function photo_file(string $id,string $name): string {
     return photo_storage().DIRECTORY_SEPARATOR.$id.DIRECTORY_SEPARATOR.$name;
@@ -43,7 +44,7 @@ function upload_photo(PDO $db,array $user): void {
             if(!move_uploaded_file($m['tmp'],$dest))throw new RuntimeException('File move failed');
             $created[]=$dest;
         }
-        $url=static fn($name)=>'/tramstats/media/photos/'.$id.'/'.$name;
+        $url=static fn($name)=>tramstats_url('media/photos/'.$id.'/'.$name);
         editor_insert($db,'photos',['id'=>$id,'original_file'=>$url($meta['original']['name']),'taken_at'=>$taken,'description'=>$description]);
         foreach($meta as $v=>$m)editor_insert($db,'photo_variants',['photo_id'=>$id,'variant'=>$v,'file'=>$url($m['name']),'width'=>$m['width'],'height'=>$m['height'],'size_bytes'=>$m['size']]);
         $db->commit();
