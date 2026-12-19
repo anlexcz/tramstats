@@ -23,11 +23,11 @@ const icons={overview:'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3
 const pages=[['shifts','Směny','smeny/'],['vehicles','Vozy','vozy/'],['statistics','Statistiky','statistiky/']];
 function mountScrollTop(){
   if(!document.body.matches('.page-shifts,.page-vehicles,.page-photo-library')||document.getElementById('ts-scroll-top'))return;
-  const b=document.createElement('button');b.type='button';b.id='ts-scroll-top';b.className='ts-scroll-top';b.hidden=true;b.title='Zpět nahoru';b.setAttribute('aria-label','Zpět nahoru');
+  const b=document.createElement('button');b.type='button';b.id='ts-scroll-top';b.className='ts-scroll-top';b.disabled=true;b.tabIndex=-1;b.setAttribute('aria-hidden','true');b.title='Zpět nahoru';b.setAttribute('aria-label','Zpět nahoru');
   b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>';
   document.body.append(b);
   let frame=0;
-  const update=()=>{frame=0;const hide=window.scrollY<Math.max(300,window.innerHeight*.65);if(hide&&document.activeElement===b){const target=document.querySelector('main h1');if(target){if(!target.hasAttribute('tabindex'))target.setAttribute('tabindex','-1');target.focus({preventScroll:true});}}b.hidden=hide;};
+  const update=()=>{frame=0;const hide=window.scrollY<Math.max(300,window.innerHeight*.65);if(hide&&document.activeElement===b){const target=document.querySelector('main h1');if(target){if(!target.hasAttribute('tabindex'))target.setAttribute('tabindex','-1');target.focus({preventScroll:true});}}b.classList.toggle('is-visible',!hide);b.disabled=hide;b.tabIndex=hide?-1:0;if(hide)b.setAttribute('aria-hidden','true');else b.removeAttribute('aria-hidden');};
   const schedule=()=>{if(!frame)frame=requestAnimationFrame(update);};
   addEventListener('scroll',schedule,{passive:true});addEventListener('resize',schedule);addEventListener('pageshow',schedule);b.addEventListener('click',()=>window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'}));update();
 }
