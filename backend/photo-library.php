@@ -7,7 +7,7 @@ function photo_library_v2(PDO $db): void {
         if(!is_string($v))respond(400,['ok'=>false,'error'=>'Neplatný filtr.']);
         return $v;
     };
-    $page=$get('page','1');$limit=$get('limit','48');$search=trim($get('q'));$from=$get('from');$to=$get('to');$ids=$get('ids');$match=$get('match');$vehicle=trim($get('vehicle'));
+    $page=$get('page','1');$limit=$get('limit','48');$search=trim($get('q'));$from=$get('from');$to=$get('to');$ids=$get('ids');$match=$get('match');$vehicle=trim($get('vehicle'));$incomplete=$get('incomplete','0');
     if(!ctype_digit($page)||strlen($page)>6||(int)$page<1||!ctype_digit($limit)||(int)$limit<1||(int)$limit>100||strlen($search)>400||strlen($ids)>2200||strlen($vehicle)>16)respond(400,['ok'=>false,'error'=>'Neplatné parametry knihovny.']);
     $page=(int)$page;$limit=(int)$limit;$direction=$get('sort')==='old'?'ASC':'DESC';
     $validTime=static function(string $s):bool {
@@ -28,7 +28,9 @@ function photo_library_v2(PDO $db): void {
     }
     $linked="(EXISTS(SELECT 1 FROM shift_photos s WHERE s.photo_id=p.id) OR EXISTS(SELECT 1 FROM shift_part_photos s WHERE s.photo_id=p.id))";
     if(!in_array($match,['','linked','unlinked','unknown_time','manual'],true))respond(400,['ok'=>false,'error'=>'Neplatný filtr vazeb.']);
+    if(!in_array($incomplete,['0','1'],true))respond(400,['ok'=>false,'error'=>'Neplatný filtr úplnosti.']);
     if($ids===''){
+        if($incomplete==='1')$where[]="(p.taken_at IS NULL OR NULLIF(TRIM(p.stop_name),'') IS NULL OR NOT $linked OR NOT EXISTS(SELECT 1 FROM vehicle_photos v WHERE v.photo_id=p.id))";
         if($match==='linked')$where[]=$linked;
         if($match==='unlinked')$where[]='NOT '.$linked;
         if($match==='unknown_time')$where[]='p.taken_at IS NULL';
