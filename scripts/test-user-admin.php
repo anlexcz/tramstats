@@ -33,8 +33,25 @@ try{
  $call('user_activate',['id'=>$target]);check((bool)$get()['active'],'activate');
  $q->execute([$tokens['viewer'],$target]);$call('user_revoke',['id'=>$target]);check($sessions()===0&&(bool)$get()['active'],'revoke keeps account active');
  $created=$call('create_user',['username'=>$prefix.'_new','role'=>'viewer']);$ids['new']=$created['id'];check(isset($created['password']),'create account');
- $reset=$call('reset_password',['id'=>$target]);check(isset($reset['password']),'reset password');
- $q=$db->prepare("SELECT before_data,after_data FROM audit_log WHERE entity='users' AND user_id=?");$q->execute([$actor['id']]);$audit=json_encode($q->fetchAll());check($audit!==false&&!str_contains($audit,$reset['password'])&&!str_contains($audit,$tokens['viewer'])&&!str_contains($audit,'password_hash'),'audit excludes secrets');
+ $secret='Test-'.bin2hex(random_bytes(12));
+ $oldHashQuery=$db->prepare('SELECT password_hash FROM users WHERE id=?');$oldHashQuery->execute([$target]);$oldHash=$oldHashQuery->fetchColumn();
+ rejected(fn()=>$call('reset_password',['id'=>$target,'password'=>'short','repeat'=>'short']),InvalidArgumentException::class,'short password blocked');
+ rejected(fn()=>$call('reset_password',['id'=>$target,'password'=>$secret,'repeat'=>$secret.'x']),InvalidArgumentException::class,'password mismatch blocked');
+ rejected(fn()=>$call('reset_password',['id'=>$actor['id'],'password'=>$secret,'repeat'=>$secret]),DomainException::class,'self reset blocked');
+ $q=$db->prepare('INSERT INTO user_sessions(token_hash,user_id,expires_at) VALUES(?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 HOUR))');$q->execute([$tokens['viewer'],$target]);
+ $reset=$call('reset_password',['id'=>$target,'password'=>$secret,'repeat'=>$secret]);
+ $oldHashQuery->execute([$target]);$newHash=$oldHashQuery->fetchColumn();
+ check(password_verify($secret,$newHash)&&$newHash!==$oldHash&&!isset($reset['password'])&&$sessions()===0,'manual reset updates hash and revokes sessions without echoing password');
+ rejected(fn()=>$call('user_rename',['id'=>$target,'username'=>$prefix.'_admin']),DomainException::class,'duplicate username blocked');
+ rejected(fn()=>$call('user_rename',['id'=>$target,'username'=>'bad name']),InvalidArgumentException::class,'invalid username blocked');
+ $renamed=$prefix.'_renamed';$call('user_rename',['id'=>$target,'username'=>$renamed]);
+ $q=$db->prepare('SELECT username FROM users WHERE id=?');$q->execute([$target]);check($q->fetchColumn()===$renamed&&$get()['role']==='viewer'&&(bool)$get()['active'],'rename preserves account');
+ rejected(fn()=>$call('user_delete',['id'=>$target]),InvalidArgumentException::class,'delete confirmation required');
+ rejected(fn()=>$call('user_delete',['id'=>$actor['id'],'confirm'=>true]),DomainException::class,'self delete blocked');
+ $q=$db->prepare('INSERT INTO user_sessions(token_hash,user_id,expires_at) VALUES(?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 HOUR))');$q->execute([$tokens['viewer'],$target]);
+ $call('user_delete',['id'=>$target,'confirm'=>true]);check(!$get()&&$sessions()===0,'delete account revokes sessions');
+ rejected(fn()=>$call('user_delete',['id'=>$target,'confirm'=>true]),OutOfBoundsException::class,'deleted account missing');
+ $q=$db->prepare("SELECT before_data,after_data FROM audit_log WHERE entity='users' AND user_id=?");$q->execute([$actor['id']]);$audit=json_encode($q->fetchAll());check($audit!==false&&!str_contains($audit,$secret)&&!str_contains($audit,$tokens['viewer'])&&!str_contains($audit,'password_hash'),'audit excludes secrets');
 }finally{
  if(isset($ids['admin'])){$q=$db->prepare('DELETE FROM audit_log WHERE user_id=?');$q->execute([$ids['admin']]);}
  foreach($ids as $id){$q=$db->prepare('DELETE FROM users WHERE id=?');$q->execute([$id]);}

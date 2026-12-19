@@ -9,7 +9,9 @@ const specs={
  user_revoke:['Ukončit všechny relace','Účet zůstane aktivní, ale bude nutné se znovu přihlásit.','Ukončit relace'],
  user_deactivate:['Deaktivovat účet','Účet se nebude moci přihlásit. Všechny relace se ukončí.','Deaktivovat'],
  user_activate:['Aktivovat účet','Účet se bude opět moci přihlásit.','Aktivovat'],
- reset_password:['Resetovat heslo','Vygeneruje se nové heslo a ukončí se všechny relace.','Resetovat heslo']
+ reset_password:['Nastavit nové heslo','Zadejte nové heslo (12–72 bajtů). Všechny relace účtu se ukončí.','Uložit heslo'],
+ user_rename:['Změnit nick','Oprávnění a identita účtu zůstanou stejné.','Uložit nick'],
+ user_delete:['Smazat účet','Účet bude trvale odstraněn a všechny jeho relace ukončeny. Tuto akci nelze vrátit.','Trvale smazat']
 };
 function openAction(u,action){
  const [title,description,label]=specs[action];pending={u,action};actionForm.reset();actionError.textContent='';
@@ -18,6 +20,10 @@ function openAction(u,action){
  document.getElementById('account-action-description').textContent=description;
  document.getElementById('account-action-role').hidden=action!=='user_role';
  actionForm.elements.role.disabled=action!=='user_role';actionForm.elements.role.value=u.role;
+ for(const [name,show] of [['username',action==='user_rename'],['password',action==='reset_password'],['repeat',action==='reset_password']]){
+  const field=actionForm.elements[name];document.getElementById('account-action-'+name).hidden=!show;field.disabled=!show;field.required=show;
+ }
+ if(action==='user_rename')actionForm.elements.username.value=u.username;
  actionForm.querySelector('[type=submit]').textContent=label;actionDialog.showModal();
 }
 function button(label,fn,cls='account-menu-action'){const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=label;b.onclick=fn;return b;}
@@ -41,24 +47,28 @@ async function users(){
   const toggle=document.createElement('summary');toggle.className='ui-control';toggle.textContent='⋮';toggle.setAttribute('aria-label','Akce účtu '+u.username);
   const actions=document.createElement('div');actions.className='account-menu-items';
   const add=action=>actions.append(button(specs[action][0],()=>{menu.open=false;openAction(u,action);}));
+  add('user_rename');
   if(!self)add('user_role');
   add('user_revoke');
-  if(!self)add(active?'user_deactivate':'user_activate');
+  if(!self){add(active?'user_deactivate':'user_activate');add('user_delete');}
   menu.append(toggle,actions);extra.append(menu);row.append(identity,last,password,extra);a.append(row);
  }
 }
 document.getElementById('cancel-action').onclick=()=>{if(!busy)actionDialog.close();};
 actionDialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
-actionDialog.addEventListener('close',()=>{pending=null;actionError.textContent='';});
+actionDialog.addEventListener('close',()=>{pending=null;actionForm.reset();actionError.textContent='';});
 actionForm.onsubmit=async e=>{
  e.preventDefault();if(!pending||busy)return;
  const {u,action}=pending,submit=actionForm.querySelector('[type=submit]');busy=true;submit.disabled=true;
  try{
   const body={id:String(u.id)};if(action==='user_role')body.role=actionForm.elements.role.value;
+  if(action==='user_rename')body.username=actionForm.elements.username.value;
+  if(action==='reset_password'){body.password=actionForm.elements.password.value;body.repeat=actionForm.elements.repeat.value;}
+  if(action==='user_delete')body.confirm=true;
   const d=await api('action='+action,body);actionDialog.close();
   if(action==='user_revoke'&&String(u.id)===String((await api('action=me')).user?.id??'')){location.reload();return;}
   if(action==='user_revoke'&&!(await api('action=me')).user){location.replace('login/');return;}
-  status.textContent=d.password?'Nové heslo: '+d.password:'Změna byla uložena.';await users();
+  status.textContent=action==='user_delete'?'Účet byl smazán.':action==='reset_password'?'Nové heslo bylo uloženo.':'Změna byla uložena.';await users();
  }catch(x){if(actionDialog.open)actionError.textContent=x.message;else report(x);}
  finally{busy=false;submit.disabled=false;}
 };

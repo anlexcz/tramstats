@@ -24,8 +24,14 @@ function account_mutate(PDO $db,array $user,string $action,array $body,string $s
     $id=$create?null:account_id($body['id']??null);
     $role=in_array($action,['create_user','user_role'],true)?account_role($body['role']??($create?'viewer':null)):null;
     $name=$body['username']??null;
-    if($create&&(!is_string($name)||!preg_match('/^[A-Za-z0-9_.-]{1,100}$/D',$name)))throw new InvalidArgumentException('Neplatné uživatelské jméno.');
-    if(!in_array($action,['create_user','reset_password','user_role','user_activate','user_deactivate','user_revoke'],true))throw new InvalidArgumentException('Neplatná akce.');
+    if(($create||$action==='user_rename')&&(!is_string($name)||!preg_match('/^[A-Za-z0-9_.-]{1,100}$/D',$name)))throw new InvalidArgumentException('Neplatné uživatelské jméno.');
+    if(!in_array($action,['create_user','reset_password','user_role','user_activate','user_deactivate','user_revoke','user_rename','user_delete'],true))throw new InvalidArgumentException('Neplatná akce.');
+    $password=null;
+    if($action==='reset_password'){
+        $password=$body['password']??null;
+        if(!is_string($password)||strlen($password)<12||strlen($password)>72||str_contains($password,"\0")||$password!==($body['repeat']??null))throw new InvalidArgumentException('Nové heslo musí mít 12–72 bajtů a obě zadání musí souhlasit.');
+    }
+    if($action==='user_delete'&&($body['confirm']??false)!==true)throw new InvalidArgumentException('Smazání účtu musí být potvrzeno.');
     $actor=(string)$user['id'];
     $db->beginTransaction();
     try {
@@ -45,20 +51,30 @@ function account_mutate(PDO $db,array $user,string $action,array $body,string $s
         }else{
             $target=$byId[$id]??null;
             if(!$target)throw new OutOfBoundsException('Účet nebyl nalezen.');
-            $before=['role'=>$target['role'],'active'=>(bool)$target['active']];
+            $before=['username'=>$target['username'],'role'=>$target['role'],'active'=>(bool)$target['active']];
+            if($action==='user_delete'){
+                account_guard($me,$target,$target['role'],false,$admins);
+                $q=$db->prepare('DELETE FROM user_sessions WHERE user_id=?');$q->execute([$id]);$result['revoked']=$q->rowCount();
+                $q=$db->prepare('DELETE FROM users WHERE id=?');$q->execute([$id]);
+                account_audit($db,$actor,$action,$id,$before,null);
+                $db->commit();return $result;
+            }
             $after=$before;$revoke=false;
+            if($action==='user_rename'){
+                foreach($rows as $row)if((string)$row['id']!==$id&&$row['username']===$name)throw new DomainException('Uživatelské jméno již existuje.');
+                $after['username']=$name;
+            }
             if($action==='user_role')$after['role']=$role;
             if($action==='user_activate')$after['active']=true;
             if($action==='user_deactivate')$after['active']=false;
             account_guard($me,$target,$after['role'],$after['active'],$admins);
             if($after!==$before){
-                $q=$db->prepare('UPDATE users SET role=?,active=? WHERE id=?');$q->execute([$after['role'],$after['active']?1:0,$id]);
-                $revoke=$before['role']!==$after['role']||!$after['active'];
+                $q=$db->prepare('UPDATE users SET username=?,role=?,active=? WHERE id=?');$q->execute([$after['username'],$after['role'],$after['active']?1:0,$id]);
+                $revoke=$before['role']!==$after['role']||($before['active']&&!$after['active']);
             }
             if($action==='reset_password'){
                 if($actor===$id)throw new DomainException('Vlastní heslo změňte v uživatelském menu.');
-                $password=bin2hex(random_bytes(16));
-                $q=$db->prepare('UPDATE users SET password_hash=? WHERE id=?');$q->execute([password_hash($password,PASSWORD_DEFAULT),$id]);$result['password']=$password;$revoke=true;
+                $q=$db->prepare('UPDATE users SET password_hash=? WHERE id=?');$q->execute([password_hash($password,PASSWORD_DEFAULT),$id]);$revoke=true;
             }
             if($action==='user_revoke'||$action==='user_deactivate')$revoke=true;
             if($revoke){$q=$db->prepare('DELETE FROM user_sessions WHERE user_id=?');$q->execute([$id]);$result['revoked']=$q->rowCount();}

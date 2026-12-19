@@ -101,7 +101,7 @@ function admin_action(PDO $db,array $user,string $action): void {
     }
     if(in_array($action,['shift_import_preview','shift_import_commit'],true))shift_import_action($db,$user,$action,$body);
     if($action==='save_shift_editor')editor_save($db,$user,$body);
-    if(in_array($action,['create_user','reset_password','user_role','user_activate','user_deactivate','user_revoke'],true)){
+    if(in_array($action,['create_user','reset_password','user_role','user_activate','user_deactivate','user_revoke','user_rename','user_delete'],true)){
         try {
             $result=account_mutate($db,$user,$action,$body,hash('sha256',$_COOKIE['tramstats_session']));
             respond($action==='create_user'?201:200,['ok'=>true,...$result]);
