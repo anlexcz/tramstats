@@ -6,8 +6,8 @@ function mount(root,reload,openPhoto){
  const dialog=e('dialog');dialog.className='photo-library-dialog photo-upload-dialog';
  const btn=(label,fn)=>{const b=e('button',label);b.type='button';b.className='ui-control';b.onclick=fn;return b;};
  const open=btn('+ Nahrát fotografie',()=>dialog.showModal());open.classList.add('is-primary');root.append(open);
- const h=e('h2','Nahrát fotografie'),input=e('input');input.type='file';input.multiple=true;input.hidden=true;
- const drop=e('div');drop.className='photo-dropzone';const pick=btn('Vybrat soubory',()=>input.click());drop.append(e('strong','Přetáhni fotografie sem'),e('span','JPEG, PNG, WebP'),pick,input);
+ const h=e('h2','Nahrát fotografie'),input=e('input');input.type='file';input.multiple=true;input.accept='image/jpeg,image/png,image/webp,text/plain';input.hidden=true;
+ const drop=e('div');drop.className='photo-dropzone';const pick=btn('Vybrat soubory – GPS test',()=>input.click());drop.append(e('strong','Přetáhni fotografie sem'),e('span','JPEG, PNG, WebP'),pick,input);
  const controls=e('div');controls.className='photo-library-controls';const progress=e('progress');progress.max=1;progress.value=0;progress.hidden=true;
  const status=e('p');status.setAttribute('role','status');const summary=e('div');summary.className='photo-upload-summary';const list=e('div');list.className='photo-upload-results';const filter=e('select');filter.className='ui-control';filter.setAttribute('aria-label','Výsledky nahrávání');
  for(const [v,t] of [['all','Všechny výsledky'],['review','K doplnění'],['ready','Kompletní'],['duplicate','Duplicity'],['error','Chyby']])filter.add(new Option(t,v));
