@@ -22,16 +22,21 @@ function detail(id,reload,items=[],onClose){
  const form=e('form');form.className='photo-detail-form';const taken=e('input');taken.type='datetime-local';taken.step='1';taken.value=(p.taken_at??'').replace(' ','T');const stop=e('input');stop.value=p.stop_name??'';stop.maxLength=150;stop.placeholder='Doplnit místo';const desc=e('textarea');desc.value=p.description??'';desc.rows=2;desc.placeholder='Přidat popis…';
  const linked=e('div');linked.className='photo-assignment';const partLabels=(p.parts||[]).map(x=>x.lines?x.lines+(x.order_no?'/'+x.order_no:''):'Část '+x.part_no);const actualVehicles=(p.vehicles||[]).map(v=>v.vehicle_id);linked.append(e('strong',[actualVehicles.join(' + '),partLabels.join('; ')||((p.shifts||[]).length?'Přiřazená směna':'Bez vazby na směnu')].filter(Boolean).join(' · ')));if((p.parts||[]).some(x=>x.source==='auto')||(p.shifts||[]).some(x=>x.source==='auto'))linked.append(markAuto('Automatické přiřazení'));
  const location=e('div');location.className='photo-location-row';location.append(field('Místo',stop));if(p.latitude!=null&&p.longitude!=null)location.append(ico('pin','Zobrazit polohu na mapě',()=>window.open('https://mapy.com/zakladni?x='+encodeURIComponent(p.longitude)+'&y='+encodeURIComponent(p.latitude)+'&z=17','_blank','noopener,noreferrer')));
- let locationAuto=false;const names=e('datalist');names.id='photo-place-names';stop.setAttribute('list',names.id);location.append(names);api('photo_location_names').then(d=>{for(const name of d.names||[]){const o=e('option');o.value=name;names.append(o);}}).catch(()=>{});const candidate=p.location_candidate;const hasGPS=p.latitude!=null&&p.longitude!=null;
- const placeAutoButton=button('Vyhledat místo',()=>{if(!candidate)return;stop.value=candidate.name;locationAuto=!candidate.suggestion;changed();});
- placeAutoButton.disabled=!candidate;placeAutoButton.title=!hasGPS?'Fotografie nemá GPS souřadnice':!candidate?'V okolí nebyla nalezena zastávka nebo vozovna':candidate.suggestion?'Použít navrženou zastávku po ruční kontrole':'Použít automaticky nalezené místo';
+ let locationChoice=null;const names=e('datalist');names.id='photo-place-names';stop.setAttribute('list',names.id);location.append(names);api('photo_location_names').then(d=>{for(const name of d.names||[]){const o=e('option');o.value=name;names.append(o);}}).catch(()=>{});
+ const placeCandidates=p.location_candidates||[],hasGPS=p.latitude!=null&&p.longitude!=null;
  const suggestion=e('div');suggestion.className='photo-location-suggestion';
- if(candidate&&candidate.suggestion)suggestion.append(e('span','Návrh: '+candidate.name+' · '+candidate.distance+' m. Ověřte místo.'));
- else if(!hasGPS)suggestion.append(e('small','Fotografie nemá GPS. Místo můžete doplnit ručně.'));
- else if(!candidate)suggestion.append(e('small','V okolí nebyla nalezena zastávka ani vozovna.'));
- suggestion.append(placeAutoButton);
- function updatePlaceIcon(){placeAutoButton.disabled=!candidate||stop.value===candidate.name&&(locationAuto||['pid','depot'].includes(p.location_source)&&stop.value===(p.stop_name??''));}
- stop.addEventListener('input',()=>{locationAuto=false;updatePlaceIcon();});
+ const options=e('div');options.className='photo-location-options';options.hidden=true;
+ const distanceLabel=v=>v.distance==null?'V areálu vozovny':v.distance>=1000?(v.distance/1000).toLocaleString('cs-CZ',{maximumFractionDigits:2})+' km':v.distance+' m';
+ const placeAutoButton=button('Vyhledat místo',()=>{options.hidden=!options.hidden;placeAutoButton.setAttribute('aria-expanded',String(!options.hidden));});
+ placeAutoButton.disabled=!placeCandidates.length;placeAutoButton.setAttribute('aria-expanded','false');
+ const placeHint=e('small');function updatePlaceIcon(){
+  const selected=placeCandidates.find(v=>locationChoice&&v.source===locationChoice.source&&v.ref===locationChoice.ref);
+  placeHint.textContent=selected?'Vybráno: '+distanceLabel(selected):!hasGPS?'Fotografie nemá GPS. Místo můžete doplnit ručně.':!placeCandidates.length?'Nejsou dostupné žádné zastávky ani vozovny.':p.location_distance_m!=null&&stop.value===(p.stop_name??'')?'Vzdálenost: '+distanceLabel({distance:Number(p.location_distance_m)}):'';
+ }
+ for(const v of placeCandidates){const choice=button(v.name+' · '+distanceLabel(v),()=>{stop.value=v.name;locationChoice={source:v.source,ref:v.ref};options.hidden=true;placeAutoButton.setAttribute('aria-expanded','false');changed();});options.append(choice);}
+ suggestion.append(placeAutoButton,placeHint,options);
+ stop.addEventListener('input',()=>{locationChoice=null;updatePlaceIcon();});
+ updatePlaceIcon();
  const advanced=e('details');advanced.className='photo-advanced';const summary=e('summary','Upravit přiřazení');summary.hidden=true;advanced.append(summary);const edit=ico('edit','Upravit přiřazení',()=>{advanced.open=!advanced.open;edit.setAttribute('aria-expanded',String(advanced.open));});edit.setAttribute('aria-expanded','false');linked.append(edit);const date=e('input');date.type='date';const initialDate=p.parts[0]?.shift_date||p.shifts[0]?.shift_date||'';const initialPart=p.parts[0]?String(p.parts[0].part_id):p.shifts.length?'shift':'none';date.value=initialDate;
  const part=e('select');let seq=0,exists=false,loading=false,shiftAuto=false,vehicleAuto=false;
  const vehicles=e('input');vehicles.value=actualVehicles.join(', ');vehicles.placeholder='Např. 9167, 9258';vehicles.disabled=!p.vehicle_override_available;
@@ -56,12 +61,12 @@ function detail(id,reload,items=[],onClose){
  const initial=JSON.stringify([taken.value,stop.value,desc.value]);
  function shiftMode(){if(shiftAuto)return 'auto';if(date.value===initialDate&&part.value===initialPart)return 'keep';if(!date.value||part.value==='none')return 'none';return part.value==='shift'?'shift':'part';}
  function vehicleMode(){return vehicleAuto?'auto':vehicles.value!==initialVehicles?'manual':'keep';}
- function changed(){updatePlaceIcon();dirty=initial!==JSON.stringify([taken.value,stop.value,desc.value])||shiftMode()!=='keep'||vehicleMode()!=='keep'||locationAuto;save.disabled=!dirty||busy||loading;resetShift.setAttribute('aria-pressed',String(shiftAuto));resetVehicles.setAttribute('aria-pressed',String(vehicleAuto));}
+ function changed(){updatePlaceIcon();dirty=initial!==JSON.stringify([taken.value,stop.value,desc.value])||shiftMode()!=='keep'||vehicleMode()!=='keep'||!!locationChoice;save.disabled=!dirty||busy||loading;resetShift.setAttribute('aria-pressed',String(shiftAuto));resetVehicles.setAttribute('aria-pressed',String(vehicleAuto));}
  part.add(new Option('Bez přiřazení','none'));if(initialPart!=='none')part.add(new Option('Současný výkon',initialPart));part.value=initialPart;
  candidates(initialPart);
  form.addEventListener('input',changed);form.addEventListener('change',changed);
  const del=ico('trash','Trvale smazat fotografii',async()=>{if(busy||!confirm('Trvale smazat originál, varianty a všechny vazby?'))return;busy=true;try{const d=await api('delete_photos',{}, {ids:[id],confirm:true});if(d.cleanup_pending)alert('Úložiště vyžaduje dočištění.');dirty=false;dialog.close();reload();}catch(x){status.textContent=x.message;}finally{busy=false;}});del.classList.add('is-danger');footer.append(del,orig,save);
- form.onsubmit=async ev=>{ev.preventDefault();if(!dirty||busy)return;const mode=shiftMode(),vm=vehicleMode();if(loading)return;if(['shift','part'].includes(mode)&&(!exists||!date.value||(mode==='part'&&!part.value))){status.textContent='Vyberte existující směnu nebo část.';return;}busy=true;save.disabled=true;try{await api('save_photo',{}, {id,revision:p.revision,taken_at:taken.value,stop_name:stop.value,location_auto:locationAuto,description:desc.value,mode,shift_date:date.value,part_id:part.value,...(vm==='keep'?{}:{vehicle_override:vm==='manual',manual_vehicles:vm==='manual'?vehicles.value.split(',').map(s=>s.trim()).filter(Boolean):[]})});dirty=false;await reload();await load();status.textContent='Změna uložena';}catch(x){status.textContent=x.message;}finally{busy=false;changed();}};
+ form.onsubmit=async ev=>{ev.preventDefault();if(!dirty||busy)return;const mode=shiftMode(),vm=vehicleMode();if(loading)return;if(['shift','part'].includes(mode)&&(!exists||!date.value||(mode==='part'&&!part.value))){status.textContent='Vyberte existující směnu nebo část.';return;}busy=true;save.disabled=true;try{await api('save_photo',{}, {id,revision:p.revision,taken_at:taken.value,stop_name:stop.value,location_choice:locationChoice,description:desc.value,mode,shift_date:date.value,part_id:part.value,...(vm==='keep'?{}:{vehicle_override:vm==='manual',manual_vehicles:vm==='manual'?vehicles.value.split(',').map(s=>s.trim()).filter(Boolean):[]})});dirty=false;await reload();await load();status.textContent='Změna uložena';}catch(x){status.textContent=x.message;}finally{busy=false;changed();}};
  }catch(x){status.textContent=x.message;}finally{if(token===serial){busy=false;}}}
  load();
 }

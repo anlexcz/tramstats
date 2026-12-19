@@ -16,7 +16,7 @@ function photo_admin_detail(PDO $db,string $id):array {
 
     if(photo_location_enabled($db)){
         $q=$db->prepare('SELECT location_source,location_distance_m,location_ref FROM photos WHERE id=?');$q->execute([$id]);$p+= $q->fetch(PDO::FETCH_ASSOC);
-        if($p['latitude']!==null&&$p['longitude']!==null){[$stops,$depots]=photo_location_data();$p['location_candidate']=photo_location_lookup((float)$p['latitude'],(float)$p['longitude'],$stops,$depots);}
+        if($p['latitude']!==null&&$p['longitude']!==null){[$stops,$depots]=photo_location_data();$p['location_candidates']=photo_location_candidates((float)$p['latitude'],(float)$p['longitude'],$stops,$depots);$p['location_candidate']=$p['location_candidates'][0]??null;}
     }
     $q=$db->prepare('SELECT shift_date,source FROM shift_photos WHERE photo_id=? ORDER BY shift_date');$q->execute([$id]);$p['shifts']=$q->fetchAll(PDO::FETCH_ASSOC);
     $q=$db->prepare('SELECT p.id AS part_id,p.shift_date,p.part_no,p.start_time,p.end_time,p.front_vehicle,p.rear_vehicle,p.order_no,(SELECT GROUP_CONCAT(sl.line ORDER BY sl.seq SEPARATOR \'+\') FROM shift_part_lines sl WHERE sl.shift_date=p.shift_date AND sl.part_no=p.part_no) AS line_codes,l.source FROM shift_part_photos l JOIN shift_parts p ON p.id=l.part_id WHERE l.photo_id=? ORDER BY p.shift_date,p.part_no');$q->execute([$id]);$p['parts']=$q->fetchAll(PDO::FETCH_ASSOC);
@@ -67,7 +67,14 @@ function photo_admin_save(PDO $db,array $body):void {
             if($taken!==$old['taken_at'])photo_admin_change_time($db,$id,$taken,$moves);
         }
         $q=$db->prepare('UPDATE photos SET stop_name=?,description=? WHERE id=?');$q->execute([$stop,$desc,$id]);
-        if(($body['location_auto']??false)===true){
+        if(isset($body['location_choice'])){
+            $choice=$body['location_choice'];$v=null;
+            if(!is_array($choice)||!is_string($choice['source']??null)||!is_string($choice['ref']??null))throw new InvalidArgumentException('Neplatný výběr místa.');
+            foreach($old['location_candidates']??[] as $candidate)if($candidate['source']===$choice['source']&&$candidate['ref']===$choice['ref']){$v=$candidate;break;}
+            if(!$v||$stop!==$v['name'])throw new InvalidArgumentException('Návrh místa již není platný. Vyhledejte místo znovu.');
+            // Choosing a candidate is an explicit manual correction, preserved by later recalculations.
+            $q=$db->prepare("UPDATE photos SET stop_name=?,location_source='manual',location_distance_m=?,location_ref=? WHERE id=?");$q->execute([$v['name'],$v['distance'],$v['ref'],$id]);
+        }elseif(($body['location_auto']??false)===true){
             if(!photo_location_enabled($db))throw new InvalidArgumentException('Vyžaduje migraci 005.');
             if(empty($old['location_candidate'])||$old['location_candidate']['suggestion'])throw new InvalidArgumentException('Jednoznačné automatické místo není dostupné.');
             $v=$old['location_candidate'];$q=$db->prepare('UPDATE photos SET stop_name=?,location_source=?,location_distance_m=?,location_ref=? WHERE id=?');$q->execute([$v['name'],$v['source'],$v['distance'],$v['ref'],$id]);

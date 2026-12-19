@@ -149,3 +149,5 @@
 .photo-batch-dialog{width:min(540px,calc(100% - 24px));max-height:90vh;overflow:auto}.photo-batch-form{padding:var(--space-3)}.photo-batch-fields{display:grid;gap:var(--space-2)}.photo-batch-dialog .photo-detail-footer{justify-content:flex-end;gap:var(--space-2)}
 
 .photo-upload-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(85px,1fr));gap:var(--space-2)}.photo-upload-summary>div{display:grid;gap:4px;padding:var(--space-2);border:1px solid var(--border,#444)}.photo-upload-summary strong{font-size:1.4rem}.photo-upload-summary span,.photo-upload-result span{font-size:.875rem;opacity:.8}.photo-upload-result{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);padding:var(--space-2) 0;border-bottom:1px solid var(--border,#444)}.photo-upload-result>div{display:grid;min-width:0;overflow-wrap:anywhere}.photo-upload-results{max-height:45vh;overflow:auto}
+
+.photo-location-options{display:grid;grid-template-columns:1fr;gap:var(--space-1);width:100%}.photo-location-options[hidden]{display:none}.photo-location-options button{text-align:left;white-space:normal;justify-content:flex-start}

@@ -21,20 +21,41 @@ function photo_location_distance(float $lat,float $lon,float $a,float $b):float 
     $x=sin(deg2rad($a-$lat)/2)**2+cos(deg2rad($lat))*cos(deg2rad($a))*sin(deg2rad($b-$lon)/2)**2;
     return 12742000*asin(sqrt(min(1,max(0,$x))));
 }
-function photo_location_lookup(float $lat,float $lon,array $stops,array $depots):?array {
+/** Return up to three distinct places, with a depot polygon taking priority. */
+function photo_location_candidates(float $lat,float $lon,array $stops,array $depots):array {
+    if(!is_finite($lat)||!is_finite($lon)||abs($lat)>90||abs($lon)>180)return [];
+    $results=[];$seen=[];
     foreach($depots['features']??[] as $f){
         $g=$f['geometry']??[];$p=$f['properties']??[];
         if(empty($p['name'])||empty($p['id']))continue;
         $polys=match($g['type']??''){'Polygon'=>[$g['coordinates']],'MultiPolygon'=>$g['coordinates'],default=>[]};
-        foreach($polys as $rings)if(photo_location_polygon($lat,$lon,$rings))return ['name'=>$p['name'],'source'=>'depot','distance'=>null,'ref'=>(string)$p['id'],'suggestion'=>false];
+        foreach($polys as $rings)if(photo_location_polygon($lat,$lon,$rings)){
+            $name=trim((string)$p['name']);
+            if($name!==''&&!isset($seen[$name])){
+                $results[]=['name'=>$name,'source'=>'depot','distance'=>null,'ref'=>(string)$p['id'],'suggestion'=>false];
+                $seen[$name]=true;
+            }
+            break;
+        }
     }
-    $best=null;$min=INF;
+    $byName=[];
     foreach($stops as $s){
-        $d=photo_location_distance($lat,$lon,(float)$s['lat'],(float)$s['lon']);
-        if($d<$min){$min=$d;$best=$s;}
+        $name=trim((string)($s['name']??''));$ref=(string)($s['id']??'');
+        if($name===''||$ref===''||isset($seen[$name])||!is_numeric($s['lat']??null)||!is_numeric($s['lon']??null))continue;
+        $a=(float)$s['lat'];$b=(float)$s['lon'];if(!is_finite($a)||!is_finite($b)||abs($a)>90||abs($b)>180)continue;
+        $d=photo_location_distance($lat,$lon,$a,$b);
+        $old=$byName[$name]??null;
+        if(!$old||$d<$old['raw']||($d===$old['raw']&&strcmp($ref,$old['ref'])<0)){
+            $byName[$name]=['name'=>$name,'source'=>'pid','distance'=>(int)round($d),'ref'=>$ref,'suggestion'=>false,'raw'=>$d];
+        }
     }
-    if(!$best||$min>200)return null;
-    return ['name'=>$best['name'],'source'=>'pid','distance'=>(int)round($min),'ref'=>(string)$best['id'],'suggestion'=>$min>75];
+    $sorted=array_values($byName);
+    usort($sorted,static fn($a,$b)=>($a['raw']<=>$b['raw'])?:strcmp($a['name'],$b['name'])?:strcmp($a['ref'],$b['ref']));
+    foreach($sorted as $v){if(count($results)>=3)break;unset($v['raw']);$results[]=$v;}
+    return array_slice($results,0,3);
+}
+function photo_location_lookup(float $lat,float $lon,array $stops,array $depots):?array {
+    return photo_location_candidates($lat,$lon,$stops,$depots)[0]??null;
 }
 function photo_location_data():array {
     static $data=null;if($data!==null)return $data;
@@ -47,7 +68,7 @@ function photo_location_apply(PDO $db,string $id):?array {
     $q=$db->prepare('SELECT latitude,longitude,stop_name,location_source FROM photos WHERE id=? FOR UPDATE');$q->execute([$id]);$p=$q->fetch(PDO::FETCH_ASSOC);
     if(!$p||$p['latitude']===null||$p['longitude']===null||$p['location_source']==='manual'||($p['stop_name']!==null&&$p['location_source']===null))return null;
     [$stops,$depots]=photo_location_data();$v=photo_location_lookup((float)$p['latitude'],(float)$p['longitude'],$stops,$depots);
-    // Never replace an existing value with missing or uncertain data.
+    // Never replace an existing value without a known candidate; manual choices remain protected.
     if($v&&!$v['suggestion']){$q=$db->prepare('UPDATE photos SET stop_name=?,location_source=?,location_distance_m=?,location_ref=? WHERE id=?');$q->execute([$v['name'],$v['source'],$v['distance'],$v['ref'],$id]);}
     return $v;
 }

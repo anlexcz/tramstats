@@ -7,8 +7,14 @@ $empty=['features'=>[]];
 $depot=['features'=>[['properties'=>['id'=>'test-depot','name'=>'Test depot'],'geometry'=>['type'=>'Polygon','coordinates'=>[[[13.999,49.999],[14.001,49.999],[14.001,50.001],[13.999,50.001],[13.999,49.999]]]]]]];
 check_location(photo_location_lookup(50,14,$stops,$depot)['source']==='depot','depot priority');
 check_location(photo_location_lookup(50,14,$stops,$empty)['suggestion']===false,'exact stop');
-check_location(photo_location_lookup(50.001,14,$stops,$empty)['suggestion']===true,'uncertain stop');
-check_location(photo_location_lookup(50.003,14,$stops,$empty)===null,'far stop');
+check_location(photo_location_lookup(50.001,14,$stops,$empty)['suggestion']===false,'formerly uncertain stop auto-assigned');
+check_location(photo_location_lookup(50.003,14,$stops,$empty)['ref']==='test','far stop still assigned');
+$multiple=[['id'=>'a-far','name'=>'Alpha','lat'=>50.002,'lon'=>14],['id'=>'a-near','name'=>'Alpha','lat'=>50.0001,'lon'=>14],['id'=>'b','name'=>'Beta','lat'=>50.0002,'lon'=>14],['id'=>'c','name'=>'Gamma','lat'=>50.0003,'lon'=>14],['id'=>'d','name'=>'Delta','lat'=>50.0004,'lon'=>14]];
+$three=photo_location_candidates(50,14,$multiple,$empty);
+check_location(array_column($three,'ref')===['a-near','b','c'],'three nearest unique stop names');
+check_location($three[0]['distance']<$three[1]['distance']&&$three[1]['distance']<$three[2]['distance'],'ordered by distance');
+check_location(array_column(photo_location_candidates(50,14,$multiple,$depot),'ref')===['test-depot','a-near','b'],'depot with two nearest stops');
+check_location(photo_location_candidates(91,14,$multiple,$empty)===[],'invalid coordinates');
 check_location(photo_location_lookup(50,14,[],$empty)===null,'missing data');
 
 $actual=json_decode(file_get_contents(__DIR__.'/../data/depot-areas.geojson'),true,512,JSON_THROW_ON_ERROR);
