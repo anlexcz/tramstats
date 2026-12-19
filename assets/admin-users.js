@@ -9,7 +9,7 @@ const specs={
  user_revoke:['Ukončit všechny relace','Účet zůstane aktivní, ale bude nutné se znovu přihlásit.','Ukončit relace'],
  user_deactivate:['Deaktivovat účet','Účet se nebude moci přihlásit. Všechny relace se ukončí.','Deaktivovat'],
  user_activate:['Aktivovat účet','Účet se bude opět moci přihlásit.','Aktivovat'],
- reset_password:['Nastavit nové heslo','Zadejte nové heslo (12–72 bajtů). Všechny relace účtu se ukončí.','Uložit heslo'],
+ reset_password:['Nastavit nové heslo','Zadejte nové heslo o délce alespoň 12 znaků. Uživatel se bude muset znovu přihlásit.','Uložit heslo'],
  user_rename:['Změnit nick','Oprávnění a identita účtu zůstanou stejné.','Uložit nick'],
  user_delete:['Smazat účet','Účet bude trvale odstraněn a všechny jeho relace ukončeny. Tuto akci nelze vrátit.','Trvale smazat']
 };

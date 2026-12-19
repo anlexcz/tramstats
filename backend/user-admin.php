@@ -29,7 +29,10 @@ function account_mutate(PDO $db,array $user,string $action,array $body,string $s
     $password=null;
     if($action==='reset_password'){
         $password=$body['password']??null;
-        if(!is_string($password)||strlen($password)<12||strlen($password)>72||str_contains($password,"\0")||$password!==($body['repeat']??null))throw new InvalidArgumentException('Nové heslo musí mít 12–72 bajtů a obě zadání musí souhlasit.');
+        if(!is_string($password)||strlen($password)<12)throw new InvalidArgumentException('Zadejte heslo o délce alespoň 12 znaků.');
+        if(strlen($password)>72)throw new InvalidArgumentException('Heslo je příliš dlouhé. Zkraťte ho.');
+        if(str_contains($password,"\0"))throw new InvalidArgumentException('Heslo obsahuje nepovolený znak.');
+        if($password!==($body['repeat']??null))throw new InvalidArgumentException('Zadaná hesla se neshodují.');
     }
     if($action==='user_delete'&&($body['confirm']??false)!==true)throw new InvalidArgumentException('Smazání účtu musí být potvrzeno.');
     $actor=(string)$user['id'];

@@ -31,8 +31,11 @@ function auth_action(PDO $db,string $action): void {
         $user=session_user($db);
         if(!$user)respond(401,['ok'=>false,'error'=>'Přihlaste se znovu.']);
         $current=$body['current']??null;$next=$body['password']??null;$repeat=$body['repeat']??null;
-        if(!is_string($current)||strlen($current)>1024||!is_string($next)||strlen($next)<12||strlen($next)>72||str_contains($next,"\0")||$next!==$repeat)
-            respond(400,['ok'=>false,'error'=>'Nové heslo musí mít 12–72 bajtů a obě zadání musí souhlasit.']);
+        if(!is_string($current)||strlen($current)>1024)respond(400,['ok'=>false,'error'=>'Zadejte platné současné heslo.']);
+        if(!is_string($next)||strlen($next)<12)respond(400,['ok'=>false,'error'=>'Zadejte heslo o délce alespoň 12 znaků.']);
+        if(strlen($next)>72)respond(400,['ok'=>false,'error'=>'Heslo je příliš dlouhé. Zkraťte ho.']);
+        if(str_contains($next,"\0"))respond(400,['ok'=>false,'error'=>'Heslo obsahuje nepovolený znak.']);
+        if($next!==$repeat)respond(400,['ok'=>false,'error'=>'Zadaná hesla se neshodují.']);
         $hash=hash('sha256',$_COOKIE['tramstats_session']);
         $db->beginTransaction();
         try {
