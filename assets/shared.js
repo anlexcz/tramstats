@@ -21,6 +21,16 @@ function route(){
 }
 const icons={overview:'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>',shifts:'<rect x="3" y="5" width="18" height="16"/><path d="M16 3v4M8 3v4M3 11h18M8 15h2M14 15h2"/>',vehicles:'<rect x="6" y="3" width="12" height="16" rx="2"/><path d="M6 11h12M9 19l-2 3M15 19l2 3M9 15h.01M15 15h.01"/>',statistics:'<path d="M4 20V11M10 20V4M16 20v-8M22 20V7"/>'};
 const pages=[['shifts','Směny','smeny/'],['vehicles','Vozy','vozy/'],['statistics','Statistiky','statistiky/']];
+function mountScrollTop(){
+  if(!document.body.matches('.page-shifts,.page-vehicles,.page-photo-library')||document.getElementById('ts-scroll-top'))return;
+  const b=document.createElement('button');b.type='button';b.id='ts-scroll-top';b.className='ts-scroll-top';b.hidden=true;b.title='Zpět nahoru';b.setAttribute('aria-label','Zpět nahoru');
+  b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>';
+  document.body.append(b);
+  let frame=0;
+  const update=()=>{frame=0;const hide=window.scrollY<Math.max(300,window.innerHeight*.65);if(hide&&document.activeElement===b){const target=document.querySelector('main h1');if(target){if(!target.hasAttribute('tabindex'))target.setAttribute('tabindex','-1');target.focus({preventScroll:true});}}b.hidden=hide;};
+  const schedule=()=>{if(!frame)frame=requestAnimationFrame(update);};
+  addEventListener('scroll',schedule,{passive:true});addEventListener('resize',schedule);addEventListener('pageshow',schedule);b.addEventListener('click',()=>window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'}));update();
+}
 function mount(){
   const header=document.querySelector('header');
   if(header)header.innerHTML='<a class="brand" href="smeny/">TRAMSTATS</a><nav id="desktop-nav" aria-label="Hlavní navigace"></nav>';
@@ -29,6 +39,7 @@ function mount(){
     node.innerHTML=pages.map(([key,label,url])=>`<a href="${url}" aria-label="${label}" title="${label}" ${route()===key?'class="active" aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${icons[key]}</svg><span>${label}</span></a>`).join('');
   }
   footer();
+  mountScrollTop();
 }
 function footer(db){
   const node=document.querySelector('#footer');if(!node)return;

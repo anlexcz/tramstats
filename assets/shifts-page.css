@@ -204,3 +204,10 @@
 @container (width < 44rem){.shift-filter-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container (width < 30rem){.shift-filter-fields{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){.shift-filter-reveal{transition:none}}
+
+/* Tomorrow and later: a quieter appearance without changing today's shift or data visibility. */
+.shift-list-card.is-future{--text-strong:var(--text-secondary);--link-accent:color-mix(in srgb,var(--accent-secondary) 70%,var(--muted));background:color-mix(in srgb,var(--surface) 68%,var(--bg))}
+.shift-list-card.is-future .shift-list-date strong{color:var(--text-secondary);font-weight:600}
+.shift-list-card.is-future.shift-list-absence[data-tone]{background:color-mix(in srgb,var(--surface) 94%,var(--state-tone))}
+.shift-list-card.is-future.shift-list-absence .shift-list-absence-badge{color:color-mix(in srgb,var(--state-tone) 75%,var(--muted))}
+.shift-list-card.is-future:hover{background:var(--surface-hover)}
