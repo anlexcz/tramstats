@@ -207,16 +207,15 @@
 
 /* Tomorrow and later: a quieter appearance without changing today's shift or data visibility. */
 .shift-list-card.is-future{
-  --text-strong:#aeb4be;
-  --text-secondary:#9da4ae;
-  --muted:#9198a3;
-  --link-accent:color-mix(in srgb,var(--accent-secondary) 60%,var(--muted));
+  --text-strong:#92969d;
+  --text-secondary:#898d94;
+  --muted:#898d94;
+  --icon-muted:#898d94;
+  --link-accent:color-mix(in srgb,var(--accent-secondary) 30%,var(--muted));
   color:var(--text-strong);
   background:color-mix(in srgb,var(--surface) 48%,var(--bg));
-  box-shadow:inset 3px 0 var(--work-marker);
 }
 .shift-list-card.is-future .shift-list-date strong{color:var(--text-strong);font-weight:600}
-.shift-list-card.is-future.shift-list-absence[data-tone]{background:color-mix(in srgb,var(--bg) 94%,var(--state-tone))}
-.shift-list-card.is-future.shift-list-absence .shift-list-absence-badge{color:color-mix(in srgb,var(--state-tone) 55%,var(--muted))}
+.shift-list-card.is-future.shift-list-absence[data-tone]{background:color-mix(in srgb,var(--bg) 97%,var(--state-tone))}
+.shift-list-card.is-future.shift-list-absence .shift-list-absence-badge{color:color-mix(in srgb,var(--state-tone) 25%,var(--muted))}
 .shift-list-card.is-future:hover{background:var(--surface-hover)}
-.shift-list-card.is-future + .shift-list-card:not(.is-future){border-top:2px solid var(--separator-emphasis)}
