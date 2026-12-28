@@ -174,10 +174,10 @@ for(const [route,domain,renderer] of [
 
 // Shared references must use one cache key across entry points.
 const assetVersions=new Map();
-for(const page of ['index.html','smeny/index.html','vozy/index.html','statistiky/index.html','404.html','smena/20261023/index.html']){
+for(const page of ["index.html","404.html","smena/20261023/index.html","smeny/index.html","statistiky/index.html","vozy/index.html","backend/public/admin-audit.html","backend/public/admin-dictionaries.html","backend/public/admin-import.html","backend/public/admin-users.html","backend/public/admin.html","backend/public/calendar.html","backend/public/login.html","backend/public/photo-library.html","backend/public/shift-form.html"]){
   for(const [,path,version] of read(page).matchAll(/(assets\/[\w.-]+\.(?:css|js))(?:\?v=([\w.-]+))?/g)){
     assert.ok(version,page+' odkazuje bez verze na '+path);
-    assert.ok(exists(path),page+' odkazuje na neexistující '+path);
+    assert.ok(exists(path)||exists('backend/public/'+path),page+' odkazuje na neexistující '+path);
     if(assetVersions.has(path))assert.equal(version,assetVersions.get(path),page+' používá jinou verzi '+path);
     assetVersions.set(path,version);
   }

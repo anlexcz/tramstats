@@ -131,3 +131,8 @@ Statistiky (`/statistiky/`) mají přehled, směny, linky, vozy, kilometry, čas
 ## F7.7
 
 Servisní editor a generické zápisové akce byly odstraněny; vyhrazené editory, import a číselníky zůstávají. Veřejná evidence vyžaduje minulý den nástupu a ukončené části směny v časové zóně Europe/Prague. Historická tabulka `planned_shifts` zůstává beze změny. Regrese: `php scripts/test-public-policy.php`, `php scripts/test-public-policy-db.php` (pouze `tramstats_test`) a `scripts/test-local.ps1 -PhotoLocation`.
+
+
+## TramStats 1.3 regression baseline
+
+Branch `tramstats-1.3`; production unchanged until local acceptance. CI uses PHP 8.5, Node 22, MariaDB 10.11, disposable `tramstats_test` and isolated photo storage. Six required jobs cover syntax, frontend/PHP regressions, database and HTTP integration. Frontend suites: `node scripts/check.mjs routes` (also dashboard, list, detail, statistics), plus `node scripts/test-f77-data.mjs`. Windows: `powershell -ExecutionPolicy Bypass -File scripts/test-local.ps1` with XAMPP and Node installed; recreates only `tramstats_test`. Legacy photo switches are compatibility-only. Actual PID cache readiness: `php scripts/test-photo-location.php --require-pid-cache`. All application HTML entrypoints use asset version `ts13a2`; bump consistently when changing assets. Browser/Apache acceptance remains separate from CI. Approved navigation: vehicle detail retains own statistics; global statistics accessible through main menu. Audit: https://github.com/anlexcz/tramstats/issues/5.
