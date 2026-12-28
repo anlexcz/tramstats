@@ -1,0 +1,90 @@
+name: TramStats CI
+on:
+  push:
+    branches: [tramstats-1.3]
+  pull_request:
+    branches: [main, tramstats-1.3]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_mysql, gd, exif, mbstring
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: PHP syntax
+        run: find backend scripts -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: JavaScript regression
+        run: |
+          node scripts/check.mjs
+          node scripts/test-f77-data.mjs
+      - name: PHP regression
+        run: |
+          php scripts/test-runtime.php
+          php scripts/test-runtime.php production
+          php scripts/test-public-policy.php
+          php scripts/test-shift-import.php
+          php scripts/test-evidence-audit.php
+  database:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: ci-only-root
+          MARIADB_DATABASE: tramstats_test
+          MARIADB_USER: tramstats_ci
+          MARIADB_PASSWORD: ci-only-test
+        ports:
+          - 3306:3306
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      TRAMSTATS_DB_HOST: 127.0.0.1
+      TRAMSTATS_DB_NAME: tramstats_test
+      TRAMSTATS_DB_USER: tramstats_ci
+      TRAMSTATS_DB_PASSWORD: ci-only-test
+      TRAMSTATS_LOCAL_DEV: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_mysql, gd, exif, mbstring
+          coverage: none
+      - name: Initialize disposable database
+        shell: bash
+        run: |
+          export MYSQL_PWD="$TRAMSTATS_DB_PASSWORD"
+          db=(mysql --protocol=tcp -h 127.0.0.1 -u "$TRAMSTATS_DB_USER" "$TRAMSTATS_DB_NAME")
+          for file in database/schema.sql database/migrations/002_photo_dimensions_nullable.sql database/migrations/003_shift_part_identity.sql database/drafts/004_photo_module_test.sql database/migrations/005_photo_location.sql database/migrations/006_photo_vehicle_override.sql database/migrations/007_audit_exceptions.sql database/migrations/008_unify_shifts.sql database/migrations/009_dictionaries.sql; do
+            "${db[@]}" < "$file"
+          done
+          "${db[@]}" -e "INSERT IGNORE INTO shift_types(code,name) VALUES ('TEST','Test'); INSERT IGNORE INTO \`lines\`(code,name) VALUES ('TEST','Test');"
+      - name: Database regression
+        run: |
+          php backend/check.php
+          php scripts/test-public-policy-db.php
+          php scripts/test-user-admin.php
+      - name: HTTP integration
+        shell: bash
+        run: |
+          export TRAMSTATS_PHOTO_DIR="$(mktemp -d)"
+          php -S 127.0.0.1:8081 -t backend/public backend/router.php > "$RUNNER_TEMP/tramstats-server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; rm -rf "$TRAMSTATS_PHOTO_DIR"' EXIT
+          for i in {1..30}; do
+            if curl -fsS 'http://127.0.0.1:8081/tramstats/api/?action=me' >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS 'http://127.0.0.1:8081/tramstats/api/?action=me' >/dev/null
+          php backend/integration.php
