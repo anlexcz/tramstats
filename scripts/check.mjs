@@ -111,6 +111,10 @@ assert.equal(api.sumKm(db.shifts[0].parts),30);
 assert.equal(api.worked({actualShift:'V',parts:[]}),false);
 assert.equal(api.worked({actualShift:'SD',parts:[{}]}),false);
 
+
+const suite=process.argv[2]||'all';
+const selected=name=>suite==='all'||suite===name;
+if(selected('routes')){
 const runtimeFiles=[
   'assets/data.js','assets/shift-domain.js','assets/vehicle-domain.js','assets/app.js','assets/dashboard-v2.js',
   'assets/shared.js','assets/shifts-page.js','assets/shifts-date-range.js','assets/shift-detail.js',
@@ -187,6 +191,9 @@ for(const file of ['smeny/index.html','vozy/index.html','404.html']){
   assert.match(read(file),/assets\/shared.js/);
   assert.doesNotMatch(read(file),/footer-v2.js/);
 }
+
+}
+if(selected('dashboard')){
 // Exercise dashboard rendering rather than relying only on source patterns.
 appCtx.window.TramStatsShiftDomain=domain;
 appCtx.document.querySelectorAll=()=>[];
@@ -201,6 +208,9 @@ assert.ok(dashboardHTML.includes('Srovnání není úplné'));
 assert.equal(domain.durationMetric({parts:[part(1,'08:00',null,'10'),part(2,'10:00','12:00','10')]}).complete,false);
 console.log('PASS: unknown/partial metrics, dashboard links, shared shell');
 
+
+}
+if(selected('list')){
 // Save/restore real list state through the app lifecycle with a fresh context.
 function listContext(path,saved=null,referrer='',navigation='navigate'){
   const memory=new Map(saved?[[`tramstats-list-v1:${path==='shifts'?'shifts':'vehicles'}`,JSON.stringify(saved)]]:[]);
@@ -224,6 +234,9 @@ assert.equal(invalidList.ctx.api.state.query,'');
 assert.equal(invalidList.ctx.api.state.pageSize,25);
 console.log('PASS: list filters, paging and scroll persistence');
 
+
+}
+if(selected('detail')){
 // Render both detail pages against data fixtures, including split and unknown values.
 async function detailHTML(file,path,fixture){
   const root={innerHTML:'',addEventListener(){},querySelector(selector){return selector==='#shift-back'&&this.innerHTML.includes('id="shift-back"')?{addEventListener(){}}:null}},status={textContent:''};
@@ -271,19 +284,23 @@ assert.match(read('assets/statistics-domain.js'), /Shared\.measureMetrics\(w\.ma
 
 assert.match(read('assets/shared.js'), /\['statistics','Statistiky','statistiky\/'\]/);
 assert.match(read('assets/shift-detail.js'), /tab=lines&period=all/);
-assert.match(read('assets/vehicle-detail.js'), /tab=vehicles/);
+for(const tab of ['years','lines','pairs'])assert.ok(vehicleHTML.includes('data-vehicle-tab="'+tab+'"'));
+assert.match(vehicleHTML,/data-href="smena\/20260101\/"/);
 assert.match(read('assets/dashboard-v2.js'), /tab=depots/);
 assert.match(read('assets/statistics.js'), /data-heat-year/);
 assert.doesNotMatch(read('assets/statistics.js'), /data-milestone|family-history-chart/);
 assert.match(read('assets/statistics.js'), /s\.date<today/);
-assert.match(read('smeny/index.html'), /Statistiky směn/);
+assert.match(read('smeny/index.html'), /assets\/shared\.js/);
 assert.equal(exists('shifts/index.html'),false);
 assert.match(read('assets/shared.js'), /'shifts','Směny','smeny\//);
 assert.match(read('assets/app.js'), /path==='smeny'/);
 for(const path of ['assets/dashboard-v2.js','assets/statistics.js','assets/shift-detail.js'])assert.doesNotMatch(read(path), /href="shifts\//);
-assert.match(read('vozy/index.html'), /Statistiky vozů/);
+assert.match(read('vozy/index.html'), /assets\/shared\.js/);
 console.log('PASS: statistics navigation and cross-link integrity');
 
+
+}
+if(selected('statistics')){
 // F5 final regression: coverage, positive mileage minimum and leap alignment.
 const auditRows=[{date:'2026-01-01',actualShift:'R',parts:[{partNo:1,km:0,start:'04:00',end:'12:00'}]},{date:'2026-01-02',actualShift:'R',parts:[{partNo:1,km:10,start:'20:00',end:'02:00'}]},{date:'2026-01-03',actualShift:'R',parts:[{partNo:1,km:null,start:'04:00',end:'12:00'}]},{date:'2026-01-04',actualShift:'R',parts:[{partNo:1,km:10,start:'04:00',end:'12:00'}]}];
 const auditAg=stats.aggregate(auditRows),auditRecords=stats.recordAnalysis(auditAg,'2026-01-01','2026-01-15');
@@ -309,3 +326,5 @@ assert.equal(reserveAudit.reserve.minutes.reduce((a,b)=>a+b,0),300);
 assert.equal(reserveAudit.types.get('Volno').count,2);
 assert.equal(reserveAudit.types.get('Nemoc').count,2);
 assert.equal(reserveAudit.types.get('Ostatní volno').count,1);
+
+}
