@@ -103,9 +103,9 @@ if($isAsset&&in_array($ext,['css','js'],true)&&function_exists('ob_gzhandler')&&
 if($relative==='assets/shared.js'){
     $source=file_get_contents($file);
 
-    $source=str_replace("['statistics','Statistiky','statistiky/']];","['calendar','Kalendář','kalendar/'],['statistics','Statistiky','statistiky/']".(($user['role']??'')==='admin'?",['admin','Správa','sprava/']":"")."];",$source);
+    $source=str_replace("['statistics','Statistiky','statistiky/']];","['calendar','Kalendář','kalendar/'],['statistics','Statistiky','statistiky/']".(($user['role']??'')==='admin'?",['admin','Správa','sprava/']":($user?",['circulations','Vozáky','https://vozaky.anlex.cz/']":""))."];",$source);
     $source=str_replace("return /", "return location.pathname.includes('/kalendar/')?'calendar':location.pathname.includes('/sprava/')?'admin':/", $source);
-    $source=str_replace("const pages=[","icons.calendar=icons.shifts;icons.admin=icons.overview;const pages=[",$source);
+    $source=str_replace("const pages=[","icons.calendar=icons.shifts;icons.admin=icons.overview;icons.circulations='<rect x=\"4\" y=\"3\" width=\"16\" height=\"18\"/><path d=\"M4 9h16M4 15h16M10 3v18\"/>';const pages=[",$source);
     $source=str_replace("Zdroj pravdy: Google Sheets · web je pouze pro čtení","Zdroj pravdy: MariaDB",$source);
     $source="\n".file_get_contents($root.'/assets/return-route.js')."\n".$source;
     if($user)$source.="\n".file_get_contents($root.'/assets/account-menu.js');

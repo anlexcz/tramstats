@@ -50,6 +50,10 @@ try{
     $a=$cookies['admin'];$v=$cookies['viewer'];
     expect((req('action=me',null,$a)[1]['user']['role']??null)==='admin','admin session identity');
     expect((req('action=me',null,$v)[1]['user']['role']??null)==='viewer','viewer session identity');
+    [$code,$nav]=media_req('/tramstats/assets/shared.js',$v);expect($code===200&&str_contains($nav,"['circulations','Vozáky','https://vozaky.anlex.cz/']"),'viewer circulations navigation');
+    [$code,$nav]=media_req('/tramstats/assets/shared.js',$a);expect($code===200&&!str_contains($nav,"['circulations','Vozáky'")&&str_contains($nav,"['admin','Správa'"),'admin navigation unchanged');
+    [$code,$adminPage]=media_req('/tramstats/sprava/',$a);expect($code===200&&str_contains($adminPage,'href="https://vozaky.anlex.cz/"'),'admin circulations tile');
+    expect(media_req('/tramstats/sprava/',$v)[0]===403,'viewer cannot access admin tile page');
     expect(req('table=shifts')[0]===401,'anonymous blocked');
     expect(req('table=shifts',null,$v)[0]===200,'viewer read');
     expect(req('action=records&entity=shifts',null,$v)[0]===403,'viewer admin blocked');
