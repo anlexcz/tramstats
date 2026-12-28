@@ -330,4 +330,4 @@ assert.equal(reserveAudit.types.get('Ostatní volno').count,1);
 }
 
 // Editor must use the current dictionary API, not the retired generic reader.
-{const editorSource=readFileSync(new URL('../assets/shift-form.js',import.meta.url),'utf8');assert.ok(editorSource.includes('action=dictionaries&entity='));assert.ok(!editorSource.includes('action=records&entity='));}
+{const editorSource=read('assets/shift-form.js');assert.ok(editorSource.includes('action=dictionaries&entity='));assert.ok(!editorSource.includes('action=records&entity='));}
