@@ -4,16 +4,20 @@ $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $php='C:\xampp\php\php.exe'
 $mysql='C:\xampp\mysql\bin\mysql.exe'
-$env:TRAMSTATS_DB_USER='root'
-$env:TRAMSTATS_DB_NAME='tramstats_test'
-$env:TRAMSTATS_LOCAL_DEV='1'
+$savedEnv=@{}
+foreach($key in @('TRAMSTATS_DB_HOST','TRAMSTATS_DB_USER','TRAMSTATS_DB_PASSWORD','TRAMSTATS_DB_NAME','TRAMSTATS_LOCAL_DEV','TRAMSTATS_PUBLIC_PREVIEW','TRAMSTATS_PHOTO_DIR')){ $savedEnv[$key]=[Environment]::GetEnvironmentVariable($key,'Process') }
 function CheckExit { if($LASTEXITCODE -ne 0){throw "Command failed: $LASTEXITCODE"} }
 $server=$null
-$oldPhotoDir=$env:TRAMSTATS_PHOTO_DIR
 $testPhotoDir=Join-Path ([System.IO.Path]::GetTempPath()) ('tramstats-test-'+[guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Path $testPhotoDir | Out-Null
-$env:TRAMSTATS_PHOTO_DIR=$testPhotoDir
 try {
+    $env:TRAMSTATS_DB_HOST='127.0.0.1'
+    $env:TRAMSTATS_DB_USER='root'
+    $env:TRAMSTATS_DB_PASSWORD=''
+    $env:TRAMSTATS_DB_NAME='tramstats_test'
+    $env:TRAMSTATS_LOCAL_DEV='1'
+    $env:TRAMSTATS_PUBLIC_PREVIEW='0'
+    New-Item -ItemType Directory -Path $testPhotoDir | Out-Null
+    $env:TRAMSTATS_PHOTO_DIR=$testPhotoDir
     Get-ChildItem backend,scripts -Recurse -Filter *.php | ForEach-Object { & $php -l $_.FullName; CheckExit }
     Get-ChildItem assets,scripts -Recurse -File | Where-Object { $_.Extension -in '.js','.mjs' } | ForEach-Object { & node --check $_.FullName; CheckExit }
     foreach($suite in @('routes','dashboard','list','detail','statistics')){ & node scripts/check.mjs $suite; CheckExit }
@@ -49,7 +53,5 @@ try {
     Write-Host 'PASS: local application integration'
 } finally {
     if($server -and !$server.HasExited){Stop-Process -Id $server.Id}
-    $env:TRAMSTATS_PHOTO_DIR=$oldPhotoDir
-    Remove-Item -LiteralPath $testPhotoDir -Recurse -Force
-    $env:TRAMSTATS_DB_NAME='tramstats'
+    try { if(Test-Path -LiteralPath $testPhotoDir){Remove-Item -LiteralPath $testPhotoDir -Recurse -Force} } finally { foreach($key in $savedEnv.Keys){[Environment]::SetEnvironmentVariable($key,$savedEnv[$key],'Process')} }
 }
