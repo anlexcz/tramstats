@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 jobs:
-  regression:
+  php-syntax:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -18,23 +18,51 @@ jobs:
           php-version: '8.5'
           extensions: pdo_mysql, gd, exif, mbstring
           coverage: none
+      - run: find backend scripts -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+  js-syntax:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: PHP syntax
-        run: find backend scripts -type f -name '*.php' -print0 | xargs -0 -n1 php -l
-      - name: JavaScript regression
-        run: |
-          node scripts/check.mjs
-          node scripts/test-f77-data.mjs
-      - name: PHP regression
-        run: |
-          php scripts/test-runtime.php
-          php scripts/test-runtime.php production
-          php scripts/test-public-policy.php
-          php scripts/test-shift-import.php
-          php scripts/test-evidence-audit.php
+      - run: find assets scripts -type f \( -name '*.js' -o -name '*.mjs' \) -print0 | xargs -0 -n1 node --check
+  js-regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/check.mjs
+      - if: always()
+        run: node scripts/test-f77-data.mjs
+  php-regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_mysql, gd, exif, mbstring
+          coverage: none
+      - run: php scripts/test-runtime.php
+      - if: always()
+        run: php scripts/test-runtime.php production
+      - if: always()
+        run: php scripts/test-public-policy.php
+      - if: always()
+        run: php scripts/test-shift-import.php
+      - if: always()
+        run: php scripts/test-evidence-audit.php
   database:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [regression, integration]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
@@ -74,14 +102,16 @@ jobs:
           done
           "${db[@]}" -e "INSERT IGNORE INTO shift_types(code,name) VALUES ('TEST','Test'); INSERT IGNORE INTO \`lines\`(code,name) VALUES ('TEST','Test');"
       - name: Database regression
+        if: matrix.suite == 'regression'
         run: |
           php backend/check.php
           php scripts/test-public-policy-db.php
           php scripts/test-user-admin.php
       - name: HTTP integration
+        if: matrix.suite == 'integration'
         shell: bash
         run: |
-          export TRAMSTATS_PHOTO_DIR="$(mktemp -d)"
+          export TRAMSTATS_PHOTO_DIR="$(mktemp -d -t tramstats-test-XXXXXXXX)"
           php -S 127.0.0.1:8081 -t backend/public backend/router.php > "$RUNNER_TEMP/tramstats-server.log" 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true; rm -rf "$TRAMSTATS_PHOTO_DIR"' EXIT
