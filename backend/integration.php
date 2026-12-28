@@ -53,7 +53,7 @@ try{
     expect(req('table=shifts')[0]===401,'anonymous blocked');
     expect(req('table=shifts',null,$v)[0]===200,'viewer read');
     expect(req('action=records&entity=shifts',null,$v)[0]===403,'viewer admin blocked');
-    $type=$db->query('SELECT code FROM shift_types WHERE allow_ss=1 ORDER BY code LIMIT 1')->fetchColumn();
+    $type=$db->query("SELECT code FROM shift_types WHERE code='N' AND allow_ss=1")->fetchColumn();
     $line=$db->query('SELECT code FROM '.chr(96).'lines'.chr(96).' LIMIT 1')->fetchColumn();
     $header=['shift_type'=>$type,'completion_status'=>'unreviewed'];
     $loadNew=req('action=shift_editor&date='.$date,null,$a);
