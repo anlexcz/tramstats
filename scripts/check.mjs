@@ -181,7 +181,9 @@ for(const page of ['index.html','smeny/index.html','vozy/index.html','statistiky
 
 // The dedicated static detail must use the same shell/router as dynamic dates.
 assert.equal(read('smena/20261023/index.html'),read('404.html'));
-for(const file of ['index.html','smeny/index.html','vozy/index.html','404.html']){
+assert.match(read('index.html'),/http-equiv="refresh" content="0;url=smeny\/"/);
+assert.match(read('index.html'),/href="smeny\/"/);
+for(const file of ['smeny/index.html','vozy/index.html','404.html']){
   assert.match(read(file),/assets\/shared.js/);
   assert.doesNotMatch(read(file),/footer-v2.js/);
 }
@@ -200,13 +202,13 @@ assert.equal(domain.durationMetric({parts:[part(1,'08:00',null,'10'),part(2,'10:
 console.log('PASS: unknown/partial metrics, dashboard links, shared shell');
 
 // Save/restore real list state through the app lifecycle with a fresh context.
-function listContext(path,saved=null){
+function listContext(path,saved=null,referrer='',navigation='navigate'){
   const memory=new Map(saved?[[`tramstats-list-v1:${path==='shifts'?'shifts':'vehicles'}`,JSON.stringify(saved)]]:[]);
   const handlers={};
   const ctx=vm.createContext({Intl,Date,Set,Map,Number,String,Object,Math,JSON,console,
     sessionStorage:{getItem:key=>memory.get(key)||null,setItem:(key,value)=>memory.set(key,value)},
     window:{TramStatsShared:shared,scrollY:640,addEventListener:(name,fn)=>handlers[name]=fn},
-    document:{querySelector(){return null},addEventListener(){}},location:{pathname:`/tramstats/${path==='shifts'?'smeny':'vozy'}/`}});
+    document:{referrer,querySelector(){return null},addEventListener(){}},URL,performance:{getEntriesByType:()=>[{type:navigation}]},location:{href:`https://example.test/tramstats/${path==='shifts'?'smeny':'vozy'}/`,pathname:`/tramstats/${path==='shifts'?'smeny':'vozy'}/`}});
   vm.runInContext(appCode,ctx);
   return {ctx,memory,handlers};
 }
@@ -215,7 +217,7 @@ assert.equal(savedList.ctx.api.state.query,'9170');
 assert.equal(savedList.ctx.api.state.visibleCount,100);
 savedList.handlers.pagehide();
 assert.equal(JSON.parse(savedList.memory.get('tramstats-list-v1:shifts')).scroll,640);
-const savedVehicles=listContext('vehicles',{values:{vehicleQuery:'9170',vehicleFamily:'14T',vehiclePeriod:'2022'},scroll:300});
+const savedVehicles=listContext('vehicles',{values:{vehicleQuery:'9170',vehicleFamily:'14T',vehiclePeriod:'2022'},scroll:300},'https://example.test/tramstats/vuz/9170/');
 assert.equal(savedVehicles.ctx.api.state.vehiclePeriod,'2022');
 const invalidList=listContext('shifts',{values:{query:{bad:true},pageSize:-1,visibleCount:1e10},scroll:'bad'});
 assert.equal(invalidList.ctx.api.state.query,'');
@@ -224,7 +226,7 @@ console.log('PASS: list filters, paging and scroll persistence');
 
 // Render both detail pages against data fixtures, including split and unknown values.
 async function detailHTML(file,path,fixture){
-  const root={innerHTML:''},status={textContent:''};
+  const root={innerHTML:'',addEventListener(){},querySelector(selector){return selector==='#shift-back'&&this.innerHTML.includes('id="shift-back"')?{addEventListener(){}}:null}},status={textContent:''};
   const ctx=vm.createContext({Intl,Date,Set,Map,Number,String,Object,Math,Array,
     window:{TramStatsShared:shared,TramStatsShiftDomain:domain,TramStatsVehicleDomain:vehicleDomain,TramStatsData:{load:async()=>fixture}},
     document:{querySelector:selector=>selector==='#status'?status:root,addEventListener(){},title:''},location:{pathname:path}});
@@ -236,12 +238,14 @@ async function detailHTML(file,path,fixture){
 const singleHTML=await detailHTML('assets/shift-detail.js','/tramstats/smena/20260101/',db);
 assert.equal([...singleHTML.matchAll(/30 km/g)].length,2);
 assert.match(singleHTML,/23:00–01:00/);
-assert.match(singleHTML,/6\+34\/7/);
+assert.match(singleHTML,/6\+34(?:<[^>]+>)*\/7/);
 assert.match(singleHTML,/href="vuz\/8151\/"/);
 assert.match(singleHTML,/>Test</);
 assert.match(singleHTML,/Průběh směny/);
-assert.match(singleHTML,/entity-history-row/);
-assert.match(singleHTML,/entity-history-metrics/);
+assert.match(singleHTML,/class="shift-part/);
+assert.match(singleHTML,/class="shift-duration/);
+assert.match(singleHTML,/class="shift-km/);
+assert.match(singleHTML,/class="shift-summary-table/);
 const splitDB={...db,shifts:[{...split,date:'2026-01-01'}]};
 const splitHTML=await detailHTML('assets/shift-detail.js','/tramstats/smena/20260101/',splitDB);
 assert.ok(splitHTML.includes('8:00'));
@@ -252,7 +256,7 @@ assert.ok(vehicleHTML.includes('30 km'));
 assert.ok(vehicleHTML.includes('6+34/7'));
 assert.match(vehicleHTML,/entity-history-row/);
 assert.match(read('assets/detail-layout.css'),/entity-history-row/);
-assert.match(read('assets/shift-detail.js'),/entity-summary-row/);
+assert.match(read('assets/shift-detail.js'),/shift-summary-table/);
 assert.match(read('assets/photo-gallery.js'),/showPhoto/);
 console.log('PASS: shift and vehicle detail rendering');
 
