@@ -36,7 +36,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node scripts/check.mjs
+      - run: node scripts/check.mjs routes
+      - if: always()
+        run: node scripts/check.mjs dashboard
+      - if: always()
+        run: node scripts/check.mjs list
+      - if: always()
+        run: node scripts/check.mjs detail
+      - if: always()
+        run: node scripts/check.mjs statistics
       - if: always()
         run: node scripts/test-f77-data.mjs
   php-regression:
