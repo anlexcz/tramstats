@@ -26,13 +26,13 @@ function import_payload(array $input): array {
     $rows=editor_list($input['shifts']);if(!$rows||count($rows)>100)throw new InvalidArgumentException('Import vyžaduje 1–100 směn.');
     $result=[];
     foreach($rows as $s){
-        import_keys($s,['date','depot','note','parts','breaks'],['ps','ss','split_seq','courses']);
+        import_keys($s,['date','depot','parts','breaks'],['ps','ss','split_seq','courses','note']);
         $date=record_value('date',$s['date'],true);
         if(isset($result[$date]))throw new InvalidArgumentException('Duplicitní datum '.$date);
-        $header=['planned_shift'=>import_scalar($s['ps']??null),'shift_type'=>record_value('shift_type',$s['ss']??null,false),'depot'=>import_scalar($s['depot']),'split_seq'=>record_value('split_seq',$s['split_seq']??null,false),'note'=>import_scalar($s['note'])];
+        $header=['planned_shift'=>import_scalar($s['ps']??null),'shift_type'=>record_value('shift_type',$s['ss']??null,false),'depot'=>import_scalar($s['depot']),'split_seq'=>record_value('split_seq',$s['split_seq']??null,false)];if(array_key_exists('note',$s))$header['note']=import_scalar($s['note']);
         $parts=[];$courses=[];
         foreach(editor_list($s['parts']) as $p){
-            import_keys($p,['course','lines','order','vehicles','from','to','km','note'],['source_part_no','is_snack']);
+            import_keys($p,['course','lines','order','vehicles','from','to','km'],['source_part_no','is_snack','note']);
             foreach(['lines','vehicles'] as $k)if(!is_array($p[$k])||!array_is_list($p[$k]))throw new InvalidArgumentException('Neplatný seznam '.$k);
             if(count($p['vehicles'])>2||count($p['lines'])>20)throw new InvalidArgumentException('Příliš mnoho vozů nebo linek.');
             $vehicles=array_map('import_scalar',$p['vehicles']);$codes=array_map('import_scalar',$p['lines']);
@@ -47,7 +47,8 @@ function import_payload(array $input): array {
             $parsed=$km===null?['km'=>null,'lines'=>array_fill(0,count($codes),null)]:editor_km_parse($km,count($codes));
             if($km!==null&&str_contains($km,'+')&&count(explode('+',$km))!==count($codes))throw new InvalidArgumentException('Rozpad km musí odpovídat linkám.');
             $lines=[];foreach($codes as $i=>$code)$lines[]=['line'=>$code,'km'=>$parsed['lines'][$i]];
-            $parts[]=['course'=>$course,'order_no'=>import_scalar($p['order']),'front_vehicle'=>$vehicles[0]??null,'rear_vehicle'=>$vehicles[1]??null,'vehicle_type'=>null,'start_time'=>import_clock($p['from']),'end_time'=>import_clock($p['to']),'start_day_offset'=>0,'km'=>$parsed['km'],'note'=>import_scalar($p['note']),'lines'=>$lines,'source_part_no'=>$p['source_part_no']??null];
+            $parts[]=['course'=>$course,'order_no'=>import_scalar($p['order']),'front_vehicle'=>$vehicles[0]??null,'rear_vehicle'=>$vehicles[1]??null,'vehicle_type'=>null,'start_time'=>import_clock($p['from']),'end_time'=>import_clock($p['to']),'start_day_offset'=>0,'km'=>$parsed['km'],'lines'=>$lines,'source_part_no'=>$p['source_part_no']??null];
+            if(array_key_exists('note',$p))$parts[array_key_last($parts)]['note']=import_scalar($p['note']);
         }
         foreach(editor_list($s['courses']??[]) as $c){
             import_keys($c,['course','is_snack']);if(!is_bool($c['is_snack']))throw new InvalidArgumentException('is_snack musí být boolean.');
@@ -81,6 +82,7 @@ function import_classify(array $parts): array {
     return ['code'=>$code,'split'=>null];
 }
 function import_prepare(array $body,array $old): array {
+    if(!array_key_exists('note',$body['shift']))$body['shift']['note']=$old['shift']['note']??null;
     if($body['ps_auto']??false)$body['shift']['planned_shift']=!empty($old['shift'])?($old['shift']['planned_shift']??null):($old['roster_code']??null);
     if($body['shift']['shift_type']===null){
         $classified=import_classify($body['parts']);
@@ -117,6 +119,7 @@ function import_prepare(array $body,array $old): array {
             $o=$existing[$p['source_part_no']];
             if($o['front_vehicle']===$p['front_vehicle']&&$o['rear_vehicle']===$p['rear_vehicle'])$p['vehicle_type']=$o['vehicle_type'];
         }
+        if(!array_key_exists('note',$p))$p['note']=$existing[$p['source_part_no']]['note']??null;
         if($p['course']!==null&&!array_key_exists($p['course'],$courses)){
             if(!array_key_exists($p['course'],$types))throw new InvalidArgumentException('Určete is_snack pro nový kurz '.$p['course']);
             $courses[$p['course']]=(int)$types[$p['course']];

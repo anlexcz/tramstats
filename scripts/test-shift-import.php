@@ -43,3 +43,16 @@ $r=import_payload(['version'=>1,'shifts'=>[$auto]])[$s['date']];
 $prepared=import_prepare($r,$empty);
 check_import($prepared['shift']['shift_type']==='Š'&&$prepared['shift']['split_seq']===1,'automatic split duty');
 echo "Import smoke tests complete\n";
+
+$notes=$s;unset($notes['note'],$notes['parts'][0]['note']);
+$parseNotes=static fn($x)=>import_payload(['version'=>1,'shifts'=>[$x]])[$x['date']];
+$blank=['shift'=>null,'parts'=>[],'lines'=>[],'tags'=>[],'part_photos'=>[],'courses'=>[],'revision'=>'test'];
+$n=import_prepare($parseNotes($notes),$blank);
+check_import($n['shift']['note']===null&&$n['parts'][0]['note']===null,'omitted notes new');
+$old['shift']=['note'=>'header old'];$old['parts'][0]['note']='part old';
+$n=import_prepare($parseNotes($notes),$old);
+check_import($n['shift']['note']==='header old'&&$n['parts'][0]['note']==='part old','omitted notes preserve matched identity');
+$notes['parts'][0]['source_part_no']=4;$notes['parts'][0]['from']='13:16';
+$n=import_prepare($parseNotes($notes),$old);
+check_import($n['parts'][0]['note']==='part old','explicit identity preserves note');
+foreach(['','new text',null] as $value){$notes['note']=$value;$notes['parts'][0]['note']=$value;$n=import_prepare($parseNotes($notes),$old);check_import($n['shift']['note']===$value&&$n['parts'][0]['note']===$value,'explicit note '.var_export($value,true));}
