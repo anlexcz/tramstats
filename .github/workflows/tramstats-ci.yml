@@ -66,6 +66,8 @@ jobs:
         run: php scripts/test-shift-import.php
       - if: always()
         run: php scripts/test-evidence-audit.php
+      - if: always()
+        run: php scripts/test-photo-location.php
   database:
     strategy:
       fail-fast: false
@@ -106,6 +108,9 @@ jobs:
             if [[ "$file" == *009_dictionaries.sql ]]; then
               "${db[@]}" < scripts/test-fixtures.sql
             fi
+            "${db[@]}" < "$file"
+          done
+          for file in database/migrations/005_photo_location.sql database/migrations/006_photo_vehicle_override.sql; do
             "${db[@]}" < "$file"
           done
       - name: Database regression

@@ -1,5 +1,5 @@
 param([switch]$PhotoV2,[switch]$PhotoLocation)
-if($PhotoLocation){$PhotoV2=$true}
+# Legacy switches retained for compatibility; full photo suite always runs.
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $php='C:\xampp\php\php.exe'
@@ -14,10 +14,19 @@ $testPhotoDir=Join-Path ([System.IO.Path]::GetTempPath()) ('tramstats-test-'+[gu
 New-Item -ItemType Directory -Path $testPhotoDir | Out-Null
 $env:TRAMSTATS_PHOTO_DIR=$testPhotoDir
 try {
-    Get-ChildItem backend -Recurse -Filter *.php | ForEach-Object { & $php -l $_.FullName; CheckExit }
+    Get-ChildItem backend,scripts -Recurse -Filter *.php | ForEach-Object { & $php -l $_.FullName; CheckExit }
+    Get-ChildItem assets,scripts -Recurse -File | Where-Object { $_.Extension -in '.js','.mjs' } | ForEach-Object { & node --check $_.FullName; CheckExit }
+    foreach($suite in @('routes','dashboard','list','detail','statistics')){ & node scripts/check.mjs $suite; CheckExit }
+    & node scripts/test-f77-data.mjs
+    CheckExit
+    foreach($test in @('test-runtime.php','test-public-policy.php','test-shift-import.php','test-evidence-audit.php','test-photo-location.php')){ & $php "scripts/$test"; CheckExit }
+    & $php scripts/test-runtime.php production
+    CheckExit
     & $mysql -u root -h 127.0.0.1 -e "DROP DATABASE IF EXISTS tramstats_test; CREATE DATABASE tramstats_test CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;"
     CheckExit
     & $mysql -u root -h 127.0.0.1 --abort-source-on-error -D tramstats_test -e 'SOURCE database/schema.sql; SOURCE database/migrations/002_photo_dimensions_nullable.sql; SOURCE database/migrations/003_shift_part_identity.sql; SOURCE database/drafts/004_photo_module_test.sql; SOURCE database/migrations/005_photo_location.sql; SOURCE database/migrations/006_photo_vehicle_override.sql; SOURCE database/migrations/007_audit_exceptions.sql; SOURCE database/migrations/008_unify_shifts.sql; SOURCE scripts/test-fixtures.sql; SOURCE database/migrations/009_dictionaries.sql;'
+    CheckExit
+    & $mysql -u root -h 127.0.0.1 --abort-source-on-error -D tramstats_test -e 'SOURCE database/migrations/005_photo_location.sql; SOURCE database/migrations/006_photo_vehicle_override.sql;'
     CheckExit
     & $php scripts/test-user-admin.php
     CheckExit
