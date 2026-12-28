@@ -96,11 +96,10 @@ jobs:
           db=(mysql --protocol=tcp -h 127.0.0.1 -u "$TRAMSTATS_DB_USER" "$TRAMSTATS_DB_NAME")
           for file in database/schema.sql database/migrations/002_photo_dimensions_nullable.sql database/migrations/003_shift_part_identity.sql database/drafts/004_photo_module_test.sql database/migrations/005_photo_location.sql database/migrations/006_photo_vehicle_override.sql database/migrations/007_audit_exceptions.sql database/migrations/008_unify_shifts.sql database/migrations/009_dictionaries.sql; do
             if [[ "$file" == *009_dictionaries.sql ]]; then
-              "${db[@]}" -e "INSERT IGNORE INTO shift_types(code,name) VALUES ('R','Ranní'),('O','Odpolední'),('N','Noční'),('CD','Celodenní'),('Š','Šejdr');"
+              "${db[@]}" < scripts/test-fixtures.sql
             fi
             "${db[@]}" < "$file"
           done
-          "${db[@]}" -e "INSERT IGNORE INTO shift_types(code,name) VALUES ('TEST','Test'); INSERT IGNORE INTO \`lines\`(code,name) VALUES ('TEST','Test');"
       - name: Database regression
         if: matrix.suite == 'regression'
         run: |
