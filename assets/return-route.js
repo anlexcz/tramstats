@@ -8,8 +8,8 @@ function publicReturn(raw,origin,cutoff){
  if(u.origin!==origin||!u.pathname.startsWith(base))return fallback;
  let p=u.pathname.slice(base.length);
  if(/^smena\/\d{8}\/upravit\/?$/.test(p))p=p.replace(/\/upravit\/?$/,'/');
- if(/^smena\/\d{8}\/?$/.test(p)){const d=p.slice(6,14);if(cutoff&&d>cutoff.replaceAll('-',''))return fallback;}
- else if(!/^(?:smeny|vozy|statistiky)\/?$|^vuz\/[A-Za-z0-9_-]+\/?$/.test(p))return fallback;
+ if(/^smena\/\d{8}\/?$/.test(p)){const d=p.slice(6,14);if(cutoff&&d>=cutoff.replaceAll('-',''))return fallback;}
+ else if(!/^(?:smeny|vozy|statistiky|kalendar)\/?$|^vuz\/[A-Za-z0-9._-]+\/?$/.test(p))return fallback;
  return base+p.replace(/\/?$/,'/')+u.search;
 }
 window.TramStatsReturn={publicReturn};

@@ -271,7 +271,12 @@ try{
     $s=$load();expect(count($s['parts'])===1&&(string)$s['parts'][0]['id']===$id,'remaining identity survives deletion');
     $q=$db->prepare('DELETE FROM shifts WHERE date=?');$q->execute([$date]); // Disposable test fixture cleanup, not a public API.
     $q=$db->prepare('SELECT COUNT(*) FROM shift_parts WHERE shift_date=?');$q->execute([$date]);expect((int)$q->fetchColumn()===0,'cascade');
+    expect(req('action=logout',['logout'=>true],$a,false)[0]===403,'cross-origin logout rejected');
+    expect(req('action=me',null,$a)[1]['user']!==null,'session survives rejected logout');
     expect(req('action=logout',['logout'=>true],$a)[0]===200,'logout');
+    expect(req('action=me',null,$a)[1]['user']===null,'logout invalidates session');
+    expect(req('action=shift_editor&date='.$date,null,$a)[0]===401,'logged-out editor blocked');
+    expect(req('action=me',null,$v)[1]['user']!==null,'other session unaffected');
     expect(req('table=shifts',null,$a)[0]===401,'logged-out token rejected');
     echo "PASS integration\n";
 }catch(Throwable $e){fwrite(STDERR,'FAIL '.$e->getMessage().PHP_EOL);$failed=true;}
