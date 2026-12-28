@@ -157,7 +157,7 @@ assert.match(vehicleDetailCode,/vehicle-history-year-start/);
 assert.match(vehicleDetailCode,/První výkon/);
 assert.match(vehicleDetailCode,/Poslední výkon/);
 const shiftDetailCode=read('assets/shift-detail.js');
-assert.match(shiftDetailCode,/vuz\/\$\{encodeURIComponent\(id\)\}/);
+// Vehicle links are verified against rendered HTML below.
 const dynamicRouter=read('404.html');
 for(const [route,domain,renderer] of [
   ['smena','shift-domain','shift-detail'],
