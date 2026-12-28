@@ -6,7 +6,7 @@ const root=new URL('../',import.meta.url);
 const read=file=>fs.readFileSync(new URL(file,root),'utf8');
 const exists=file=>fs.existsSync(new URL(file,root));
 
-const sharedCtx=vm.createContext({window:{addEventListener(){}},document:{querySelector(){return null}},location:{pathname:'/tramstats/'},Intl,Date,Number,Math});
+const sharedCtx=vm.createContext({window:{addEventListener(){}},document:{body:{matches(){return false}},querySelector(){return null}},location:{pathname:'/tramstats/'},Intl,Date,Number,Math});
 vm.runInContext(read('assets/shared.js'),sharedCtx);
 const shared=sharedCtx.window.TramStatsShared;
 assert.equal(shared.metricText(shared.measure([null,null])),'—');
