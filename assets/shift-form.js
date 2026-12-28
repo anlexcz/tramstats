@@ -288,5 +288,5 @@ function showDateCalendar(){
  window.addEventListener('pageshow',ev=>{if(ev.persisted){opening=false;host.inert=false;render();}});
  render();
 }
-async function boot(){try{await Promise.all(['shift_types','depots','vehicle_types','lines','tags','vehicles'].map(async k=>dict[k]=(await api('action=records&entity='+k)).rows));if(path){try{dict.bp_places=(await api('action=bp_places')).places;}catch{dict.bp_places=[];}await load(iso(path[1]));}else showDateCalendar();}catch(x){reportError(x.message);}}boot();
+async function boot(){try{await Promise.all(['shift_types','depots','vehicle_types','lines','tags','vehicles'].map(async k=>dict[k]=(await api('action=dictionaries&entity='+k)).rows));if(path){try{dict.bp_places=(await api('action=bp_places')).places;}catch{dict.bp_places=[];}await load(iso(path[1]));}else showDateCalendar();}catch(x){reportError(x.message);}}boot();
 })();

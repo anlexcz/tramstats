@@ -64,6 +64,10 @@ try{
     expect(req('action=save_shift_editor',$body,$v)[0]===403,'viewer write blocked');
     expect(req('action=save_shift_editor',$body,$a,false)[0]===403,'cross-origin write blocked');
     expect(req('action=records&entity=shifts',null,$a)[0]===404,'generic reader removed');
+    foreach(['shift_types','depots','vehicle_types','lines','tags','vehicles'] as $entity){
+        expect(req('action=dictionaries&entity='.$entity,null,$a)[0]===200,'editor dictionary '.$entity);
+        expect(req('action=dictionaries&entity='.$entity,null,$v)[0]===403,'viewer dictionary blocked '.$entity);
+    }
     foreach(['save_record','delete_record','save_shift'] as $action)
         expect(req('action='.$action,['entity'=>'shifts','values'=>['date'=>$date,...$header],'confirm'=>true],$a)[0]===404,'removed '.$action);
     expect(req('action=save_shift_editor',$body,$a)[0]===200,'create shift with midnight part, line and BP');
