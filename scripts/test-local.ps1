@@ -17,20 +17,10 @@ try {
     Get-ChildItem backend -Recurse -Filter *.php | ForEach-Object { & $php -l $_.FullName; CheckExit }
     & $mysql -u root -h 127.0.0.1 -e "DROP DATABASE IF EXISTS tramstats_test; CREATE DATABASE tramstats_test CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;"
     CheckExit
-    & $mysql -u root -h 127.0.0.1 --abort-source-on-error -D tramstats_test -e "SOURCE database/schema.sql; SOURCE database/migrations/002_photo_dimensions_nullable.sql; SOURCE database/migrations/003_shift_part_identity.sql; INSERT INTO shift_types(code,name) VALUES ('TEST','Test'); INSERT INTO ``lines``(code,name) VALUES ('TEST','Test');"
+    & $mysql -u root -h 127.0.0.1 --abort-source-on-error -D tramstats_test -e 'SOURCE database/schema.sql; SOURCE database/migrations/002_photo_dimensions_nullable.sql; SOURCE database/migrations/003_shift_part_identity.sql; SOURCE database/drafts/004_photo_module_test.sql; SOURCE database/migrations/005_photo_location.sql; SOURCE database/migrations/006_photo_vehicle_override.sql; SOURCE database/migrations/007_audit_exceptions.sql; SOURCE database/migrations/008_unify_shifts.sql; SOURCE scripts/test-fixtures.sql; SOURCE database/migrations/009_dictionaries.sql;'
     CheckExit
-    if($PhotoV2){
-        & $mysql -u root -h 127.0.0.1 --abort-source-on-error -D tramstats_test -e 'SOURCE database/drafts/004_photo_module_test.sql;'
-        CheckExit
-    }
-    if($PhotoLocation){
-        & $php scripts/test-photo-location.php
-        CheckExit
-        & $mysql -u root -h 127.0.0.1 --abort-source-on-error -D tramstats_test -e 'SOURCE database/migrations/005_photo_location.sql; SOURCE database/migrations/006_photo_vehicle_override.sql;'
-        CheckExit
-        & $mysql -u root -h 127.0.0.1 --abort-source-on-error -D tramstats_test -e 'SOURCE database/migrations/005_photo_location.sql; SOURCE database/migrations/006_photo_vehicle_override.sql;'
-        CheckExit
-    }
+    & $php scripts/test-user-admin.php
+    CheckExit
     & $php backend/check.php
     CheckExit
     & $php scripts/test-public-policy.php
