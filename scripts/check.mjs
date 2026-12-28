@@ -333,3 +333,5 @@ assert.equal(reserveAudit.types.get('Ostatní volno').count,1);
 {const editorSource=read('assets/shift-form.js');assert.ok(editorSource.includes('action=dictionaries&entity='));assert.ok(!editorSource.includes('action=records&entity='));}
 
 {const ctx=vm.createContext({window:{},URL});vm.runInContext(read('assets/return-route.js'),ctx);const f=ctx.window.TramStatsReturn.publicReturn,o='https://example.test';assert.equal(f(o+'/tramstats/smena/20261219/upravit/',o,'2026-12-27'),'/tramstats/smena/20261219/');for(const x of ['https://evil.test/','//evil.test/','/tramstats/sprava/','/tramstats/smena/20261228/'])assert.equal(f(x,o,'2026-12-27'),'/tramstats/smeny/');assert.equal(f(o+'/tramstats/statistiky/?year=2026',o,'2026-12-27'),'/tramstats/statistiky/?year=2026');}
+
+{const login=read('backend/public/login.html');assert.ok(login.includes('id="login-back"'));assert.ok(login.includes('TramStatsReturn.publicReturn'));assert.ok(login.includes('location.replace(returnTarget)'));}

@@ -22,7 +22,7 @@ require_once __DIR__.'/auth.php';
 require_once __DIR__.'/public-policy.php';
 header('Vary: Cookie, Accept-Encoding');
 $isAsset=str_starts_with($relative,'assets/');
-$isPublicStatic=$relative==='assets/favicon.webp'||($isAsset&&preg_match('~^assets/[A-Za-z0-9_-]+\.css$~D',$relative));
+$isPublicStatic=in_array($relative,['assets/favicon.webp','assets/return-route.js'],true)||($isAsset&&preg_match('~^assets/[A-Za-z0-9_-]+\.css$~D',$relative));
 if(!$isPublicStatic){
     try {$db=tramstats_db();$user=session_user($db);}catch(Throwable $e){error_log($e->getMessage());http_response_code(503);exit;}
     if(!$user){
@@ -112,7 +112,7 @@ if($relative==='assets/shared.js'){
     if(($user['role']??'')==='admin'){
         $source.="\n". "if(document.body.matches('.page-overview,.page-shifts')){const head=document.querySelector('.page-head');if(head&&!head.querySelector('.add-shift')){const a=document.createElement('a');a.className='ui-control is-primary add-shift';a.href='/tramstats/smena/nova/';a.textContent='+ Přidat směnu';head.append(a);}}";
     }
-    if(!$user)$source.="\n". "document.querySelector('header')?.insertAdjacentHTML('beforeend','<a id=\"ts-login-link\" class=\"ui-control\" href=\"/tramstats/login/\">Přihlásit se</a>');";
+    if(!$user)$source.="\n". "document.querySelector('header')?.insertAdjacentHTML('beforeend','<a id=\"ts-login-link\" class=\"ui-control\" href=\"/tramstats/login/\">Přihlásit se</a>');const loginLink=document.getElementById('ts-login-link');if(loginLink)loginLink.href='/tramstats/login/?return='+encodeURIComponent(window.TramStatsReturn.publicReturn(location.href,location.origin,window.TramStatsAccess.cutoff));";
     if($user)$source.="\n". "(()=>{const clear=()=>{try{for(const key of Object.keys(sessionStorage))if(key.startsWith('tramstats-'))sessionStorage.removeItem(key);}catch{}};let busy=false;const verify=async()=>{if(busy)return;busy=true;try{const r=await fetch('/tramstats/api/?action=me',{cache:'no-store'});if(!r.ok||!(await r.json()).user){clear();location.replace(window.TramStatsAccess.publicPreview?window.TramStatsReturn.publicReturn(location.href,location.origin,window.TramStatsAccess.cutoff):'/tramstats/login/');}}catch{}finally{busy=false;}};window.addEventListener('pageshow',e=>{if(e.persisted){document.documentElement.style.visibility='hidden';location.reload();}});window.addEventListener('pagehide',()=>{document.documentElement.style.visibility='hidden';});document.addEventListener('visibilitychange',()=>{if(!document.hidden)verify();});setInterval(()=>{if(!document.hidden)verify();},60000);})();";
     if(!$user)$source.="\n". "(()=>{try{if(sessionStorage.getItem('tramstats-logout-notice')!=='1')return;sessionStorage.removeItem('tramstats-logout-notice');const n=document.createElement('p');n.className='status-message';n.setAttribute('role','status');n.textContent='Byli jste odhlášeni.';document.querySelector('main')?.prepend(n);setTimeout(()=>n.remove(),5000);}catch{}})();";
     $source=tramstats_rebase($source);
