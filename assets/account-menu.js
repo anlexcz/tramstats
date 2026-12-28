@@ -18,7 +18,7 @@ dialog.querySelector('[data-cancel]').onclick=()=>{if(!busy)dialog.close();};
 dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
 dialog.addEventListener('close',()=>{form.reset();status.textContent='';toggle.focus();});
 form.onsubmit=async e=>{e.preventDefault();if(busy)return;const data=Object.fromEntries(new FormData(form));if(data.password!==data.repeat){status.textContent='Nová hesla se neshodují.';return;}busy=true;submit.disabled=true;try{await post('change_password',data);form.reset();status.textContent='Heslo bylo změněno.';}catch(err){status.textContent=err.message;}finally{busy=false;submit.disabled=false;}};
-logout.onclick=async()=>{logout.disabled=true;try{await post('logout',{});try{for(const key of Object.keys(sessionStorage))if(key.startsWith('tramstats-'))sessionStorage.removeItem(key);}catch{}location.replace('/tramstats/login/');}catch(err){alert(err.message);logout.disabled=false;}};
+logout.onclick=async()=>{logout.disabled=true;try{await post('logout',{});try{for(const key of Object.keys(sessionStorage))if(key.startsWith('tramstats-'))sessionStorage.removeItem(key);}catch{}const target=window.TramStatsReturn.publicReturn(location.href,location.origin,user.cutoff);try{sessionStorage.setItem('tramstats-logout-notice','1');}catch{}location.replace(user.publicPreview?target:'/tramstats/login/');}catch(err){alert(err.message);logout.disabled=false;}};
 document.addEventListener('pointerdown',e=>{if(!menu.contains(e.target))menu.open=false;});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu.open){menu.open=false;toggle.focus();}});
 })();
